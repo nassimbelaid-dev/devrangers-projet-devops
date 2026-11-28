@@ -15,7 +15,6 @@ jobs:
 
     env:
       # Placeholder required by prisma.config.ts.
-      # No actual database connection is needed for these checks.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
 
     steps:
@@ -50,3 +49,57 @@ jobs:
 
       - name: Prisma validation
         run: pnpm db:validate
+
+  # 2. Database integration tests
+  db-test:
+    name: Database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      POSTGRES_DB: comite_scientifique
+      POSTGRES_USER: comite_dev
+      POSTGRES_PASSWORD: ci_password
+      POSTGRES_PORT: "5433"
+
+      DATABASE_URL: postgresql://comite_dev:ci_password@127.0.0.1:5433/comite_scientifique
+      TEST_DATABASE_URL: postgresql://comite_dev:ci_password@127.0.0.1:5433/comite_scientifique_test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.8.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait db
+
+      - name: Create database test control
+        run: |
+          docker compose exec -T db \
+            psql -v ON_ERROR_STOP=1 \
+            -U "$POSTGRES_USER" \
+            -d "$POSTGRES_DB" \
+            -c "CREATE DATABASE comite_scientifique_test"
+
+      - name: Run database tests
+        run: pnpm db:test
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose down -v
