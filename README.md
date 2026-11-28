@@ -20,13 +20,13 @@ Le sélecteur conserve la page courante et la préférence dans le cookie `setti
 
 PostgreSQL 18.7 est lancé avec Docker Compose sur `127.0.0.1:5433`. Prisma ORM 7.10.1 et son adaptateur PostgreSQL donnent accès aux 19 tables. Six migrations versionnées installent la structure et les protections historiques.
 
-| Commande | Usage |
-|---|---|
-| `pnpm db:migrate:deploy` | Appliquer les migrations versionnées |
-| `pnpm db:generate` | Générer Prisma Client |
-| `pnpm db:seed` | Charger les données de démonstration |
-| `pnpm db:check` ou `pnpm db:check --json` | Vérifier la connexion et les compteurs |
-| `pnpm db:test` | Rejouer les migrations et tester une base isolée |
+| Commande                                  | Usage                                            |
+| ----------------------------------------- | ------------------------------------------------ |
+| `pnpm db:migrate:deploy`                  | Appliquer les migrations versionnées             |
+| `pnpm db:generate`                        | Générer Prisma Client                            |
+| `pnpm db:seed`                            | Charger les données de démonstration             |
+| `pnpm db:check` ou `pnpm db:check --json` | Vérifier la connexion et les compteurs           |
+| `pnpm db:test`                            | Rejouer les migrations et tester une base isolée |
 
 - [Guide BDD](docs/database/GUIDE_BDD.md) et [guide backend](docs/database/GUIDE_INTEGRATION_BACKEND.md).
 - [Analyse](docs/database/ANALYSE_DES_DONNEES.md), [MCD](docs/database/MCD.md), [MLD](docs/database/MLD.md), [dictionnaire](docs/database/DICTIONNAIRE_DONNEES.md) et [règles d’intégrité](docs/database/REGLES_INTEGRITE.md).
