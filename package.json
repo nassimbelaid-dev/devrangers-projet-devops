@@ -24,7 +24,10 @@
     "db:seed": "prisma db seed --config prisma.config.ts",
     "db:test": "tsx --test tests/database/suite.test.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test --config=qa/playwright.config.ts",
+    "check": "node scripts/check.mjs"
   },
   "engines": {
     "node": ">=22",
@@ -131,6 +134,7 @@
     "eslint-config-next": "15.2.8",
     "eslint-config-prettier": "10.1.1",
     "eslint-plugin-prettier": "5.2.3",
+    "picocolors": "^1.1.1",
     "postcss": "8",
     "prettier": "3.5.3",
     "prettier-plugin-tailwindcss": "0.6.11",
