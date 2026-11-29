@@ -23,7 +23,8 @@
     "db:format": "prisma format --config prisma.config.ts",
     "db:check": "tsx scripts/db-check.ts",
     "db:seed": "prisma db seed --config prisma.config.ts",
-    "db:test": "tsx --test tests/database/suite.test.ts"
+    "db:test": "tsx --test tests/database/suite.test.ts",
+    "jobs:maintenance": "tsx backend/jobs/maintenance.ts"
   },
   "engines": {
     "node": ">=22",
