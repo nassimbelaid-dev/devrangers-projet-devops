@@ -20,7 +20,12 @@ function prune(store: Map<string, Entry>, now: number) {
   }
 }
 
-function blockedFor(store: Map<string, Entry>, key: string, max: number, now: number) {
+function blockedFor(
+  store: Map<string, Entry>,
+  key: string,
+  max: number,
+  now: number
+) {
   const entry = store.get(key)
   if (!entry) return null
   if (entry.resetAt <= now) {
@@ -30,7 +35,12 @@ function blockedFor(store: Map<string, Entry>, key: string, max: number, now: nu
   return entry.count >= max ? (entry.resetAt - now) / 1000 : null
 }
 
-function bump(store: Map<string, Entry>, key: string, windowMs: number, now: number) {
+function bump(
+  store: Map<string, Entry>,
+  key: string,
+  windowMs: number,
+  now: number
+) {
   const entry = store.get(key)
   if (!entry || entry.resetAt <= now) {
     prune(store, now)
@@ -47,7 +57,9 @@ export function loginRetryAfter(
 ): number | null {
   const env = getEnv()
   const account = blockedFor(byAccount, keys.account, env.loginMaxAttempts, now)
-  const ip = keys.ip ? blockedFor(byIp, keys.ip, env.loginIpMaxAttempts, now) : null
+  const ip = keys.ip
+    ? blockedFor(byIp, keys.ip, env.loginIpMaxAttempts, now)
+    : null
   if (account === null && ip === null) return null
   return Math.max(account ?? 0, ip ?? 0)
 }

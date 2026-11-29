@@ -1,9 +1,10 @@
 import { publicHandler } from "@backend/http/handler"
-import { signOut } from "@backend/modules/auth/auth.service"
 import {
   buildClearedSessionCookie,
   readSessionToken,
 } from "@backend/modules/auth/session"
+
+import { signOut } from "@backend/modules/auth/auth.service"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"

@@ -18,7 +18,9 @@ export function hashSessionToken(token: string) {
   return createHash("sha256").update(token, "utf8").digest("hex")
 }
 
-export function isWellFormedToken(token: string | null | undefined): token is string {
+export function isWellFormedToken(
+  token: string | null | undefined
+): token is string {
   return typeof token === "string" && TOKEN_FORMAT.test(token)
 }
 
@@ -35,8 +37,15 @@ function attributes(env = getEnv()) {
   return `Path=/; HttpOnly; SameSite=Lax${env.secureCookies ? "; Secure" : ""}`
 }
 
-export function buildSessionCookie(token: string, expiresAt: Date, now = new Date()) {
-  const maxAge = Math.max(0, Math.floor((expiresAt.getTime() - now.getTime()) / 1000))
+export function buildSessionCookie(
+  token: string,
+  expiresAt: Date,
+  now = new Date()
+) {
+  const maxAge = Math.max(
+    0,
+    Math.floor((expiresAt.getTime() - now.getTime()) / 1000)
+  )
   return `${sessionCookieName()}=${token}; ${attributes()}; Max-Age=${maxAge}; Expires=${expiresAt.toUTCString()}`
 }
 

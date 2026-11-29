@@ -17,7 +17,8 @@ export class AppError extends Error {
 export const Errors = {
   validation: (message = "Données invalides.") =>
     new AppError(400, "VALIDATION_ERROR", message),
-  malformedJson: () => new AppError(400, "MALFORMED_JSON", "Corps JSON mal formé."),
+  malformedJson: () =>
+    new AppError(400, "MALFORMED_JSON", "Corps JSON mal formé."),
   /** Session absente, invalide, expirée ou révoquée. */
   unauthenticated: () =>
     new AppError(401, "UNAUTHENTICATED", "Authentification requise."),
@@ -27,7 +28,11 @@ export const Errors = {
   forbidden: (message = "Action non autorisée pour votre rôle.") =>
     new AppError(403, "FORBIDDEN", message),
   originForbidden: () =>
-    new AppError(403, "ORIGIN_FORBIDDEN", "Origine de la requête non autorisée."),
+    new AppError(
+      403,
+      "ORIGIN_FORBIDDEN",
+      "Origine de la requête non autorisée."
+    ),
   payloadTooLarge: () =>
     new AppError(413, "PAYLOAD_TOO_LARGE", "Corps de requête trop volumineux."),
   unsupportedMediaType: () =>

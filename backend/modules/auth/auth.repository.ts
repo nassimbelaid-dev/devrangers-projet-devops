@@ -45,16 +45,28 @@ const sessionSelect = {
 } as const
 
 /** Session valide (non expirée) d'un compte actif, à partir de l'empreinte du jeton. */
-export function findActiveSessionByTokenHash(db: DbClient, tokenHash: string, now: Date) {
+export function findActiveSessionByTokenHash(
+  db: DbClient,
+  tokenHash: string,
+  now: Date
+) {
   return db.accountSession.findFirst({
     where: { tokenHash, expiresAt: { gt: now }, account: { isActive: true } },
     select: sessionSelect,
   })
 }
 
-export function findActiveSessionById(db: DbClient, sessionId: string, now: Date) {
+export function findActiveSessionById(
+  db: DbClient,
+  sessionId: string,
+  now: Date
+) {
   return db.accountSession.findFirst({
-    where: { id: sessionId, expiresAt: { gt: now }, account: { isActive: true } },
+    where: {
+      id: sessionId,
+      expiresAt: { gt: now },
+      account: { isActive: true },
+    },
     select: sessionSelect,
   })
 }
@@ -71,7 +83,11 @@ export async function deleteSessionsByAccountId(tx: Tx, accountId: string) {
   return count
 }
 
-export async function findExpiredSessionIds(db: DbClient, now: Date, limit: number) {
+export async function findExpiredSessionIds(
+  db: DbClient,
+  now: Date,
+  limit: number
+) {
   const rows = await db.accountSession.findMany({
     where: { expiresAt: { lte: now } },
     select: { id: true },
@@ -83,6 +99,8 @@ export async function findExpiredSessionIds(db: DbClient, now: Date, limit: numb
 
 export async function deleteSessionsByIds(tx: Tx, ids: string[]) {
   if (ids.length === 0) return 0
-  const { count } = await tx.accountSession.deleteMany({ where: { id: { in: ids } } })
+  const { count } = await tx.accountSession.deleteMany({
+    where: { id: { in: ids } },
+  })
   return count
 }

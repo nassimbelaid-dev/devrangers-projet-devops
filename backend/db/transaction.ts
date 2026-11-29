@@ -1,4 +1,7 @@
-import { Prisma, type PrismaClient } from "@/generated/prisma/client"
+import { Prisma } from "@/generated/prisma/client"
+
+import type { PrismaClient } from "@/generated/prisma/client"
+
 import { prisma } from "@/lib/prisma"
 
 /** Client Prisma ordinaire (lectures) ou client transactionnel (écritures). */
@@ -57,7 +60,8 @@ export async function runInCommitteeTransaction<T>(
         }
       )
     } catch (error) {
-      if (attempt >= MAX_ATTEMPTS || !isTransientDatabaseError(error)) throw error
+      if (attempt >= MAX_ATTEMPTS || !isTransientDatabaseError(error))
+        throw error
       await new Promise((resolve) => setTimeout(resolve, 50 * attempt))
     }
   }

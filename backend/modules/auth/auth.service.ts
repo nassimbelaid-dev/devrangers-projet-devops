@@ -1,11 +1,9 @@
-import { readDb, runInCommitteeTransaction, type Tx } from "../../db/transaction"
+import type { Tx } from "../../db/transaction"
+import type { Actor, SessionUserDto, SignInInput } from "./auth.dto"
+
+import { readDb, runInCommitteeTransaction } from "../../db/transaction"
 import { Errors } from "../../shared/errors"
-import {
-  toSessionUserDto,
-  type Actor,
-  type SessionUserDto,
-  type SignInInput,
-} from "./auth.dto"
+import { toSessionUserDto } from "./auth.dto"
 import * as repository from "./auth.repository"
 import { verifyPassword } from "./password"
 import { requireCapability } from "./permissions"
@@ -47,7 +45,11 @@ function toActor(sessionId: string, account: ActorRow): Actor {
 
 /* -------------------------------- Connexion --------------------------------- */
 
-export type SignInResult = { user: SessionUserDto; expiresAt: Date; token: string }
+export type SignInResult = {
+  user: SessionUserDto
+  expiresAt: Date
+  token: string
+}
 
 /**
  * Connexion. Le jeton brut n'est retourné qu'au handler, pour le cookie : il ne doit
@@ -77,7 +79,11 @@ export async function signIn(
   // Sous verrou : revérifier compte, état et hash avant de créer la session.
   const created = await runInCommitteeTransaction(async (tx) => {
     const fresh = await repository.findAccountForSessionCreation(tx, account.id)
-    if (!fresh || !fresh.isActive || fresh.passwordHash !== account.passwordHash) {
+    if (
+      !fresh ||
+      !fresh.isActive ||
+      fresh.passwordHash !== account.passwordHash
+    ) {
       return null
     }
     const session = await repository.insertSession(tx, {
@@ -100,7 +106,9 @@ export async function signIn(
 export async function signOut(token: string | null): Promise<void> {
   if (!isWellFormedToken(token)) return
   const tokenHash = hashSessionToken(token)
-  await runInCommitteeTransaction((tx) => repository.deleteSessionByTokenHash(tx, tokenHash))
+  await runInCommitteeTransaction((tx) =>
+    repository.deleteSessionByTokenHash(tx, tokenHash)
+  )
 }
 
 /* ----------------------------- Acteur authentifié --------------------------- */
@@ -127,7 +135,11 @@ export async function requireActor(request: Request): Promise<Actor> {
  * est toujours valide, le compte actif et le rôle inchangé, puis retourne l'acteur à jour.
  */
 export async function revalidateActor(tx: Tx, actor: Actor): Promise<Actor> {
-  const session = await repository.findActiveSessionById(tx, actor.sessionId, new Date())
+  const session = await repository.findActiveSessionById(
+    tx,
+    actor.sessionId,
+    new Date()
+  )
   if (
     !session ||
     session.account.id !== actor.accountId ||
@@ -159,7 +171,9 @@ export async function purgeExpiredSessions(now = new Date(), batchSize = 500) {
   for (;;) {
     const ids = await repository.findExpiredSessionIds(readDb, now, batchSize)
     if (ids.length === 0) return total
-    total += await runInCommitteeTransaction((tx) => repository.deleteSessionsByIds(tx, ids))
+    total += await runInCommitteeTransaction((tx) =>
+      repository.deleteSessionsByIds(tx, ids)
+    )
     if (ids.length < batchSize) return total
   }
 }

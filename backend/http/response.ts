@@ -21,7 +21,8 @@ function buildHeaders(options: ResponseOptions, json: boolean) {
   for (const [name, value] of Object.entries(options.headers ?? {})) {
     headers.set(name, value)
   }
-  for (const cookie of options.setCookies ?? []) headers.append("Set-Cookie", cookie)
+  for (const cookie of options.setCookies ?? [])
+    headers.append("Set-Cookie", cookie)
   return headers
 }
 
@@ -68,7 +69,13 @@ export function errorResponse(
         ? String((error as { code: unknown }).code)
         : undefined
     console.error(
-      JSON.stringify({ level: "error", requestId, name, code, event: "unhandled" })
+      JSON.stringify({
+        level: "error",
+        requestId,
+        name,
+        code,
+        event: "unhandled",
+      })
     )
   }
 

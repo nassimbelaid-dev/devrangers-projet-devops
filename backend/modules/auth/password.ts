@@ -17,7 +17,8 @@ const PARAMS = {
 } as const
 const PREFIX = "scrypt$ln=17,r=8,p=1$"
 // 16 octets → 22 caractères base64url ; 64 octets → 86 caractères (sans remplissage).
-const STORED_FORMAT = /^scrypt\$ln=17,r=8,p=1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{86})$/
+const STORED_FORMAT =
+  /^scrypt\$ln=17,r=8,p=1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{86})$/
 export const MAX_PASSWORD_BYTES = 1024
 
 // Empreinte factice : même coût de calcul quand le compte n'existe pas.
@@ -65,7 +66,8 @@ function parseStoredHash(stored: string | null | undefined) {
   if (!match) return null
   const salt = Buffer.from(match[1], "base64url")
   const hash = Buffer.from(match[2], "base64url")
-  if (salt.length !== PARAMS.saltLength || hash.length !== PARAMS.keyLength) return null
+  if (salt.length !== PARAMS.saltLength || hash.length !== PARAMS.keyLength)
+    return null
   return { salt, hash }
 }
 

@@ -1,7 +1,7 @@
 import type { AccountRole } from "@/generated/prisma/client"
+import type { Actor } from "./auth.dto"
 
 import { Errors } from "../../shared/errors"
-import type { Actor } from "./auth.dto"
 
 /**
  * Capacités = opérations confirmées de la matrice « 4.2 » de ARCHITECTURE_BACKEND.md.
@@ -70,7 +70,9 @@ const ROLES_BY_CAPABILITY: Record<Capability, readonly AccountRole[]> = {
 }
 
 function capabilitiesFor(role: AccountRole): readonly Capability[] {
-  return CAPABILITIES.filter((capability) => ROLES_BY_CAPABILITY[capability].includes(role))
+  return CAPABILITIES.filter((capability) =>
+    ROLES_BY_CAPABILITY[capability].includes(role)
+  )
 }
 
 // Écrit rôle par rôle : si un rôle est ajouté à l'enum Prisma, TypeScript refuse de compiler.

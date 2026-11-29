@@ -5,7 +5,9 @@ import { z } from "zod"
  * Aucune valeur de variable n'est jamais écrite dans un message d'erreur.
  */
 const schema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
   /** Origine publique exacte de l'application (schéma + hôte + port), sans chemin. */
   APP_ORIGIN: z.string().url().default("http://localhost:3000"),
   /** Durée absolue d'une session (12 h par défaut, sans renouvellement glissant en V1). */
@@ -46,12 +48,15 @@ export function getEnv(): Env {
   const raw: Record<string, string | undefined> = {}
   for (const key of Object.keys(schema.shape)) {
     const value = process.env[key]
-    raw[key] = value === undefined || value.trim() === "" ? undefined : value.trim()
+    raw[key] =
+      value === undefined || value.trim() === "" ? undefined : value.trim()
   }
 
   const parsed = schema.safeParse(raw)
   if (!parsed.success) {
-    const names = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".")))]
+    const names = [
+      ...new Set(parsed.error.issues.map((issue) => issue.path.join("."))),
+    ]
     throw new Error(`Configuration invalide : ${names.join(", ")}.`)
   }
 

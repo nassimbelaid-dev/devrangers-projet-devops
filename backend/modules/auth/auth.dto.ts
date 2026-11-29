@@ -1,7 +1,9 @@
-import type { AccountRole } from "@/generated/prisma/client"
 import { z } from "zod"
 
-import { capabilitiesOf, type Capability } from "./permissions"
+import type { AccountRole } from "@/generated/prisma/client"
+import type { Capability } from "./permissions"
+
+import { capabilitiesOf } from "./permissions"
 
 /* ------------------------------- Entrées ------------------------------------ */
 
@@ -51,7 +53,9 @@ export function toSessionUserDto(actor: Actor): SessionUserDto {
     firstName: actor.firstName,
     lastName: actor.lastName,
     role: actor.role,
-    member: actor.member ? { id: actor.member.id, fullName: actor.member.fullName } : null,
+    member: actor.member
+      ? { id: actor.member.id, fullName: actor.member.fullName }
+      : null,
     capabilities: [...capabilitiesOf(actor.role)],
   }
 }

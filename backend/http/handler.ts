@@ -1,11 +1,15 @@
 import type { ZodType, ZodTypeDef } from "zod"
+import type { Actor } from "../modules/auth/auth.dto"
+import type { Capability } from "../modules/auth/permissions"
 
 import { getEnv } from "../config/env"
-import { Errors } from "../shared/errors"
-import type { Actor } from "../modules/auth/auth.dto"
 import { requireActor } from "../modules/auth/auth.service"
-import { requireCapability, type Capability } from "../modules/auth/permissions"
-import { buildClearedSessionCookie, readSessionToken } from "../modules/auth/session"
+import { requireCapability } from "../modules/auth/permissions"
+import {
+  buildClearedSessionCookie,
+  readSessionToken,
+} from "../modules/auth/session"
+import { Errors } from "../shared/errors"
 import { emptyResponse, errorResponse, jsonResponse } from "./response"
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"])
@@ -46,15 +50,24 @@ function clientIp(request: Request): string | null {
 
 function assertAllowedOrigin(request: Request) {
   if (!WRITE_METHODS.has(request.method.toUpperCase())) return
-  if (request.headers.get("origin") !== getEnv().appOrigin) throw Errors.originForbidden()
+  if (request.headers.get("origin") !== getEnv().appOrigin)
+    throw Errors.originForbidden()
 }
 
-async function readJsonBody(request: Request, maxBytes: number): Promise<unknown> {
-  const mediaType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase()
+async function readJsonBody(
+  request: Request,
+  maxBytes: number
+): Promise<unknown> {
+  const mediaType = request.headers
+    .get("content-type")
+    ?.split(";")[0]
+    ?.trim()
+    .toLowerCase()
   if (mediaType !== "application/json") throw Errors.unsupportedMediaType()
 
   const declared = Number(request.headers.get("content-length"))
-  if (Number.isFinite(declared) && declared > maxBytes) throw Errors.payloadTooLarge()
+  if (Number.isFinite(declared) && declared > maxBytes)
+    throw Errors.payloadTooLarge()
   if (!request.body) throw Errors.validation("Corps de requête requis.")
 
   const reader = request.body.getReader()
@@ -73,7 +86,9 @@ async function readJsonBody(request: Request, maxBytes: number): Promise<unknown
 
   let text: string
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))
+    text = new TextDecoder("utf-8", { fatal: true }).decode(
+      Buffer.concat(chunks)
+    )
   } catch {
     throw Errors.malformedJson()
   }
@@ -85,12 +100,21 @@ async function readJsonBody(request: Request, maxBytes: number): Promise<unknown
 }
 
 type Core<TBody, TContext> = {
-  options: HandlerOptions<TBody> & { capability?: Capability; authenticated: boolean }
+  options: HandlerOptions<TBody> & {
+    capability?: Capability
+    authenticated: boolean
+  }
   run: (context: TContext) => Promise<HandlerResult>
 }
 
-function build<TBody, TContext extends BaseContext<TBody>>({ options, run }: Core<TBody, TContext>) {
-  return async (request: Request, routeContext?: RouteContext): Promise<Response> => {
+function build<TBody, TContext extends BaseContext<TBody>>({
+  options,
+  run,
+}: Core<TBody, TContext>) {
+  return async (
+    request: Request,
+    routeContext?: RouteContext
+  ): Promise<Response> => {
     const requestId = crypto.randomUUID()
     const hadSessionCookie = readSessionToken(request) !== null
     try {
@@ -107,7 +131,10 @@ function build<TBody, TContext extends BaseContext<TBody>>({ options, run }: Cor
       // 3. Corps limité, JSON strict, schéma Zod.
       let body = undefined as TBody
       if (options.body) {
-        const raw = await readJsonBody(request, options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES)
+        const raw = await readJsonBody(
+          request,
+          options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES
+        )
         body = options.body.parse(raw)
       }
 
@@ -137,7 +164,10 @@ function build<TBody, TContext extends BaseContext<TBody>>({ options, run }: Cor
     } catch (error) {
       // Session invalide présentée par le navigateur : on efface le cookie devenu inutile.
       const clear =
-        hadSessionCookie && error instanceof Error && "code" in error && error.code === "UNAUTHENTICATED"
+        hadSessionCookie &&
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "UNAUTHENTICATED"
           ? [buildClearedSessionCookie()]
           : []
       return errorResponse(error, requestId, clear)
@@ -150,13 +180,18 @@ export function publicHandler<TBody = undefined>(
   options: HandlerOptions<TBody>,
   run: (context: BaseContext<TBody>) => Promise<HandlerResult>
 ) {
-  return build<TBody, BaseContext<TBody>>({ options: { ...options, authenticated: false }, run })
+  return build<TBody, BaseContext<TBody>>({
+    options: { ...options, authenticated: false },
+    run,
+  })
 }
 
 /** Route protégée : session valide, compte actif, capacité du rôle, puis votre cas d'usage. */
 export function protectedHandler<TBody = undefined>(
   options: HandlerOptions<TBody> & { capability?: Capability },
-  run: (context: BaseContext<TBody> & { actor: Actor }) => Promise<HandlerResult>
+  run: (
+    context: BaseContext<TBody> & { actor: Actor }
+  ) => Promise<HandlerResult>
 ) {
   return build<TBody, BaseContext<TBody> & { actor: Actor }>({
     options: { ...options, authenticated: true },

@@ -1,4 +1,5 @@
 import { protectedHandler } from "@backend/http/handler"
+
 import { getCurrentUser } from "@backend/modules/auth/auth.service"
 
 export const runtime = "nodejs"
