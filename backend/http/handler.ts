@@ -1,0 +1,165 @@
+import type { ZodType, ZodTypeDef } from "zod"
+
+import { getEnv } from "../config/env"
+import { Errors } from "../shared/errors"
+import type { Actor } from "../modules/auth/auth.dto"
+import { requireActor } from "../modules/auth/auth.service"
+import { requireCapability, type Capability } from "../modules/auth/permissions"
+import { buildClearedSessionCookie, readSessionToken } from "../modules/auth/session"
+import { emptyResponse, errorResponse, jsonResponse } from "./response"
+
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"])
+const DEFAULT_MAX_BODY_BYTES = 16 * 1024
+
+type RouteParams = Record<string, string | string[] | undefined>
+type RouteContext = { params: Promise<RouteParams> }
+
+export type HandlerResult = {
+  /** 200 par défaut si `data` est présent, 204 sinon. */
+  status?: number
+  data?: unknown
+  setCookies?: readonly string[]
+}
+
+type BaseContext<TBody> = {
+  request: Request
+  requestId: string
+  params: RouteParams
+  ip: string | null
+  body: TBody
+}
+
+type HandlerOptions<TBody> = {
+  /** Schéma Zod strict du corps JSON ; absent = aucune lecture de corps. */
+  body?: ZodType<TBody, ZodTypeDef, unknown>
+  maxBodyBytes?: number
+}
+
+/** IP client : lue dans X-Forwarded-For uniquement derrière un proxy de confiance. */
+function clientIp(request: Request): string | null {
+  if (!getEnv().trustProxy) return null
+  const forwarded = request.headers.get("x-forwarded-for")
+  // Dernière entrée = celle ajoutée par notre proxy ; les précédentes sont falsifiables.
+  const last = forwarded?.split(",").pop()?.trim()
+  return last && last.length <= 64 ? last : null
+}
+
+function assertAllowedOrigin(request: Request) {
+  if (!WRITE_METHODS.has(request.method.toUpperCase())) return
+  if (request.headers.get("origin") !== getEnv().appOrigin) throw Errors.originForbidden()
+}
+
+async function readJsonBody(request: Request, maxBytes: number): Promise<unknown> {
+  const mediaType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase()
+  if (mediaType !== "application/json") throw Errors.unsupportedMediaType()
+
+  const declared = Number(request.headers.get("content-length"))
+  if (Number.isFinite(declared) && declared > maxBytes) throw Errors.payloadTooLarge()
+  if (!request.body) throw Errors.validation("Corps de requête requis.")
+
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      throw Errors.payloadTooLarge()
+    }
+    chunks.push(value)
+  }
+
+  let text: string
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))
+  } catch {
+    throw Errors.malformedJson()
+  }
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw Errors.malformedJson()
+  }
+}
+
+type Core<TBody, TContext> = {
+  options: HandlerOptions<TBody> & { capability?: Capability; authenticated: boolean }
+  run: (context: TContext) => Promise<HandlerResult>
+}
+
+function build<TBody, TContext extends BaseContext<TBody>>({ options, run }: Core<TBody, TContext>) {
+  return async (request: Request, routeContext?: RouteContext): Promise<Response> => {
+    const requestId = crypto.randomUUID()
+    const hadSessionCookie = readSessionToken(request) !== null
+    try {
+      // 1. Origine des écritures, avant toute lecture de corps ou accès base.
+      assertAllowedOrigin(request)
+
+      // 2. Authentification et rôle, avant de lire le corps.
+      let actor: Actor | undefined
+      if (options.authenticated) {
+        actor = await requireActor(request)
+        if (options.capability) requireCapability(actor, options.capability)
+      }
+
+      // 3. Corps limité, JSON strict, schéma Zod.
+      let body = undefined as TBody
+      if (options.body) {
+        const raw = await readJsonBody(request, options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES)
+        body = options.body.parse(raw)
+      }
+
+      const params = (await routeContext?.params) ?? {}
+      const result = await run({
+        request,
+        requestId,
+        params,
+        ip: clientIp(request),
+        body,
+        ...(actor ? { actor } : {}),
+      } as unknown as TContext)
+
+      const data = result.data
+      if (data === undefined) {
+        return emptyResponse({
+          status: result.status ?? 204,
+          requestId,
+          setCookies: result.setCookies,
+        })
+      }
+      return jsonResponse(data, {
+        status: result.status ?? 200,
+        requestId,
+        setCookies: result.setCookies,
+      })
+    } catch (error) {
+      // Session invalide présentée par le navigateur : on efface le cookie devenu inutile.
+      const clear =
+        hadSessionCookie && error instanceof Error && "code" in error && error.code === "UNAUTHENTICATED"
+          ? [buildClearedSessionCookie()]
+          : []
+      return errorResponse(error, requestId, clear)
+    }
+  }
+}
+
+/** Route publique (ex. connexion, déconnexion) : origine, corps et validation. */
+export function publicHandler<TBody = undefined>(
+  options: HandlerOptions<TBody>,
+  run: (context: BaseContext<TBody>) => Promise<HandlerResult>
+) {
+  return build<TBody, BaseContext<TBody>>({ options: { ...options, authenticated: false }, run })
+}
+
+/** Route protégée : session valide, compte actif, capacité du rôle, puis votre cas d'usage. */
+export function protectedHandler<TBody = undefined>(
+  options: HandlerOptions<TBody> & { capability?: Capability },
+  run: (context: BaseContext<TBody> & { actor: Actor }) => Promise<HandlerResult>
+) {
+  return build<TBody, BaseContext<TBody> & { actor: Actor }>({
+    options: { ...options, authenticated: true },
+    run,
+  })
+}
