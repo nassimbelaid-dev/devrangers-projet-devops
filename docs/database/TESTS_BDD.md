@@ -39,22 +39,22 @@ Chaque exécution crée une base vérifiée vide à partir de `template0`, nomm�
 
 ## Organisation et couverture
 
-| Fichier | Couverture |
-|---|---|
-| `environment.ts`, `fixtures.ts` | Isolation, vérification de la cible, migrations et seed. Connexions fermées systématiquement, transactions annulées et savepoints pour les refus attendus. |
-| `suite.test.ts` | 19 tables métier, une table technique, sept migrations terminées et leurs empreintes, PK/FK, index, 29 `CHECK` métier et deux techniques, trois exclusions, `btree_gist` et 16 triggers. Colonnes de la table des sessions, vérification du seed et de son idempotence, scrypt, refus en production et lecture des 20 modèles avec Prisma Client. |
-| `domains.ts` | Comptes, membres, sièges, mandats, réunions et agenda. Provenance, unicités, quorum et majorité des scrutins, actions autonomes. Versions documentaires, fichiers exclusifs, PV, déduplication, cibles polymorphes et références d’audit. |
-| `sessions.ts` | Relation obligatoire au compte avec FK restrictive, sessions multiples, révocation ciblée, unicité globale de l’empreinte, format hexadécimal et expiration finie strictement postérieure à la création. |
-| `history.ts` | Audit append-only, immutabilité des décisions, scrutins, votes, résultats et PV, archivage et retrait. Refus au `COMMIT` des deux états incohérents d’un scrutin, clôture transactionnelle légitime et deux ordres possibles de concurrence avec le vote. |
+| Fichier                         | Couverture                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `environment.ts`, `fixtures.ts` | Isolation, vérification de la cible, migrations et seed. Connexions fermées systématiquement, transactions annulées et savepoints pour les refus attendus.                                                                                                                                                                                        |
+| `suite.test.ts`                 | 19 tables métier, une table technique, sept migrations terminées et leurs empreintes, PK/FK, index, 29 `CHECK` métier et deux techniques, trois exclusions, `btree_gist` et 16 triggers. Colonnes de la table des sessions, vérification du seed et de son idempotence, scrypt, refus en production et lecture des 20 modèles avec Prisma Client. |
+| `domains.ts`                    | Comptes, membres, sièges, mandats, réunions et agenda. Provenance, unicités, quorum et majorité des scrutins, actions autonomes. Versions documentaires, fichiers exclusifs, PV, déduplication, cibles polymorphes et références d’audit.                                                                                                         |
+| `sessions.ts`                   | Relation obligatoire au compte avec FK restrictive, sessions multiples, révocation ciblée, unicité globale de l’empreinte, format hexadécimal et expiration finie strictement postérieure à la création.                                                                                                                                          |
+| `history.ts`                    | Audit append-only, immutabilité des décisions, scrutins, votes, résultats et PV, archivage et retrait. Refus au `COMMIT` des deux états incohérents d’un scrutin, clôture transactionnelle légitime et deux ordres possibles de concurrence avec le vote.                                                                                         |
 
 Les refus attendus sont vérifiés par SQLSTATE et, pour les contraintes nommées, par nom de contrainte lorsque pertinent. Les tests courants annulent leurs modifications. Les scénarios à validation réelle utilisent des références de fixture distinctes dans la base de rejeu. Les tests concurrents attendent un blocage observé dans PostgreSQL et disposent de délais de connexion, de verrou et de requête.
 
 ## Résultats de validation
 
-| Exécution | Réussis | Échecs | Ignorés |
-|---|---:|---:|---:|
-| Six premières migrations, deux passages sur des bases vierges (par passage) | 24 | 0 | 0 |
-| Sept migrations avec les sessions, PostgreSQL 18.7 | 27 | 0 | 0 |
+| Exécution                                                                   | Réussis | Échecs | Ignorés |
+| --------------------------------------------------------------------------- | ------: | -----: | ------: |
+| Six premières migrations, deux passages sur des bases vierges (par passage) |      24 |      0 |       0 |
+| Sept migrations avec les sessions, PostgreSQL 18.7                          |      27 |      0 |       0 |
 
 Après le rejeu des sept migrations sur une base vierge, le seed a inséré 84 lignes. Sa réexécution a inséré zéro ligne et l’empreinte du contenu est restée identique. La table technique est vide après le seed. `db:validate`, `db:generate`, `db:migrate:status`, `db:check` et le contrôle TypeScript ciblé ont réussi. Sur la base de développement, les sept empreintes des migrations concordent avec l’historique PostgreSQL et l’empreinte du contenu des 19 tables métier est identique avant et après l’intervention.
 

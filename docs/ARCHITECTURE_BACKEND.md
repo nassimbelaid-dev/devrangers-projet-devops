@@ -8,20 +8,20 @@ Cette version est destinée à remplacer la proposition `docs/ARCHITECTURE_BACKE
 
 ## 1. Architecture retenue
 
-| Sujet | Choix V1 |
-|---|---|
-| Application | Next.js App Router existant (15.2.8 selon les documents), React 19, TypeScript, UI conservée |
-| Backend | Monolithe modulaire TypeScript, `backend/` à la racine, exécuté dans le processus Next.js Node |
-| Transport | Route Handlers REST sous `src/app/api/v1/`, même origine que le frontend |
-| Données | PostgreSQL 18.7, Prisma 7.10.1 et `@prisma/adapter-pg` existants ; 19 tables métier et six migrations conservées |
-| Validation | Zod pour les commandes, filtres et DTO ; vérifier sa disponibilité dans le dépôt |
+| Sujet                    | Choix V1                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Application              | Next.js App Router existant (15.2.8 selon les documents), React 19, TypeScript, UI conservée                              |
+| Backend                  | Monolithe modulaire TypeScript, `backend/` à la racine, exécuté dans le processus Next.js Node                            |
+| Transport                | Route Handlers REST sous `src/app/api/v1/`, même origine que le frontend                                                  |
+| Données                  | PostgreSQL 18.7, Prisma 7.10.1 et `@prisma/adapter-pg` existants ; 19 tables métier et six migrations conservées          |
+| Validation               | Zod pour les commandes, filtres et DTO ; vérifier sa disponibilité dans le dépôt                                          |
 | Organisation des couches | DTO → service → repository dans chaque module ; accès aux données exclusivement via repositories (hors infrastructure DB) |
-| Authentification | Session opaque révocable, stockée dans PostgreSQL ; cookie HttpOnly |
-| Fichiers | Volume Docker privé persistant, métadonnées `StoredFile` existantes |
-| Notifications | Écritures transactionnelles, polling léger dans l'UI, tâche périodique serveur |
-| Audit | `AuditEvent` existant, ajout automatique, consultation ADMIN uniquement |
-| Tests | Réutiliser node:test/tsx, tests BDD et Playwright existants |
-| Déploiement | Une instance web Node, une base PostgreSQL, un ordonnanceur de rappels, volume privé |
+| Authentification         | Session opaque révocable, stockée dans PostgreSQL ; cookie HttpOnly                                                       |
+| Fichiers                 | Volume Docker privé persistant, métadonnées `StoredFile` existantes                                                       |
+| Notifications            | Écritures transactionnelles, polling léger dans l'UI, tâche périodique serveur                                            |
+| Audit                    | `AuditEvent` existant, ajout automatique, consultation ADMIN uniquement                                                   |
+| Tests                    | Réutiliser node:test/tsx, tests BDD et Playwright existants                                                               |
+| Déploiement              | Une instance web Node, une base PostgreSQL, un ordonnanceur de rappels, volume privé                                      |
 
 Pas d'Express/NestJS supplémentaire, de microservices, Redis, broker, WebSocket, CQRS, ORM supplémentaire, injection de dépendances ou entités qui dupliquent Prisma. Ne pas migrer de framework ou refaire le frontend pour ce chantier. Les versions ci-dessus sont celles déclarées dans les documents fournis, pas une recommandation de mise à jour des dépendances.
 
@@ -167,18 +167,18 @@ Les fichiers ci-dessous représentent le périmètre fonctionnel final. Créer l
 
 ### 2.1 Responsabilités des couches
 
-| Élément | Rôle |
-|---|---|
-| `config/env.ts` | Vérifie les variables réellement utilisées : URL/origine, durée de session, chemin du volume, environnement, fenêtres de rappel. Aucun secret dans le bundle client. |
-| `db/transaction.ts` | Transaction commune des mutations sensibles, ordre des verrous, retries bornés et traitement des conflits. Réutilise `src/lib/prisma.ts`, aucun second singleton. |
-| `http/handler.ts` | Authentification, origine des écritures, parsing limité, validation Zod, appel du cas d'usage. Handler public distinct pour connexion. |
-| `http/response.ts` | Enveloppes JSON, erreurs HTTP, cache privé, identifiant de requête et logs sûrs. |
-| `shared/` | Erreurs, dates civiles, pagination commune. Pas de dossier fourre-tout ni abstractions spéculatives. |
-| `*.dto.ts` | Schémas d'entrée stricts, filtres et types de sortie explicites. |
-| `*.service.ts` | Cas d'usage nommés, contrôle de rôle et d'objet, règles métier, orchestration, choix des projections et frontière transactionnelle. Appelle les repositories ; aucune requête Prisma directe. |
-| `*.repository.ts` | Accès aux données : lectures, écritures, projections Prisma explicites, filtres de visibilité, agrégats et verrous de lignes ciblés. Reçoit le client ou la transaction existante ; ne décide pas des transitions ou droits métier et ne démarre pas de transaction autonome. |
-| `workflows/` | Trois coordinations réellement transversales : présence/votes, mandat/participants, PV/réunion. |
-| `jobs/maintenance.ts` | Exécute les rappels et purge technique des sessions expirées ; sortie exploitable, fermeture Prisma dans finally. |
+| Élément               | Rôle                                                                                                                                                                                                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config/env.ts`       | Vérifie les variables réellement utilisées : URL/origine, durée de session, chemin du volume, environnement, fenêtres de rappel. Aucun secret dans le bundle client.                                                                                                          |
+| `db/transaction.ts`   | Transaction commune des mutations sensibles, ordre des verrous, retries bornés et traitement des conflits. Réutilise `src/lib/prisma.ts`, aucun second singleton.                                                                                                             |
+| `http/handler.ts`     | Authentification, origine des écritures, parsing limité, validation Zod, appel du cas d'usage. Handler public distinct pour connexion.                                                                                                                                        |
+| `http/response.ts`    | Enveloppes JSON, erreurs HTTP, cache privé, identifiant de requête et logs sûrs.                                                                                                                                                                                              |
+| `shared/`             | Erreurs, dates civiles, pagination commune. Pas de dossier fourre-tout ni abstractions spéculatives.                                                                                                                                                                          |
+| `*.dto.ts`            | Schémas d'entrée stricts, filtres et types de sortie explicites.                                                                                                                                                                                                              |
+| `*.service.ts`        | Cas d'usage nommés, contrôle de rôle et d'objet, règles métier, orchestration, choix des projections et frontière transactionnelle. Appelle les repositories ; aucune requête Prisma directe.                                                                                 |
+| `*.repository.ts`     | Accès aux données : lectures, écritures, projections Prisma explicites, filtres de visibilité, agrégats et verrous de lignes ciblés. Reçoit le client ou la transaction existante ; ne décide pas des transitions ou droits métier et ne démarre pas de transaction autonome. |
+| `workflows/`          | Trois coordinations réellement transversales : présence/votes, mandat/participants, PV/réunion.                                                                                                                                                                               |
+| `jobs/maintenance.ts` | Exécute les rappels et purge technique des sessions expirées ; sortie exploitable, fermeture Prisma dans finally.                                                                                                                                                             |
 
 Chaque module possède systématiquement son DTO, son service et son repository, même pour une opération simple. Les services, workflows, handlers et jobs ne réalisent pas de requêtes Prisma directes : ils passent par les fonctions des repositories, via les services propriétaires lorsque la mutation relève d'un autre module. Les exceptions d'infrastructure sont le singleton `src/lib/prisma.ts` et `db/transaction.ts` (ouverture, verrou global et reprises de transaction). Les scripts de migration, seed et tests BDD existants restent hors de cette convention applicative. Un fichier `*.access.ts` reste facultatif pour isoler une politique de lecture partagée. Aucun CRUD générique. Les fonctions pures complexes (calcul du scrutin, construction/lecture d'instantané) restent isolées. Les modules n'importent pas leurs handlers HTTP. Une commande composée ouvre une seule transaction, puis transmet `tx` aux opérations internes ; aucune transaction imbriquée. Pas d'import de code serveur depuis les Client Components. Alias `@backend/*` facultatif, à configurer dans TypeScript et les tests si retenu.
 
@@ -193,39 +193,39 @@ Chaque module possède systématiquement son DTO, son service et son repository,
 
 ### 2.2 Propriété des domaines et dépendances
 
-| Module | Modèles / responsabilités | Interfaces partagées essentielles |
-|---|---|---|
-| auth | Account en lecture, sessions techniques | `requireActor`, `requireCapability`, `revokeSessions` |
-| accounts | Account, AccountProfile | identité publique, administration et profil propriétaire |
-| committee | Member, Seat, Mandate | mandats applicables, sièges actifs à une date |
-| meetings | Meeting, MeetingParticipant | accès réunion, participants, transitions, invitations |
-| agenda | AgendaProposal | ordre officiel, droits de proposition et de pièce |
-| deliberations | Decision, Ballot, BallotVote, BallotResult | décisions, vote personnel, résultat, invalidation des votes ouverts |
-| actions | CommitteeAction | Kanban, actions liées et candidates aux rappels |
-| files | StoredFile | dépôt privé, métadonnées et téléchargement autorisé par parent |
-| documents | Document, DocumentVersion | visibilité, validation, versions et archive |
-| minutes | MeetingMinutes | brouillon, capture officielle, projection d'impression, archive |
-| archives | aucune nouvelle table | agrégation des trois types d'objets archivés déjà autorisés |
-| notifications | Notification | `emit(tx, event)`, destinataires actifs, cloche et boîte personnelle |
-| audit | AuditEvent | `record(tx, event)`, lecture admin uniquement |
-| dashboard | aucune nouvelle table | projection de statistiques accessibles, sans modifier les données |
+| Module        | Modèles / responsabilités                  | Interfaces partagées essentielles                                    |
+| ------------- | ------------------------------------------ | -------------------------------------------------------------------- |
+| auth          | Account en lecture, sessions techniques    | `requireActor`, `requireCapability`, `revokeSessions`                |
+| accounts      | Account, AccountProfile                    | identité publique, administration et profil propriétaire             |
+| committee     | Member, Seat, Mandate                      | mandats applicables, sièges actifs à une date                        |
+| meetings      | Meeting, MeetingParticipant                | accès réunion, participants, transitions, invitations                |
+| agenda        | AgendaProposal                             | ordre officiel, droits de proposition et de pièce                    |
+| deliberations | Decision, Ballot, BallotVote, BallotResult | décisions, vote personnel, résultat, invalidation des votes ouverts  |
+| actions       | CommitteeAction                            | Kanban, actions liées et candidates aux rappels                      |
+| files         | StoredFile                                 | dépôt privé, métadonnées et téléchargement autorisé par parent       |
+| documents     | Document, DocumentVersion                  | visibilité, validation, versions et archive                          |
+| minutes       | MeetingMinutes                             | brouillon, capture officielle, projection d'impression, archive      |
+| archives      | aucune nouvelle table                      | agrégation des trois types d'objets archivés déjà autorisés          |
+| notifications | Notification                               | `emit(tx, event)`, destinataires actifs, cloche et boîte personnelle |
+| audit         | AuditEvent                                 | `record(tx, event)`, lecture admin uniquement                        |
+| dashboard     | aucune nouvelle table                      | projection de statistiques accessibles, sans modifier les données    |
 
-| Repository | Responsabilité d'accès aux données |
-|---|---|
-| `auth.repository.ts` | Recherche du compte pour authentification (projection interne), sessions, révocation et expiration. |
-| `accounts.repository.ts` | Comptes et profils, dernier admin actif, projections sans secrets. |
-| `committee.repository.ts` | Annuaire, sièges, mandats, occupations à date et références historiques. |
-| `meetings.repository.ts` | Réunions, participations, présence, états, scopes de réunion et candidats aux convocations/rappels. |
-| `agenda.repository.ts` | Propositions, ordre officiel, auteur, revue, références et filtres d'accès. |
+| Repository                    | Responsabilité d'accès aux données                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `auth.repository.ts`          | Recherche du compte pour authentification (projection interne), sessions, révocation et expiration.                                  |
+| `accounts.repository.ts`      | Comptes et profils, dernier admin actif, projections sans secrets.                                                                   |
+| `committee.repository.ts`     | Annuaire, sièges, mandats, occupations à date et références historiques.                                                             |
+| `meetings.repository.ts`      | Réunions, participations, présence, états, scopes de réunion et candidats aux convocations/rappels.                                  |
+| `agenda.repository.ts`        | Propositions, ordre officiel, auteur, revue, références et filtres d'accès.                                                          |
 | `deliberations.repository.ts` | Décisions, scrutins, bulletins, résultats, captures, références de séance et projections publiques distinctes des données de calcul. |
-| `actions.repository.ts` | Actions, affectations, rangs Kanban, échéances et vérification des références aux PV. |
-| `files.repository.ts` | Métadonnées `StoredFile`, rattachements, recherche par clé privée et références. |
-| `documents.repository.ts` | Documents, versions, visibilité, métadonnées et archivage. |
-| `minutes.repository.ts` | PV, instantanés, version attendue, états et métadonnées d'archivage. |
-| `archives.repository.ts` | Lecture agrégée et recherche des documents, PV et décisions archivés autorisés. |
-| `notifications.repository.ts` | Boîte par destinataire, déduplication, états personnels, destinataires et compteurs. |
-| `audit.repository.ts` | INSERT interne et SELECT filtré/paginé ; aucune fonction UPDATE/DELETE d'événement. |
-| `dashboard.repository.ts` | Comptages et extraits filtrés, sans écriture ni table dédiée. |
+| `actions.repository.ts`       | Actions, affectations, rangs Kanban, échéances et vérification des références aux PV.                                                |
+| `files.repository.ts`         | Métadonnées `StoredFile`, rattachements, recherche par clé privée et références.                                                     |
+| `documents.repository.ts`     | Documents, versions, visibilité, métadonnées et archivage.                                                                           |
+| `minutes.repository.ts`       | PV, instantanés, version attendue, états et métadonnées d'archivage.                                                                 |
+| `archives.repository.ts`      | Lecture agrégée et recherche des documents, PV et décisions archivés autorisés.                                                      |
+| `notifications.repository.ts` | Boîte par destinataire, déduplication, états personnels, destinataires et compteurs.                                                 |
+| `audit.repository.ts`         | INSERT interne et SELECT filtré/paginé ; aucune fonction UPDATE/DELETE d'événement.                                                  |
+| `dashboard.repository.ts`     | Comptages et extraits filtrés, sans écriture ni table dédiée.                                                                        |
 
 Les fonctions de lecture partagées doivent appliquer le même prédicat aux listes, détails, exports, recherches et compteurs. Centraliser les politiques d’objet complexes (réunion, agenda, scrutin, document/PV) près du domaine propriétaire, dans un fichier `*.access.ts` dès qu’elles sont réutilisées. `auth/permissions.ts` porte les capacités de rôle, pas les règles de visibilité de chaque entité. Les agrégateurs et téléchargements importent ces prédicats, sans dupliquer les règles ni les contourner. Les workflows coordonnent les services propriétaires sans cycles d'import : une opération de présence utilise les primitives de réunion et de scrutin ; la signature utilise les primitives PV et réunion ; les services de base n'appellent pas en retour leur workflow orchestrateur. Audit et notification reçoivent un événement métier minimal préparé par l'appelant, ne rappellent pas les services producteurs.
 
@@ -263,20 +263,20 @@ Le handler ne décide jamais seul si le président a le droit de modifier la pro
 
 Cette section synthétise MET-01 à MET-30, la dernière permission de consultation de l'agenda, et les règles de représentation et d'archivage. Elle doit être lue avec le référentiel de permissions et les contraintes SQL, non comme un remplacement de ces documents.
 
-| Références | Module responsable |
-|---|---|
-| MET-01, 02 | auth/accounts : comptes, profil, dernier admin, révocation |
-| MET-03, 04 | committee + workflow mandat : intégrité et historique |
-| MET-05, 06, 07 | meetings : planification, convocations, annulation, séance |
-| MET-08, 09 | agenda : revue, retrait, ordre et lecture collaborative |
-| MET-10 | workflow attendance : présence et invalidation |
-| MET-11 à 17 | deliberations : décision, scrutin, vote, résultat et historique |
-| MET-18, 19 | actions : gestion, droits personnels et Kanban |
-| MET-20 à 22 | documents/files : versions, visibilité, validation et accès |
-| MET-23 à 25 | minutes + workflow + modules propriétaires : PV et archives |
-| MET-26 à 29 | notifications : ciblage, états, déduplication et rappels |
-| MET-30 | audit : émission et lecture seule |
-| Lecture agrégée et parité frontend | dashboard/archives + politiques de lecture des domaines |
+| Références                         | Module responsable                                              |
+| ---------------------------------- | --------------------------------------------------------------- |
+| MET-01, 02                         | auth/accounts : comptes, profil, dernier admin, révocation      |
+| MET-03, 04                         | committee + workflow mandat : intégrité et historique           |
+| MET-05, 06, 07                     | meetings : planification, convocations, annulation, séance      |
+| MET-08, 09                         | agenda : revue, retrait, ordre et lecture collaborative         |
+| MET-10                             | workflow attendance : présence et invalidation                  |
+| MET-11 à 17                        | deliberations : décision, scrutin, vote, résultat et historique |
+| MET-18, 19                         | actions : gestion, droits personnels et Kanban                  |
+| MET-20 à 22                        | documents/files : versions, visibilité, validation et accès     |
+| MET-23 à 25                        | minutes + workflow + modules propriétaires : PV et archives     |
+| MET-26 à 29                        | notifications : ciblage, états, déduplication et rappels        |
+| MET-30                             | audit : émission et lecture seule                               |
+| Lecture agrégée et parité frontend | dashboard/archives + politiques de lecture des domaines         |
 
 ### 3.1 Comptes, membres et mandats
 
@@ -309,14 +309,14 @@ La représentation est dérivée des mandats à la date de réunion et de la feu
 
 Président, secrétaire et membre actifs, liés à un membre éligible, votent pour leur propre siège pendant une séance en cours et un scrutin ouvert. Le serveur déduit les identifiants de réunion, participation, mandat et siège ; une FK composite et deux unicités protègent la provenance et le vote unique. La modification ou le retrait concernent uniquement son propre vote. Tout changement de présence ou d'éligibilité invalide les votes ouverts devenus incompatibles, sans restaurer d'anciens choix. Un scrutin clos est immuable.
 
-| Calcul | Formule / résultat |
-|---|---|
-| Quorum | `ceil(activeSeats * quorumPercent / 100)` ; atteint si actifs > 0 et représentés >= minimum. Basé sur la représentation, pas sur le nombre de bulletins. |
-| Exprimés | pour + contre ; abstention exclue de la majorité, incluse dans les votes déposés |
-| Non déposés | sièges représentés - votes déposés |
-| Majorité | exprimés > 0 et `pour * 100 > majorityPercent * exprimés` ; arithmétique exacte (Decimal ou entiers mis à l'échelle) |
-| Sans quorum | résultat `QUORUM_NOT_REACHED`, décision `PENDING`, provenance null, blocage dérivé ; pas de nouvel essai, action liée ou archivage définitif |
-| Avec quorum | décision `ADOPTED` ou `REJECTED`, `finalSource=BALLOT` ; avis automatique, une occurrence par résultat/destinataire |
+| Calcul      | Formule / résultat                                                                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Quorum      | `ceil(activeSeats * quorumPercent / 100)` ; atteint si actifs > 0 et représentés >= minimum. Basé sur la représentation, pas sur le nombre de bulletins. |
+| Exprimés    | pour + contre ; abstention exclue de la majorité, incluse dans les votes déposés                                                                         |
+| Non déposés | sièges représentés - votes déposés                                                                                                                       |
+| Majorité    | exprimés > 0 et `pour * 100 > majorityPercent * exprimés` ; arithmétique exacte (Decimal ou entiers mis à l'échelle)                                     |
+| Sans quorum | résultat `QUORUM_NOT_REACHED`, décision `PENDING`, provenance null, blocage dérivé ; pas de nouvel essai, action liée ou archivage définitif             |
+| Avec quorum | décision `ADOPTED` ou `REJECTED`, `finalSource=BALLOT` ; avis automatique, une occurrence par résultat/destinataire                                      |
 
 Clôture atomique : recalculer après acquisition des verrous, insérer `BallotResult` avec les captures versionnées de présence et représentation pendant `OPEN`, passer à `CLOSED`, appliquer l'issue à la décision et écrire audit/notifications, commit. Le résultat stocké fait foi pour les lectures historiques ; ne pas recalculer avec les données courantes. Les valeurs historiques `HISTORICAL_IMPORT` sont réservées à la reprise contrôlée.
 
@@ -353,16 +353,16 @@ Le dashboard renvoie une projection unique, avec compteurs indépendants des ext
 
 ### 3.7 Notifications internes et audit
 
-| Événement | Destinataire actif |
-|---|---|
-| Convocation, renvoi, modification significative | participants concernés ; union anciens/nouveaux pour modification |
-| Annulation | comptes effectivement convoqués, dédupliqués |
-| Proposition / resoumission, validation / rejet | président(s) / auteur respectivement |
-| Décision adoptée ou rejetée | participants, une occurrence par résultat |
-| Attribution, réattribution, échéance | responsable ; ancien et nouveau en cas de réattribution |
-| PV soumis, retourné, signé | président(s) ; secrétaire(s) ; secrétaire(s) et avis distinct aux archivistes |
-| Rappel réunion | participants actifs, réunion planifiée à venir dans les 24 h |
-| Rappel action / retard | responsable actif, non terminée à 48 h de la fin de l'échéance puis à partir du retard |
+| Événement                                       | Destinataire actif                                                                     |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Convocation, renvoi, modification significative | participants concernés ; union anciens/nouveaux pour modification                      |
+| Annulation                                      | comptes effectivement convoqués, dédupliqués                                           |
+| Proposition / resoumission, validation / rejet  | président(s) / auteur respectivement                                                   |
+| Décision adoptée ou rejetée                     | participants, une occurrence par résultat                                              |
+| Attribution, réattribution, échéance            | responsable ; ancien et nouveau en cas de réattribution                                |
+| PV soumis, retourné, signé                      | président(s) ; secrétaire(s) ; secrétaire(s) et avis distinct aux archivistes          |
+| Rappel réunion                                  | participants actifs, réunion planifiée à venir dans les 24 h                           |
+| Rappel action / retard                          | responsable actif, non terminée à 48 h de la fin de l'échéance puis à partir du retard |
 
 Utiliser les types existants, pas de nouveaux enums pour ces événements. Pour un ciblage de rôle, tous les comptes actifs concernés selon le choix V1 documenté. Aucune notification externe, aucun e-mail/SMS. Mutations et effets atomiques ; si aucun destinataire actif, l'opération ordinaire réussit sans avis sauf convocation explicite. Clé stable par occurrence/destinataire, différente pour un renvoi volontaire. Un lien n'étend jamais l'accès ; le texte d'un avis destiné à un ancien participant/responsable reste minimal. Les notifications ne sont pas une source de vérité métier, sauf preuve des destinataires effectivement convoqués conservée par les lignes existantes.
 
@@ -386,39 +386,39 @@ Protection des écritures : origine exacte configurée sur POST/PUT/PATCH/DELETE
 
 C = autorisé si conditions métier remplies ; — = pas de droit sur cette opération. Membre titulaire/suppléant = même rôle MEMBER, éligibilité au vote différente. La lecture des propositions par ADMIN et ARCHIVIST suit le périmètre constaté dans le frontend. Une éventuelle extension aux propositions proposées ou rejetées reste à arbitrer.
 
-| Opération | ADMIN | PRESIDENT | SECRETARY | MEMBER | ARCHIVIST |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Administrer comptes, annuaire, mandats | C | — | — | — | — |
-| Planifier, modifier, convoquer, annuler réunion planifiée | — | — | C | — | — |
-| Démarrer/clôturer réunion | — | C | — | — | — |
-| Renseigner présences en cours | — | C | C | — | — |
-| Consulter les points validés d’une réunion accessible | C | C | C | C | C |
-| Consulter les propositions proposées ou rejetées d’autrui dans une réunion accessible | — | C | C | C | — |
-| Proposer, éditer/retirer sa propre proposition admissible | — | C | C | C | — |
-| Approuver/rejeter/réordonner agenda officiel | — | C | — | — | — |
-| Créer décision / ouvrir, paramétrer, clôturer scrutin | — | C | — | — | — |
-| Voter/modifier/retirer son propre vote | — | C | C | C | — |
-| Consulter choix nominatifs des autres votants | — | — | — | — | — |
-| Gestion complète des actions | — | C | C | — | — |
-| Changer statut de son action | — | C | C | C | — |
-| Créer/éditer document, déposer version, valider, choisir visibilité | — | — | C | — | — |
-| Supprimer document de bibliothèque | — | — | — | — | — |
-| Rédiger/soumettre PV | — | — | C | — | — |
-| Retourner pour correction / signer PV | — | C | — | — | — |
-| Archiver PV, décision, document éligible | — | — | — | — | C |
-| Profil personnel et notifications personnelles | C | C | C | C | C |
-| Consulter journal d'audit | C | — | — | — | — |
-| Modifier/supprimer événement audit | — | — | — | — | — |
+| Opération                                                                             | ADMIN | PRESIDENT | SECRETARY | MEMBER | ARCHIVIST |
+| ------------------------------------------------------------------------------------- | :---: | :-------: | :-------: | :----: | :-------: |
+| Administrer comptes, annuaire, mandats                                                |   C   |     —     |     —     |   —    |     —     |
+| Planifier, modifier, convoquer, annuler réunion planifiée                             |   —   |     —     |     C     |   —    |     —     |
+| Démarrer/clôturer réunion                                                             |   —   |     C     |     —     |   —    |     —     |
+| Renseigner présences en cours                                                         |   —   |     C     |     C     |   —    |     —     |
+| Consulter les points validés d’une réunion accessible                                 |   C   |     C     |     C     |   C    |     C     |
+| Consulter les propositions proposées ou rejetées d’autrui dans une réunion accessible |   —   |     C     |     C     |   C    |     —     |
+| Proposer, éditer/retirer sa propre proposition admissible                             |   —   |     C     |     C     |   C    |     —     |
+| Approuver/rejeter/réordonner agenda officiel                                          |   —   |     C     |     —     |   —    |     —     |
+| Créer décision / ouvrir, paramétrer, clôturer scrutin                                 |   —   |     C     |     —     |   —    |     —     |
+| Voter/modifier/retirer son propre vote                                                |   —   |     C     |     C     |   C    |     —     |
+| Consulter choix nominatifs des autres votants                                         |   —   |     —     |     —     |   —    |     —     |
+| Gestion complète des actions                                                          |   —   |     C     |     C     |   —    |     —     |
+| Changer statut de son action                                                          |   —   |     C     |     C     |   C    |     —     |
+| Créer/éditer document, déposer version, valider, choisir visibilité                   |   —   |     —     |     C     |   —    |     —     |
+| Supprimer document de bibliothèque                                                    |   —   |     —     |     —     |   —    |     —     |
+| Rédiger/soumettre PV                                                                  |   —   |     —     |     C     |   —    |     —     |
+| Retourner pour correction / signer PV                                                 |   —   |     C     |     —     |   —    |     —     |
+| Archiver PV, décision, document éligible                                              |   —   |     —     |     —     |   —    |     C     |
+| Profil personnel et notifications personnelles                                        |   C   |     C     |     C     |   C    |     C     |
+| Consulter journal d'audit                                                             |   C   |     —     |     —     |   —    |     —     |
+| Modifier/supprimer événement audit                                                    |   —   |     —     |     —     |   —    |     —     |
 
 ### 4.3 Matrice de lecture documentaire
 
-| Visibilité / état | ADMIN | PRESIDENT | SECRETARY | MEMBER | ARCHIVIST |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Document COMMITTEE | Oui | Oui | Oui | Oui | Oui |
-| Document PRESIDENCY | Oui | Oui | Oui | Non | Oui |
-| Document ARCHIVES | Oui | Oui | Non | Non | Oui |
-| PV DRAFT / TO_SIGN | Non | Oui | Oui | Non | Non |
-| PV SIGNED / ARCHIVED | Oui | Oui | Oui | Oui | Oui |
+| Visibilité / état    | ADMIN | PRESIDENT | SECRETARY | MEMBER | ARCHIVIST |
+| -------------------- | :---: | :-------: | :-------: | :----: | :-------: |
+| Document COMMITTEE   |  Oui  |    Oui    |    Oui    |  Oui   |    Oui    |
+| Document PRESIDENCY  |  Oui  |    Oui    |    Oui    |  Non   |    Oui    |
+| Document ARCHIVES    |  Oui  |    Oui    |    Non    |  Non   |    Oui    |
+| PV DRAFT / TO_SIGN   |  Non  |    Oui    |    Oui    |  Non   |    Non    |
+| PV SIGNED / ARCHIVED |  Oui  |    Oui    |    Oui    |  Oui   |    Oui    |
 
 Sous réserve du compte actif et du périmètre d'objet autorisé. `ARCHIVES` est une visibilité, `ARCHIVED` un état, indépendants. Pas de permission de lecture implicite dérivée d'un rôle d'écriture. Les listes de comptes sont administratives ; les surcharges privées de profil restent personnelles. Les réunions conservent leurs invitations et accès métier existants. Les actions d'un membre sont filtrées par son affectation. Les décisions, scrutins, pièces et archives appliquent leurs scopes confirmés ; ne pas ouvrir un périmètre en attente de validation. Le téléchargement réutilise la politique du document ou de la proposition parent. Le frontend peut utiliser capacités et indicateurs `can*` renvoyés par le serveur, sans que ceux-ci remplacent un contrôle métier serveur.
 
@@ -428,18 +428,18 @@ Sous réserve du compte actif et du périmètre d'objet autorisé. `ARCHIVES` es
 
 Cette stratégie sérialise volontairement les écritures de la V1, simplifie les courses du dernier admin, du quorum, du Kanban, du PV et des versions, au prix d'un débit d'écriture plus faible. Pour un seul comité ce compromis est raisonnable ; tester sous concurrence, mesurer avant de complexifier. Elle n'est pas une protection contre un accès SQL privilégié. Les triggers/FK/CHECK/exclusions restent obligatoires. Les lectures dont plusieurs projections doivent être cohérentes (PV, dashboard, résultat) utilisent une vue transactionnelle appropriée ; pas de verrou global pour une lecture ordinaire.
 
-| Opération sensible | Frontière atomique |
-|---|---|
-| Comptes et sessions | Dernier admin, révocation, audit ; relecture du compte/hash pour la création de session |
-| Mandat | Correction + revalidation des participations, invalidation des votes ouverts admissible, audit |
-| Réunion/agenda | Verrou réunion, autorisation, transition/revue/retrait/ordre, notifications/audit |
-| Présence | Réunion puis scrutins concernés ; feuille et invalidation des votes ouverts |
-| Vote/clôture | Réunion puis scrutin ; vote propre ou résultat avant passage CLOSED, décision et effets au même commit |
-| Action/Kanban | Responsable, décision, rangs, historique de PV, audit et notifications |
-| Version documentaire | Parent, numéro unique, fichier référencé, audit |
-| PV | Réunion puis PV, version attendue, capture, signature/statut et effets ; vérifier la course suppression d'action |
-| Archive | Parent puis objet, éligibilité, métadonnées initiales uniquement, audit |
-| Convocation/rappel | Revalidation du contexte, destinataires et clés de déduplication, écriture atomique |
+| Opération sensible   | Frontière atomique                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Comptes et sessions  | Dernier admin, révocation, audit ; relecture du compte/hash pour la création de session                          |
+| Mandat               | Correction + revalidation des participations, invalidation des votes ouverts admissible, audit                   |
+| Réunion/agenda       | Verrou réunion, autorisation, transition/revue/retrait/ordre, notifications/audit                                |
+| Présence             | Réunion puis scrutins concernés ; feuille et invalidation des votes ouverts                                      |
+| Vote/clôture         | Réunion puis scrutin ; vote propre ou résultat avant passage CLOSED, décision et effets au même commit           |
+| Action/Kanban        | Responsable, décision, rangs, historique de PV, audit et notifications                                           |
+| Version documentaire | Parent, numéro unique, fichier référencé, audit                                                                  |
+| PV                   | Réunion puis PV, version attendue, capture, signature/statut et effets ; vérifier la course suppression d'action |
+| Archive              | Parent puis objet, éligibilité, métadonnées initiales uniquement, audit                                          |
+| Convocation/rappel   | Revalidation du contexte, destinataires et clés de déduplication, écriture atomique                              |
 
 Passer `tx` à chaque repository intervenant dans la commande, ainsi qu’aux fonctions `record` et `emit`. La transaction est ouverte par le service ou workflow orchestrateur via `db/transaction.ts`, jamais par un repository ; toutes les requêtes de la commande emploient ce même client transactionnel. Intercepter aussi les erreurs au commit (contraintes différées). Réessayer seulement les conflits transitoires reconnus `P2034`, `40001`, `40P01`, trois tentatives bornées avec délai ; relecture complète et identifiant d'occurrence stable. Les contraintes métier connues donnent une erreur, pas un retry automatique. Les envois volontaires de convocations utilisent une clé d'idempotence stable par commande, conservée dans l'audit et/ou les clés de notification sous le verrou ; un nouveau renvoi volontaire utilise une autre clé. Les transitions terminales répétées ne produisent pas d'effet supplémentaire. L'UI relit l'état après une réponse perdue. Les migrations/seed ne tournent pas pendant les mutations de l'application.
 
@@ -453,24 +453,24 @@ Pour éviter un mécanisme concurrent complexe de réconciliation, prévoir une 
 
 Les chemins ci-dessous sont relatifs à `/api/v1`. Chaque ressource ou commande correspond à un `route.ts` dans l'App Router, hors segment `[lang]`. Les routes exposent les services, jamais les repositories ni une table Prisma en CRUD libre. Les handlers s'exécutent en runtime Node, et les réponses authentifiées sont `Cache-Control: private, no-store`. Aucun handler ne contient le calcul d'un vote ou une transition métier. Regrouper GET/POST ou GET/PATCH/DELETE dans un même fichier lorsqu'ils partagent le chemin.
 
-| Domaine | Lectures GET | Mutations |
-|---|---|---|
-| Auth | `/me` | `POST /auth/sign-in`, `POST /auth/sign-out` |
-| Profil | `/me/profile` | `PATCH /me/profile`, `DELETE /me/profile` (réinitialisation des surcharges), `POST /me/change-password` si prévu dans le parcours réel |
-| Comptes | `/accounts`, `/accounts/{id}` | `POST /accounts`, `PATCH /accounts/{id}` (champs administratifs explicitement autorisés, dont rôle/activation/liaison ; révocation contrôlée), `POST /accounts/{id}/reset-password` (admin) |
-| Comité | `/members`, `/members/{id}`, `/members/{id}/mandates`, `/seats` avec `asOf` pour occupation | `POST /members` avec premier mandat, `PATCH /members/{id}`, `POST /members/{id}/mandates`, `PATCH /mandates/{id}` ; `POST /seats`, `PATCH /seats/{id}` et retrait membre non référencé uniquement selon droits confirmés |
-| Réunions | `/meetings` (date/statut/recherche), `/meetings/{id}` (participants/présences et résumé d'agenda autorisés) | `POST /meetings`, `PATCH /meetings/{id}`, `PUT /meetings/{id}/participants`, `PATCH /meetings/{id}/attendance`, `POST /meetings/{id}/invitations`, `POST /meetings/{id}/cancel`, `POST /meetings/{id}/start`, `POST /meetings/{id}/close` |
-| Agenda | `/meetings/{id}/agenda` (officiel), `/agenda-proposals?meetingId=…`, `/agenda-proposals/{id}` | `POST /meetings/{id}/agenda-proposals`, `PATCH /agenda-proposals/{id}`, `POST /agenda-proposals/{id}/review`, `PUT /meetings/{id}/agenda/order`, `DELETE /agenda-proposals/{id}` ; `POST /agenda-proposals/{id}/attachments`, `DELETE /agenda-proposals/{id}/attachments/{fileId}` si retrait permis ; resoumission/remise en attente seulement selon contrat confirmé |
-| Décisions | `/decisions`, `/decisions/{id}` | `POST /meetings/{id}/decisions`, `POST /decisions/{id}/archive` |
-| Scrutins | `/ballots`, `/ballots/{id}` (représentation, vote propre, agrégats autorisés, résultat final si disponible) | `POST /decisions/{id}/ballot`, `PATCH /ballots/{id}/thresholds`, `PUT /ballots/{id}/my-vote`, `DELETE /ballots/{id}/my-vote`, `POST /ballots/{id}/close` |
-| Actions | `/actions`, `/actions/{id}` | `POST /actions`, `PATCH /actions/{id}` (champs de gestion), `PATCH /actions/{id}/status` (statut seul), `POST /actions/{id}/move` (ordre/statut de carte), `DELETE /actions/{id}` |
-| Documents | `/documents`, `/documents/{id}` (versions autorisées incluses) | `POST /documents` (JSON sans fichier ou multipart avec première version), `PATCH /documents/{id}`, `POST /documents/{id}/versions`, `POST /documents/{id}/approve`, `POST /documents/{id}/archive` |
-| Fichiers | `/files/{id}/content` | Dépôts portés par les parents agenda/version, aucun CRUD autonome public |
-| PV | `/minutes`, `/minutes/{id}` (aperçu ou capture officielle et informations imprimables) | `POST /meetings/{id}/minutes`, `PATCH /minutes/{id}`, `POST /minutes/{id}/submit`, `POST /minutes/{id}/return`, `POST /minutes/{id}/sign`, `POST /minutes/{id}/archive` |
-| Archives | `/archives` (type/réunion/date/recherche) | Archivages portés par les objets propriétaires ; pas de désarchivage |
-| Notifications | `/notifications`, `/notifications/{id}`, `/notifications/summary` | `PATCH /notifications/{id}` (lu/non lu, archive/restauration), `POST /notifications/mark-all-read`, `DELETE /notifications/{id}` (retrait logique) |
-| Audit | `/audit-events` (admin, filtres et pagination) | Aucune écriture publique |
-| Dashboard | `/dashboard/overview` | Aucune |
+| Domaine       | Lectures GET                                                                                                | Mutations                                                                                                                                                                                                                                                                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth          | `/me`                                                                                                       | `POST /auth/sign-in`, `POST /auth/sign-out`                                                                                                                                                                                                                                                                                                                            |
+| Profil        | `/me/profile`                                                                                               | `PATCH /me/profile`, `DELETE /me/profile` (réinitialisation des surcharges), `POST /me/change-password` si prévu dans le parcours réel                                                                                                                                                                                                                                 |
+| Comptes       | `/accounts`, `/accounts/{id}`                                                                               | `POST /accounts`, `PATCH /accounts/{id}` (champs administratifs explicitement autorisés, dont rôle/activation/liaison ; révocation contrôlée), `POST /accounts/{id}/reset-password` (admin)                                                                                                                                                                            |
+| Comité        | `/members`, `/members/{id}`, `/members/{id}/mandates`, `/seats` avec `asOf` pour occupation                 | `POST /members` avec premier mandat, `PATCH /members/{id}`, `POST /members/{id}/mandates`, `PATCH /mandates/{id}` ; `POST /seats`, `PATCH /seats/{id}` et retrait membre non référencé uniquement selon droits confirmés                                                                                                                                               |
+| Réunions      | `/meetings` (date/statut/recherche), `/meetings/{id}` (participants/présences et résumé d'agenda autorisés) | `POST /meetings`, `PATCH /meetings/{id}`, `PUT /meetings/{id}/participants`, `PATCH /meetings/{id}/attendance`, `POST /meetings/{id}/invitations`, `POST /meetings/{id}/cancel`, `POST /meetings/{id}/start`, `POST /meetings/{id}/close`                                                                                                                              |
+| Agenda        | `/meetings/{id}/agenda` (officiel), `/agenda-proposals?meetingId=…`, `/agenda-proposals/{id}`               | `POST /meetings/{id}/agenda-proposals`, `PATCH /agenda-proposals/{id}`, `POST /agenda-proposals/{id}/review`, `PUT /meetings/{id}/agenda/order`, `DELETE /agenda-proposals/{id}` ; `POST /agenda-proposals/{id}/attachments`, `DELETE /agenda-proposals/{id}/attachments/{fileId}` si retrait permis ; resoumission/remise en attente seulement selon contrat confirmé |
+| Décisions     | `/decisions`, `/decisions/{id}`                                                                             | `POST /meetings/{id}/decisions`, `POST /decisions/{id}/archive`                                                                                                                                                                                                                                                                                                        |
+| Scrutins      | `/ballots`, `/ballots/{id}` (représentation, vote propre, agrégats autorisés, résultat final si disponible) | `POST /decisions/{id}/ballot`, `PATCH /ballots/{id}/thresholds`, `PUT /ballots/{id}/my-vote`, `DELETE /ballots/{id}/my-vote`, `POST /ballots/{id}/close`                                                                                                                                                                                                               |
+| Actions       | `/actions`, `/actions/{id}`                                                                                 | `POST /actions`, `PATCH /actions/{id}` (champs de gestion), `PATCH /actions/{id}/status` (statut seul), `POST /actions/{id}/move` (ordre/statut de carte), `DELETE /actions/{id}`                                                                                                                                                                                      |
+| Documents     | `/documents`, `/documents/{id}` (versions autorisées incluses)                                              | `POST /documents` (JSON sans fichier ou multipart avec première version), `PATCH /documents/{id}`, `POST /documents/{id}/versions`, `POST /documents/{id}/approve`, `POST /documents/{id}/archive`                                                                                                                                                                     |
+| Fichiers      | `/files/{id}/content`                                                                                       | Dépôts portés par les parents agenda/version, aucun CRUD autonome public                                                                                                                                                                                                                                                                                               |
+| PV            | `/minutes`, `/minutes/{id}` (aperçu ou capture officielle et informations imprimables)                      | `POST /meetings/{id}/minutes`, `PATCH /minutes/{id}`, `POST /minutes/{id}/submit`, `POST /minutes/{id}/return`, `POST /minutes/{id}/sign`, `POST /minutes/{id}/archive`                                                                                                                                                                                                |
+| Archives      | `/archives` (type/réunion/date/recherche)                                                                   | Archivages portés par les objets propriétaires ; pas de désarchivage                                                                                                                                                                                                                                                                                                   |
+| Notifications | `/notifications`, `/notifications/{id}`, `/notifications/summary`                                           | `PATCH /notifications/{id}` (lu/non lu, archive/restauration), `POST /notifications/mark-all-read`, `DELETE /notifications/{id}` (retrait logique)                                                                                                                                                                                                                     |
+| Audit         | `/audit-events` (admin, filtres et pagination)                                                              | Aucune écriture publique                                                                                                                                                                                                                                                                                                                                               |
+| Dashboard     | `/dashboard/overview`                                                                                       | Aucune                                                                                                                                                                                                                                                                                                                                                                 |
 
 Le calendrier utilise la liste de réunions filtrée sur une période ; la cloche utilise la synthèse des notifications ; l'impression utilise le DTO du PV, sans endpoint PDF distinct ; le détail de scrutin contient le résultat persistant, sans deuxième endpoint obligatoire. Les changements de rôle/activation d'un compte peuvent partager `PATCH /accounts/{id}` mais doivent appeler une commande métier contrôlée, pas un update libre. Les opérations optionnelles du tableau doivent être validées avant exposition ; ne pas créer de permission nouvelle en déduisant un droit de l'existence d'une route.
 
@@ -528,17 +528,17 @@ src/app/api/v1/
 }
 ```
 
-| Code HTTP | Cas |
-|---|---|
-| 400 | Entrée/filtre invalide, JSON mal formé |
-| 401 | Session absente, expirée, invalide ; identifiants incorrects |
-| 403 | Action interdite sur objet visible, origine interdite |
-| 404 | Objet absent ou hors périmètre de lecture (même réponse) |
-| 409 | État/version incompatible, unicité, référence protégée, dernier admin, conflit transitoire après retries |
-| 422 | Invariant métier invalide (ex. échéance antérieure à décision) |
-| 413 / 415 | Fichier trop grand / format non accepté |
-| 429 | Tentatives excessives, Retry-After si disponible |
-| 500 / 503 | Erreur inattendue / dépendance indisponible ; pas de fuite SQL |
+| Code HTTP | Cas                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------- |
+| 400       | Entrée/filtre invalide, JSON mal formé                                                                   |
+| 401       | Session absente, expirée, invalide ; identifiants incorrects                                             |
+| 403       | Action interdite sur objet visible, origine interdite                                                    |
+| 404       | Objet absent ou hors périmètre de lecture (même réponse)                                                 |
+| 409       | État/version incompatible, unicité, référence protégée, dernier admin, conflit transitoire après retries |
+| 422       | Invariant métier invalide (ex. échéance antérieure à décision)                                           |
+| 413 / 415 | Fichier trop grand / format non accepté                                                                  |
+| 429       | Tentatives excessives, Retry-After si disponible                                                         |
+| 500 / 503 | Erreur inattendue / dépendance indisponible ; pas de fuite SQL                                           |
 
 Ne pas exposer stack, requêtes SQL, noms de fichiers privés ou données confidentielles. Mapper les erreurs Prisma et SQL connues selon la contrainte/commande, y compris refus des triggers au commit ; une contrainte inconnue est un incident interne. Logs techniques structurés avec requestId, opération, durée, code ; distincts d'AuditEvent. Le frontend traduit les codes FR/EN/AR et n'affiche un succès qu'après réponse confirmée.
 
@@ -566,17 +566,17 @@ Critère de sortie d'un module : écran réellement raccordé, mutations persist
 
 La matrice suivante est une liste de tests à écrire/exécuter, non une affirmation de réussite. Réutiliser les fixtures et tests existants ; tester les services et leurs repositories sur PostgreSQL isolé et les chemins réellement raccordés. Tester spécifiquement les projections sensibles, filtres, agrégats et écritures transactionnelles des repositories lorsque les tests de service ne les couvrent pas. Ne pas multiplier les suites par couche si un test couvre déjà le comportement attendu.
 
-| Ensemble | Vérifications minimales avant livraison |
-|---|---|
-| Auth / comptes | Connexion, compte inactif, session expirée/révoquée après rôle ou désactivation, logout, origine refusée, accès direct interdit, dernier admin même en concurrence, aucun secret retourné. |
-| Comité | Création membre + mandat atomique, exclusion des chevauchements, correction qui invalide un participant futur refusée ou revalidée, historique protégé. |
-| Réunions / agenda | Secrétaire planifie/convoque/annule avec et sans destinataire ; président démarre/clôture selon conditions ; secrétaire propose, président rejette avec motif ; membre voit la proposition d'autrui mais ne la modifie/retire pas ; auteur retire si admissible ; ordre président seul ; agenda bloqué après démarrage. |
-| Scrutins | Titulaire absent/suppléant présent, titulaire de retour, siège vacant, vote d'autrui impossible, vote unique, présence enregistrée et représentation recalculée sur les deux écrans (régression siège 6), seuils et abstentions, sans quorum bloqué, vote concurrent à clôture, résultat figé, aucune fuite nominative. |
-| Actions | Président et secrétaire créent/éditent/réattribuent/suppriment selon conservation, membre propre statut uniquement, décision rejetée interdite, rangs stables, action dans PV signé/archivé non supprimable, course avec signature. |
-| Documents / fichiers | Approbation secrétaire, trois visibilités et accès direct/téléchargement, suppression ordinaire refusée, limite fichiers et version unique, échec SQL ne rend pas le binaire accessible, historique sans fichier, archivage terminal. |
-| PV / archives | Soumission après clôture, retour brouillon, nouvelle capture, version attendue, signature unique et état réunion atomique, contenu figé après modification d'une action, filtre PV et recherche par réunion, archivage autorisé seulement. |
-| Notifications / audit | Avis ciblés, déduplication renvoi/rappels, retrait terminal, pas de fuites de compteurs, annulation aux destinataires réels, mutation refusée sans effet, audit append-only, lecture admin seule, pas de secret/choix individuel. |
-| Recette UI | Parcours réunion PFE de bout en bout avec comptes distincts et navigateurs indépendants, données persistantes au rechargement, cloche/liens, tableau de bord filtré, FR/EN/AR et RTL, build de production. |
+| Ensemble              | Vérifications minimales avant livraison                                                                                                                                                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth / comptes        | Connexion, compte inactif, session expirée/révoquée après rôle ou désactivation, logout, origine refusée, accès direct interdit, dernier admin même en concurrence, aucun secret retourné.                                                                                                                              |
+| Comité                | Création membre + mandat atomique, exclusion des chevauchements, correction qui invalide un participant futur refusée ou revalidée, historique protégé.                                                                                                                                                                 |
+| Réunions / agenda     | Secrétaire planifie/convoque/annule avec et sans destinataire ; président démarre/clôture selon conditions ; secrétaire propose, président rejette avec motif ; membre voit la proposition d'autrui mais ne la modifie/retire pas ; auteur retire si admissible ; ordre président seul ; agenda bloqué après démarrage. |
+| Scrutins              | Titulaire absent/suppléant présent, titulaire de retour, siège vacant, vote d'autrui impossible, vote unique, présence enregistrée et représentation recalculée sur les deux écrans (régression siège 6), seuils et abstentions, sans quorum bloqué, vote concurrent à clôture, résultat figé, aucune fuite nominative. |
+| Actions               | Président et secrétaire créent/éditent/réattribuent/suppriment selon conservation, membre propre statut uniquement, décision rejetée interdite, rangs stables, action dans PV signé/archivé non supprimable, course avec signature.                                                                                     |
+| Documents / fichiers  | Approbation secrétaire, trois visibilités et accès direct/téléchargement, suppression ordinaire refusée, limite fichiers et version unique, échec SQL ne rend pas le binaire accessible, historique sans fichier, archivage terminal.                                                                                   |
+| PV / archives         | Soumission après clôture, retour brouillon, nouvelle capture, version attendue, signature unique et état réunion atomique, contenu figé après modification d'une action, filtre PV et recherche par réunion, archivage autorisé seulement.                                                                              |
+| Notifications / audit | Avis ciblés, déduplication renvoi/rappels, retrait terminal, pas de fuites de compteurs, annulation aux destinataires réels, mutation refusée sans effet, audit append-only, lecture admin seule, pas de secret/choix individuel.                                                                                       |
+| Recette UI            | Parcours réunion PFE de bout en bout avec comptes distincts et navigateurs indépendants, données persistantes au rechargement, cloche/liens, tableau de bord filtré, FR/EN/AR et RTL, build de production.                                                                                                              |
 
 En plus des tests de workflow, garder la suite SQL existante (24 tests réussis selon TESTS_BDD.md, non relancés ici). La revue frontend rapporte 42 tests Chromium réussis sur une révision antérieure aux deux dernières corrections signalées ; ne pas les présenter comme une nouvelle validation du dépôt actuel. Les tests backend doivent démontrer les invariants et les refus, pas seulement les cas nominaux. Tester les races de PostgreSQL sur connexions distinctes et le stockage sur volume temporaire. Priorité aux courses dernier admin, vote/clôture et suppression/signature, à la confidentialité et aux permissions par rôle.
 
@@ -590,12 +590,12 @@ La V1 conserve la règle de suppléance, le quorum sur sièges actifs/représent
 
 Le [référentiel des permissions](ROLES_ET_PERMISSIONS.md) décrit les lectures vérifiées dans le frontend. Les points ci-dessous restent à décider pour les contrats serveur.
 
-| Sujet | À confirmer précisément, sans ajouter de fonctionnalité |
-|---|---|
-| Annuaire, profil, réunions, agenda | champs d'annuaire visibles par rôle, périmètre exact des accès de réunion hors invitation, lecture des pièces et propositions non validées pour ADMIN/ARCHIVIST ; la nouvelle lecture PRESIDENT/SECRETARY/MEMBER est déjà actée |
-| Décisions, résultats, actions, archives | périmètre des lectures liées ou hors affectation, résultats agrégés pendant un scrutin ouvert, champs d’avis après perte d’accès |
-| Conservation et transitions | retrait d'un membre/mandat/pièce non référencé, resoumission ou remise en attente d'un point, motif obligatoire ou facultatif du retour PV, conditions d'archivage des documents de réunion planifiée, action d'un PV soumis mais non signé et autres cas de conservation |
-| Séance | condition éventuelle de liaison à un point validé pour une décision, modification des seuils pendant ouverture, traitement des décisions en attente à la clôture dans les limites du modèle existant |
+| Sujet                                   | À confirmer précisément, sans ajouter de fonctionnalité                                                                                                                                                                                                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Annuaire, profil, réunions, agenda      | champs d'annuaire visibles par rôle, périmètre exact des accès de réunion hors invitation, lecture des pièces et propositions non validées pour ADMIN/ARCHIVIST ; la nouvelle lecture PRESIDENT/SECRETARY/MEMBER est déjà actée                                           |
+| Décisions, résultats, actions, archives | périmètre des lectures liées ou hors affectation, résultats agrégés pendant un scrutin ouvert, champs d’avis après perte d’accès                                                                                                                                          |
+| Conservation et transitions             | retrait d'un membre/mandat/pièce non référencé, resoumission ou remise en attente d'un point, motif obligatoire ou facultatif du retour PV, conditions d'archivage des documents de réunion planifiée, action d'un PV soumis mais non signé et autres cas de conservation |
+| Séance                                  | condition éventuelle de liaison à un point validé pour une décision, modification des seuils pendant ouverture, traitement des décisions en attente à la clôture dans les limites du modèle existant                                                                      |
 
 ### 10.3 Choix techniques proposés à valider au démarrage
 
@@ -607,14 +607,14 @@ Le [référentiel des permissions](ROLES_ET_PERMISSIONS.md) décrit les lectures
 
 Le développement avance par tranches verticales. Chaque tranche réunit les DTO, services, repositories, routes, raccordements frontend et tests ciblés. Les modules ne doivent pas attendre la création de toute l’arborescence pour démarrer. Avec quatre développeurs, répartir les domaines selon les disponibilités réelles ; aucune affectation nominative ni durée imposée par ce document.
 
-| Lot | Périmètre et dépendances | Critère de sortie |
-|---|---|---|
-| 0 — Socle | Contrats Actor, capacités, accès, DTO, erreurs HTTP, dates, conventions des repositories et transactions, choix de session ; interfaces `record` et `emit`. | Contrats communs partagés, première PR courte ; choix bloquants du lot identité validés. |
-| 1 — Identité et comité | Auth, accounts, committee, profil, mandats, sièges ; migration technique de session si validée. Audit et notification primitifs en parallèle. | Login réel, compte actif, autorisations, dernier admin et création membre/mandat protégés. |
-| 2 — Préparation de séance | Meetings, agenda, convocations, annulation ; documents et stockage peuvent avancer en parallèle. | Préparer une séance, proposer/lire/revoir l’agenda, convoquer et annuler selon les droits. |
-| 3 — Délibérations et suivi | Présences, scrutins, décisions, actions ; rappels et cloche se raccordent dès que leurs sources existent. | Représentation correcte, vote personnel, résultat définitif et Kanban persistants, clôture conforme. |
-| 4 — PV et lectures | Documents/versions, PV, archives, dashboard et journal d’audit ; utiliser les projections de séance déjà établies. | PV soumis, retourné, signé et archivé, recherche et compteurs autorisés, audit lisible par admin. |
-| 5 — Recette et exploitation | Tests critiques, concurrence, CI, déploiement Compose, ordonnanceur, restauration et recette multiutilisateur. | Parcours de démonstration complet avec données partagées, protections actives, tests documentés. |
+| Lot                         | Périmètre et dépendances                                                                                                                                    | Critère de sortie                                                                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 0 — Socle                   | Contrats Actor, capacités, accès, DTO, erreurs HTTP, dates, conventions des repositories et transactions, choix de session ; interfaces `record` et `emit`. | Contrats communs partagés, première PR courte ; choix bloquants du lot identité validés.             |
+| 1 — Identité et comité      | Auth, accounts, committee, profil, mandats, sièges ; migration technique de session si validée. Audit et notification primitifs en parallèle.               | Login réel, compte actif, autorisations, dernier admin et création membre/mandat protégés.           |
+| 2 — Préparation de séance   | Meetings, agenda, convocations, annulation ; documents et stockage peuvent avancer en parallèle.                                                            | Préparer une séance, proposer/lire/revoir l’agenda, convoquer et annuler selon les droits.           |
+| 3 — Délibérations et suivi  | Présences, scrutins, décisions, actions ; rappels et cloche se raccordent dès que leurs sources existent.                                                   | Représentation correcte, vote personnel, résultat définitif et Kanban persistants, clôture conforme. |
+| 4 — PV et lectures          | Documents/versions, PV, archives, dashboard et journal d’audit ; utiliser les projections de séance déjà établies.                                          | PV soumis, retourné, signé et archivé, recherche et compteurs autorisés, audit lisible par admin.    |
+| 5 — Recette et exploitation | Tests critiques, concurrence, CI, déploiement Compose, ordonnanceur, restauration et recette multiutilisateur.                                              | Parcours de démonstration complet avec données partagées, protections actives, tests documentés.     |
 
 Les lots décrivent les dépendances et non des périodes de travail strictement successives. Réunions/Agenda et Documents/Fichiers peuvent être développés en parallèle après fixation du socle. Le calcul pur des scrutins et les actions autonomes peuvent démarrer avant le raccordement complet du comité. L’audit et les notifications sont branchés dès les premières mutations, pas à la fin. Le responsable de chaque domaine fournit son raccordement frontend ; le responsable de l’intégration ne doit pas reprendre tous les écrans.
 

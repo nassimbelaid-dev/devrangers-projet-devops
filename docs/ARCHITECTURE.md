@@ -2,8 +2,7 @@
 
 Cette documentation décrit le frontend et ses données de démonstration. La couche de persistance est décrite dans le [guide BDD](./database/GUIDE_BDD.md).
 
-> **Branche observée :** `feat/integration-bdd`
-> **Application actuelle :** frontend Next.js et données fictives dans le navigateur  
+> **Branche observée :** `feat/integration-bdd` > **Application actuelle :** frontend Next.js et données fictives dans le navigateur  
 > **Couche de données** — PostgreSQL et Prisma sont opérationnels. L’interface utilise encore les fixtures du navigateur.
 
 ## 1. Présentation générale
@@ -16,17 +15,17 @@ Le dépôt contient le schéma PostgreSQL, les migrations et le client Prisma. L
 
 ### Pile observée
 
-| Domaine | Technologie/fichiers |
-|---|---|
-| Framework et routage | Next.js App Router; routes sous `src/app/[lang]/`. |
-| UI | React, TypeScript, Tailwind CSS, composants Shadboard et shadcn/ui. |
-| Interaction | Hooks React, Radix UI, `lucide-react`. |
-| Authentification actuelle | `src/lib/static-auth.ts`; comptes statiques et stockage navigateur. |
-| Données actuelles | Types et `mock-data.ts` par module, store commun dans `src/lib/demo-store.ts`. |
-| Règles métier actuelles | Fonctions synchrones dans `src/lib/demo-business.ts`; algorithmes spécialisés dans les `utils.ts` des modules. |
-| Langues | Français, anglais, arabe avec direction RTL. |
-| Tests/QA | `qa/audit-statique.cjs`, Playwright dans `qa/e2e/committee.spec.ts`, configuration `qa/playwright.config.ts`. |
-| Dépendances de données serveur | PostgreSQL 18.7 et Prisma ORM 7.10.1. Le singleton Prisma est disponible côté serveur. |
+| Domaine                        | Technologie/fichiers                                                                                           |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Framework et routage           | Next.js App Router; routes sous `src/app/[lang]/`.                                                             |
+| UI                             | React, TypeScript, Tailwind CSS, composants Shadboard et shadcn/ui.                                            |
+| Interaction                    | Hooks React, Radix UI, `lucide-react`.                                                                         |
+| Authentification actuelle      | `src/lib/static-auth.ts`; comptes statiques et stockage navigateur.                                            |
+| Données actuelles              | Types et `mock-data.ts` par module, store commun dans `src/lib/demo-store.ts`.                                 |
+| Règles métier actuelles        | Fonctions synchrones dans `src/lib/demo-business.ts`; algorithmes spécialisés dans les `utils.ts` des modules. |
+| Langues                        | Français, anglais, arabe avec direction RTL.                                                                   |
+| Tests/QA                       | `qa/audit-statique.cjs`, Playwright dans `qa/e2e/committee.spec.ts`, configuration `qa/playwright.config.ts`.  |
+| Dépendances de données serveur | PostgreSQL 18.7 et Prisma ORM 7.10.1. Le singleton Prisma est disponible côté serveur.                         |
 
 ## 2. Schéma des couches actuelles
 
@@ -131,19 +130,19 @@ Les composants génériques de `src/components/ui/` sont des briques de présent
 
 Les segments `[lang]` et `(dashboard-layout)` sont des conventions App Router : `[lang]` fait partie de l’URL; le groupe entre parenthèses n’y apparaît pas. Le middleware ajoute une langue lorsqu’elle manque.
 
-| Espace | URL localisée | Fichier de route | Dossier fonctionnel / client |
-|---|---|---|---|
-| Connexion | `/{lang}/sign-in` | `src/app/[lang]/sign-in/page.tsx` | `src/components/auth/static-sign-in.tsx` |
-| Tableau de bord | `/{lang}/dashboards/analytics` | `src/app/[lang]/(dashboard-layout)/dashboards/analytics/page.tsx` | `src/features/dashboard/` |
-| Réunions | `/{lang}/meetings` | `src/app/[lang]/(dashboard-layout)/meetings/page.tsx` | `src/features/meetings/` |
-| Membres | `/{lang}/members` | `src/app/[lang]/(dashboard-layout)/members/page.tsx` | `src/features/members/` |
-| Ordre du jour | `/{lang}/agenda` | `src/app/[lang]/(dashboard-layout)/agenda/page.tsx` | `src/features/agenda/` |
-| Votes et résultats | `/{lang}/votes` | `src/app/[lang]/(dashboard-layout)/votes/page.tsx` | `src/features/votes/` |
-| Décisions et actions | `/{lang}/actions` | `src/app/[lang]/(dashboard-layout)/actions/page.tsx` | `src/features/decisions/` |
-| Documents / PV / Archives | `/{lang}/documents` | `src/app/[lang]/(dashboard-layout)/documents/page.tsx` | `src/features/documents/` |
-| Notifications | `/{lang}/notifications` | `src/app/[lang]/(dashboard-layout)/notifications/page.tsx` | `src/features/notifications/` |
-| Profil | `/{lang}/profile` | `src/app/[lang]/(dashboard-layout)/profile/page.tsx` | `src/features/profile/` |
-| Utilisateurs | `/{lang}/users` | `src/app/[lang]/(dashboard-layout)/users/page.tsx` | `src/features/users/` |
+| Espace                    | URL localisée                  | Fichier de route                                                  | Dossier fonctionnel / client             |
+| ------------------------- | ------------------------------ | ----------------------------------------------------------------- | ---------------------------------------- |
+| Connexion                 | `/{lang}/sign-in`              | `src/app/[lang]/sign-in/page.tsx`                                 | `src/components/auth/static-sign-in.tsx` |
+| Tableau de bord           | `/{lang}/dashboards/analytics` | `src/app/[lang]/(dashboard-layout)/dashboards/analytics/page.tsx` | `src/features/dashboard/`                |
+| Réunions                  | `/{lang}/meetings`             | `src/app/[lang]/(dashboard-layout)/meetings/page.tsx`             | `src/features/meetings/`                 |
+| Membres                   | `/{lang}/members`              | `src/app/[lang]/(dashboard-layout)/members/page.tsx`              | `src/features/members/`                  |
+| Ordre du jour             | `/{lang}/agenda`               | `src/app/[lang]/(dashboard-layout)/agenda/page.tsx`               | `src/features/agenda/`                   |
+| Votes et résultats        | `/{lang}/votes`                | `src/app/[lang]/(dashboard-layout)/votes/page.tsx`                | `src/features/votes/`                    |
+| Décisions et actions      | `/{lang}/actions`              | `src/app/[lang]/(dashboard-layout)/actions/page.tsx`              | `src/features/decisions/`                |
+| Documents / PV / Archives | `/{lang}/documents`            | `src/app/[lang]/(dashboard-layout)/documents/page.tsx`            | `src/features/documents/`                |
+| Notifications             | `/{lang}/notifications`        | `src/app/[lang]/(dashboard-layout)/notifications/page.tsx`        | `src/features/notifications/`            |
+| Profil                    | `/{lang}/profile`              | `src/app/[lang]/(dashboard-layout)/profile/page.tsx`              | `src/features/profile/`                  |
+| Utilisateurs              | `/{lang}/users`                | `src/app/[lang]/(dashboard-layout)/users/page.tsx`                | `src/features/users/`                    |
 
 `{lang}` vaut `fr`, `en` ou `ar`. Les routes privées partagent le layout du tableau de bord; la page Utilisateurs n’est visible qu’aux comptes ayant la permission correspondante.
 
@@ -160,95 +159,95 @@ Convention générale :
 
 ### Réunions — `src/features/meetings/`
 
-| Fichier | Responsabilité |
-|---|---|
-| `meetings-client.tsx` | Liste/calendrier, sélection, ouverture des détails, création et édition. Utilise les collections du store. |
-| `meeting-details.tsx` | Détail de séance, participants, feuille de présence, actions de workflow et appels `runMeetingWorkflow`, `sendMeetingInvitationsFromStore`, `createMeetingMinutes`. |
-| `meeting-form.tsx` | Création/édition des informations générales, participants et points liés à la séance. |
-| `meeting-calendar.tsx` | Présentation calendrier des réunions. |
-| `types.ts` | `Meeting`, états, participants, présence et données de workflow. |
-| `mock-data.ts` | Réunions et membres de démonstration utilisés par ce domaine. |
+| Fichier                | Responsabilité                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `meetings-client.tsx`  | Liste/calendrier, sélection, ouverture des détails, création et édition. Utilise les collections du store.                                                          |
+| `meeting-details.tsx`  | Détail de séance, participants, feuille de présence, actions de workflow et appels `runMeetingWorkflow`, `sendMeetingInvitationsFromStore`, `createMeetingMinutes`. |
+| `meeting-form.tsx`     | Création/édition des informations générales, participants et points liés à la séance.                                                                               |
+| `meeting-calendar.tsx` | Présentation calendrier des réunions.                                                                                                                               |
+| `types.ts`             | `Meeting`, états, participants, présence et données de workflow.                                                                                                    |
+| `mock-data.ts`         | Réunions et membres de démonstration utilisés par ce domaine.                                                                                                       |
 
 ### Membres — `src/features/members/`
 
-| Fichier | Responsabilité |
-|---|---|
-| `members-client.tsx` | Annuaire, filtres, sélection et actions autorisées. |
-| `member-form.tsx`, `member-details.tsx` | Formulaire et fiche membre. |
-| `seats-panel.tsx` | Visualisation des sièges, titulaires et suppléants. |
-| `types.ts` | `CommitteeMemberRecord`, `CommitteeSeat`, fonction, type, siège et période de mandat. |
-| `utils.ts` | `mandateStatus`, chevauchement et validation des périodes/sièges. |
-| `mock-data.ts` | Membres initiaux et `committeeSeats`. |
+| Fichier                                 | Responsabilité                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------- |
+| `members-client.tsx`                    | Annuaire, filtres, sélection et actions autorisées.                                   |
+| `member-form.tsx`, `member-details.tsx` | Formulaire et fiche membre.                                                           |
+| `seats-panel.tsx`                       | Visualisation des sièges, titulaires et suppléants.                                   |
+| `types.ts`                              | `CommitteeMemberRecord`, `CommitteeSeat`, fonction, type, siège et période de mandat. |
+| `utils.ts`                              | `mandateStatus`, chevauchement et validation des périodes/sièges.                     |
+| `mock-data.ts`                          | Membres initiaux et `committeeSeats`.                                                 |
 
 ### Ordre du jour — `src/features/agenda/`
 
-| Fichier | Responsabilité |
-|---|---|
-| `agenda-client.tsx` | Liste des propositions, choix de réunion, création et édition. Le président valide ou rejette avec un motif non vide pour chaque rejet et peut réordonner les points validés d’une réunion planifiée. |
-| `agenda-form.tsx`, `agenda-details.tsx` | Saisie, détails, notes de revue et pièces jointes de proposition. |
-| `types.ts` | `AgendaProposal`, statut et attachements. |
-| `utils.ts` | Tri, déplacement des points validés, étiquettes et téléchargement. |
-| `mock-data.ts` | Propositions initiales. |
+| Fichier                                 | Responsabilité                                                                                                                                                                                        |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agenda-client.tsx`                     | Liste des propositions, choix de réunion, création et édition. Le président valide ou rejette avec un motif non vide pour chaque rejet et peut réordonner les points validés d’une réunion planifiée. |
+| `agenda-form.tsx`, `agenda-details.tsx` | Saisie, détails, notes de revue et pièces jointes de proposition.                                                                                                                                     |
+| `types.ts`                              | `AgendaProposal`, statut et attachements.                                                                                                                                                             |
+| `utils.ts`                              | Tri, déplacement des points validés, étiquettes et téléchargement.                                                                                                                                    |
+| `mock-data.ts`                          | Propositions initiales.                                                                                                                                                                               |
 
 La collection `agenda` est la source détaillée des propositions. `demo-business.ts` projette uniquement les points validés dans `Meeting.agenda` et actualise cette projection après les écritures du module Ordre du jour.
 
 ### Votes — `src/features/votes/`
 
-| Fichier | Responsabilité |
-|---|---|
-| `votes-client.tsx` | Sélection de scrutin, gestion de présence, vote, création et clôture selon droits. |
-| `ballot-panel.tsx` | Représentation des sièges, membres éligibles et saisie des votes. |
-| `create-ballot-dialog.tsx` | Création du scrutin et configuration du quorum/de la majorité. |
-| `results-panel.tsx` | Résultats calculés et indicateurs de quorum/participation. |
-| `types.ts` | `BallotSession`, `SeatVote`, `SeatRepresentation`, `BallotSummary`. Un vote est indexé par siège. |
-| `utils.ts` | `activeOnDate`, `seatRepresentations`, `calculateBallot`, `removeStaleVotes`, `outcomeLabel`. C’est la logique de calcul de référence du vote. |
-| `mock-data.ts` | Scrutins initiaux. |
+| Fichier                    | Responsabilité                                                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `votes-client.tsx`         | Sélection de scrutin, gestion de présence, vote, création et clôture selon droits.                                                             |
+| `ballot-panel.tsx`         | Représentation des sièges, membres éligibles et saisie des votes.                                                                              |
+| `create-ballot-dialog.tsx` | Création du scrutin et configuration du quorum/de la majorité.                                                                                 |
+| `results-panel.tsx`        | Résultats calculés et indicateurs de quorum/participation.                                                                                     |
+| `types.ts`                 | `BallotSession`, `SeatVote`, `SeatRepresentation`, `BallotSummary`. Un vote est indexé par siège.                                              |
+| `utils.ts`                 | `activeOnDate`, `seatRepresentations`, `calculateBallot`, `removeStaleVotes`, `outcomeLabel`. C’est la logique de calcul de référence du vote. |
+| `mock-data.ts`             | Scrutins initiaux.                                                                                                                             |
 
 ### Décisions et actions — `src/features/decisions/`
 
-| Fichier | Responsabilité |
-|---|---|
-| `decisions-actions-client.tsx` | Écran combiné de décisions et de suivi des actions; liens aux réunions, scrutins et responsables. |
-| `decision-form.tsx`, `action-form.tsx` | Formulaires de décision et d’action. |
-| `actions-kanban.tsx` | Vue kanban des actions. |
-| `types.ts` | `DecisionRecord`, `ActionRecord`, statuts et métadonnées d’archivage. |
-| `utils.ts` | Références, dates, échéances et réorganisation d’actions. |
-| `mock-data.ts` | Décisions et actions initiales; les actions pointent vers une décision par `decisionId`. |
+| Fichier                                | Responsabilité                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `decisions-actions-client.tsx`         | Écran combiné de décisions et de suivi des actions; liens aux réunions, scrutins et responsables. |
+| `decision-form.tsx`, `action-form.tsx` | Formulaires de décision et d’action.                                                              |
+| `actions-kanban.tsx`                   | Vue kanban des actions.                                                                           |
+| `types.ts`                             | `DecisionRecord`, `ActionRecord`, statuts et métadonnées d’archivage.                             |
+| `utils.ts`                             | Références, dates, échéances et réorganisation d’actions.                                         |
+| `mock-data.ts`                         | Décisions et actions initiales; les actions pointent vers une décision par `decisionId`.          |
 
 ### Documents et procès-verbaux — `src/features/documents/`
 
-| Fichier | Responsabilité |
-|---|---|
-| `documents-client.tsx` | Bibliothèque, espace PV et archives. Recherche d’archives normalisée et filtre « Procès-verbal » appliqué aux entrées PV. Liens aux réunions et décisions. |
-| `document-form.tsx`, `document-details.tsx` | Saisie/consultation d’un document, versions et pièce jointe locale. |
-| `minutes-editor.tsx` | Notes du secrétaire, soumission, corrections, signature simulée et archivage. |
-| `minutes-preview.tsx` | Aperçu structuré alimenté par les données de séance pour le brouillon et par la capture officielle à partir de la soumission. |
-| `types.ts` | `CommitteeDocument`, `DocumentVersion`, `MeetingMinutes`, catégories et statuts. |
-| `utils.ts` | Dates, identifiants, étiquettes, échappement HTML et impression du PV par la fenêtre navigateur. |
-| `mock-data.ts` | Documents et PV initiaux. |
+| Fichier                                     | Responsabilité                                                                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `documents-client.tsx`                      | Bibliothèque, espace PV et archives. Recherche d’archives normalisée et filtre « Procès-verbal » appliqué aux entrées PV. Liens aux réunions et décisions. |
+| `document-form.tsx`, `document-details.tsx` | Saisie/consultation d’un document, versions et pièce jointe locale.                                                                                        |
+| `minutes-editor.tsx`                        | Notes du secrétaire, soumission, corrections, signature simulée et archivage.                                                                              |
+| `minutes-preview.tsx`                       | Aperçu structuré alimenté par les données de séance pour le brouillon et par la capture officielle à partir de la soumission.                              |
+| `types.ts`                                  | `CommitteeDocument`, `DocumentVersion`, `MeetingMinutes`, catégories et statuts.                                                                           |
+| `utils.ts`                                  | Dates, identifiants, étiquettes, échappement HTML et impression du PV par la fenêtre navigateur.                                                           |
+| `mock-data.ts`                              | Documents et PV initiaux.                                                                                                                                  |
 
 L’archivage date et identifie l’opération. Il change le statut des documents et des PV, et conserve l’issue des décisions. Le contenu des objets `File` ne persiste pas dans `localStorage`.
 
 ### Notifications — `src/features/notifications/`
 
-| Fichier | Responsabilité |
-|---|---|
-| `notifications-client.tsx` | Centre, filtres et actions de lecture/archivage. |
-| `notification-details.tsx`, `notification-icon.tsx` | Détail et choix visuel par type. |
-| `notification-simulator.tsx` | Outil local de simulation d’une notification. |
-| `types.ts` | Types d’événement, priorité, destinataire, lecture et route cible. |
-| `utils.ts` | Labels, filtre, total non lu et création d’exemples. |
-| `mock-data.ts` | Notifications de démarrage. |
-| `src/components/layout/notification-dropdown.tsx` | Cloche et liste rapide dans le layout global. |
+| Fichier                                             | Responsabilité                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------ |
+| `notifications-client.tsx`                          | Centre, filtres et actions de lecture/archivage.                   |
+| `notification-details.tsx`, `notification-icon.tsx` | Détail et choix visuel par type.                                   |
+| `notification-simulator.tsx`                        | Outil local de simulation d’une notification.                      |
+| `types.ts`                                          | Types d’événement, priorité, destinataire, lecture et route cible. |
+| `utils.ts`                                          | Labels, filtre, total non lu et création d’exemples.               |
+| `mock-data.ts`                                      | Notifications de démarrage.                                        |
+| `src/components/layout/notification-dropdown.tsx`   | Cloche et liste rapide dans le layout global.                      |
 
 ### Tableau de bord, comptes et profil
 
-| Dossier/fichier | Responsabilité |
-|---|---|
-| `src/features/dashboard/dashboard-overview.tsx` | Écran du tableau de bord et composition des widgets. |
-| `src/features/dashboard/dashboard-data.ts` | Données et agrégats du tableau de bord. |
+| Dossier/fichier                                       | Responsabilité                                                                                                                                                                                                       |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/dashboard/dashboard-overview.tsx`       | Écran du tableau de bord et composition des widgets.                                                                                                                                                                 |
+| `src/features/dashboard/dashboard-data.ts`            | Données et agrégats du tableau de bord.                                                                                                                                                                              |
 | `src/features/users/users-client.tsx`, `user-text.ts` | Gestion des comptes de démonstration. Comptes et membres sont des entités distinctes; les comptes non-admin doivent être liés à un membre et à son siège, tandis que le rôle de connexion reste porté par le compte. |
-| `src/features/profile/profile-client.tsx` | Informations locales du profil connecté. |
+| `src/features/profile/profile-client.tsx`             | Informations locales du profil connecté.                                                                                                                                                                             |
 
 Le tableau de bord lit les collections partagées via `useDemoData()`. Ses indicateurs de réunions, membres actifs, décisions et actions sont calculés depuis ces données, et ses notifications sont filtrées par identifiant du compte connecté (les comptes administrateurs ne voient donc pas automatiquement les notifications des autres acteurs).
 
@@ -513,13 +512,13 @@ sequenceDiagram
 
 ## 9. Authentification, rôles et autorisation
 
-| Rôle de connexion | Domaine principal |
-|---|---|
-| `president` | Valide ou rejette les propositions, y compris celles du secrétaire, et crée les décisions. Démarre et clôture les séances, gère présences et scrutins, signe ou retourne les PV. Gère les actions avec les mêmes contrôles que le secrétaire. Vote soumis aux règles d’éligibilité. |
-| `secretary` | Planifie les réunions, gère participants, convocations, présences, actions et documents, puis rédige et soumet les PV. Vote soumis aux règles d’éligibilité. |
-| `member` | Consulte les objets autorisés, propose des points, modifie seulement le statut de ses actions attribuées et vote si le mandat, la présence et le siège le permettent. |
-| `archivist` | Consulte les objets autorisés et archive les documents éligibles, les PV signés et les décisions définitives des réunions clôturées ou avec PV signé. |
-| `admin` | Gestion des comptes et membres selon la matrice. Consultation du journal d’audit en lecture seule. |
+| Rôle de connexion | Domaine principal                                                                                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `president`       | Valide ou rejette les propositions, y compris celles du secrétaire, et crée les décisions. Démarre et clôture les séances, gère présences et scrutins, signe ou retourne les PV. Gère les actions avec les mêmes contrôles que le secrétaire. Vote soumis aux règles d’éligibilité. |
+| `secretary`       | Planifie les réunions, gère participants, convocations, présences, actions et documents, puis rédige et soumet les PV. Vote soumis aux règles d’éligibilité.                                                                                                                        |
+| `member`          | Consulte les objets autorisés, propose des points, modifie seulement le statut de ses actions attribuées et vote si le mandat, la présence et le siège le permettent.                                                                                                               |
+| `archivist`       | Consulte les objets autorisés et archive les documents éligibles, les PV signés et les décisions définitives des réunions clôturées ou avec PV signé.                                                                                                                               |
+| `admin`           | Gestion des comptes et membres selon la matrice. Consultation du journal d’audit en lecture seule.                                                                                                                                                                                  |
 
 Le [référentiel des permissions](ROLES_ET_PERMISSIONS.md) fixe les règles à appliquer sur tous les parcours. Seul le président réordonne les points validés d’une réunion planifiée et tout rejet de proposition exige un motif non vide. L’auteur peut retirer sa propre proposition proposée ou rejetée, sans référence métier, tant que la réunion est planifiée. Seul le secrétaire annule une réunion planifiée. Le passage à `CANCELLED` déclenche un avis interne aux comptes actifs déjà convoqués.
 
@@ -559,41 +558,41 @@ Avant de créer un nouveau composant, chercher une primitive existante dans `src
 
 ## 12. Guide pratique : où modifier le code ?
 
-| Besoin | Commencer par | Vérifier aussi |
-|---|---|---|
-| Ajouter une route/page | `src/app/[lang]/(dashboard-layout)/<route>/page.tsx` | `src/data/navigations.ts`, garde et mapping `moduleForPath()`. |
-| Ajouter un champ à une réunion | `src/features/meetings/types.ts` et `meeting-form.tsx` | `meetings-client.tsx`, `meeting-details.tsx`, `mock-data.ts`, règles `demo-store.ts`/`demo-business.ts`, traductions. |
-| Changer qui peut voir/actionner une page | `src/lib/static-auth.ts` (`rolePermissions`) | `StaticAuthGuard`, boutons/actions du client, `authorizeDemoWrite()` dans le store. |
-| Ajouter une permission fine à une mutation | `authorizeDemoWrite()` dans `src/lib/demo-store.ts` | Transition métier correspondante dans `src/lib/demo-business.ts`; messages UI. |
-| Ajouter une règle de workflow | `src/lib/demo-business.ts` | Point d’entrée dédié dans `demo-store.ts`, contrôles UI et tests QA. |
-| Modifier la connexion ou un rôle | `src/lib/static-auth.ts` | `static-sign-in.tsx`, `users-client.tsx`, garde et routes. |
-| Modifier les sièges/suppléants | `src/features/members/types.ts`, `mock-data.ts`, `utils.ts` | `src/features/votes/utils.ts`, panneau de vote et store. |
-| Changer le quorum, la majorité ou le résultat | `src/features/votes/types.ts`, `utils.ts` | `votes-client.tsx`, `results-panel.tsx`, règles de vote du store. |
-| Modifier l’agenda | `src/features/agenda/` | Projection et synchronisation dans `demo-business.ts`, onglet agenda de réunion. |
-| Ajouter un type de document ou un statut | `src/features/documents/types.ts` | Formulaire, filtres, détails, archives, `demo-store.ts`, `demo-business.ts` et traductions. |
-| Modifier rédaction, signature ou archivage PV | `minutes-editor.tsx`, `minutes-preview.tsx` | Types documents, transitions de `demo-business.ts`, autorisation dans `demo-store.ts`, notifications. |
-| Créer un type de notification | `src/features/notifications/types.ts` | Création dans `demo-business.ts`, filtre/labels dans `notifications/utils.ts`, détail/icône/traductions. |
-| Modifier la cloche ou le badge non lu | `src/components/layout/notification-dropdown.tsx` | Centre `notifications-client.tsx`, filtrage destinataire dans le module notifications/store. |
-| Ajouter une traduction à un écran | `src/features/ui-text.ts` (ou `user-text.ts` pour utilisateurs) | Conserver les données libres dans leur langue; tester la route `/ar`. |
-| Modifier shell/navigation globale | `src/components/layout/` et `src/data/navigations.ts` | Dictionnaires JSON et responsive/RTL. |
-| Modifier une primitive visuelle partagée | `src/components/ui/<primitive>.tsx` | Impacts transversaux; si possible, ajuster l’usage dans le client du module plutôt que la primitive. |
-| Ajouter une fixture métier | `src/features/<module>/mock-data.ts` | IDs cohérents avec les collections liées et valeurs initiales de `demo-store.ts`. |
-| Préparer un test navigateur | `qa/e2e/committee.spec.ts` et `qa/playwright.config.ts` | Comptes, sélecteurs accessibles, isolation et répertoires de résultats QA. |
+| Besoin                                        | Commencer par                                                   | Vérifier aussi                                                                                                        |
+| --------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Ajouter une route/page                        | `src/app/[lang]/(dashboard-layout)/<route>/page.tsx`            | `src/data/navigations.ts`, garde et mapping `moduleForPath()`.                                                        |
+| Ajouter un champ à une réunion                | `src/features/meetings/types.ts` et `meeting-form.tsx`          | `meetings-client.tsx`, `meeting-details.tsx`, `mock-data.ts`, règles `demo-store.ts`/`demo-business.ts`, traductions. |
+| Changer qui peut voir/actionner une page      | `src/lib/static-auth.ts` (`rolePermissions`)                    | `StaticAuthGuard`, boutons/actions du client, `authorizeDemoWrite()` dans le store.                                   |
+| Ajouter une permission fine à une mutation    | `authorizeDemoWrite()` dans `src/lib/demo-store.ts`             | Transition métier correspondante dans `src/lib/demo-business.ts`; messages UI.                                        |
+| Ajouter une règle de workflow                 | `src/lib/demo-business.ts`                                      | Point d’entrée dédié dans `demo-store.ts`, contrôles UI et tests QA.                                                  |
+| Modifier la connexion ou un rôle              | `src/lib/static-auth.ts`                                        | `static-sign-in.tsx`, `users-client.tsx`, garde et routes.                                                            |
+| Modifier les sièges/suppléants                | `src/features/members/types.ts`, `mock-data.ts`, `utils.ts`     | `src/features/votes/utils.ts`, panneau de vote et store.                                                              |
+| Changer le quorum, la majorité ou le résultat | `src/features/votes/types.ts`, `utils.ts`                       | `votes-client.tsx`, `results-panel.tsx`, règles de vote du store.                                                     |
+| Modifier l’agenda                             | `src/features/agenda/`                                          | Projection et synchronisation dans `demo-business.ts`, onglet agenda de réunion.                                      |
+| Ajouter un type de document ou un statut      | `src/features/documents/types.ts`                               | Formulaire, filtres, détails, archives, `demo-store.ts`, `demo-business.ts` et traductions.                           |
+| Modifier rédaction, signature ou archivage PV | `minutes-editor.tsx`, `minutes-preview.tsx`                     | Types documents, transitions de `demo-business.ts`, autorisation dans `demo-store.ts`, notifications.                 |
+| Créer un type de notification                 | `src/features/notifications/types.ts`                           | Création dans `demo-business.ts`, filtre/labels dans `notifications/utils.ts`, détail/icône/traductions.              |
+| Modifier la cloche ou le badge non lu         | `src/components/layout/notification-dropdown.tsx`               | Centre `notifications-client.tsx`, filtrage destinataire dans le module notifications/store.                          |
+| Ajouter une traduction à un écran             | `src/features/ui-text.ts` (ou `user-text.ts` pour utilisateurs) | Conserver les données libres dans leur langue; tester la route `/ar`.                                                 |
+| Modifier shell/navigation globale             | `src/components/layout/` et `src/data/navigations.ts`           | Dictionnaires JSON et responsive/RTL.                                                                                 |
+| Modifier une primitive visuelle partagée      | `src/components/ui/<primitive>.tsx`                             | Impacts transversaux; si possible, ajuster l’usage dans le client du module plutôt que la primitive.                  |
+| Ajouter une fixture métier                    | `src/features/<module>/mock-data.ts`                            | IDs cohérents avec les collections liées et valeurs initiales de `demo-store.ts`.                                     |
+| Préparer un test navigateur                   | `qa/e2e/committee.spec.ts` et `qa/playwright.config.ts`         | Comptes, sélecteurs accessibles, isolation et répertoires de résultats QA.                                            |
 
 ## 13. Actuelle vs cible full-stack Next.js/PostgreSQL
 
-| Préoccupation | Actuel (implémenté) | Cible proposée (à concevoir et réaliser) |
-|---|---|---|
-| UI/routage | App Router et clients React localisés. | Conserver App Router; pages serveur possibles et composants interactifs conservés où nécessaire. |
-| Identité | Comptes et session statiques côté navigateur; cookie de démonstration. | Authentification serveur avec sessions sécurisées, hachage des mots de passe, expiration/révocation et contrôle d’accès côté serveur. |
-| Lecture des données | `useDemoData`/`useDemoCollection`, fixtures et `localStorage`. | Couche repository/service côté serveur lisant PostgreSQL; composants obtiennent les données via Server Components ou appels contrôlés. |
-| Écriture | Setter local, permission UI/store, transformation synchrone. | Server Actions ou Route Handlers validés côté serveur; transactions pour opérations multi-entités. |
-| Règles métier | Fonctions pures de `demo-business.ts` et `utils.ts`. | Réutiliser les règles indépendantes de l’UI dans des services de domaine côté serveur; ne jamais faire confiance au rôle transmis par le navigateur. |
-| Persistance | Une origine/navigateur, sans concurrence interutilisateur. | PostgreSQL avec migrations versionnées, contraintes FK/UNIQUE/CHECK, transactions et sauvegardes. |
-| Fichiers | `File` local temporaire, non inclus dans la sérialisation. | Stockage objet ou stockage serveur, métadonnées PostgreSQL, contrôles d’accès et politique de conservation. |
-| Notifications | Collections locales ciblées, cloche mise à jour par store. | Notifications persistées par utilisateur; génération transactionnelle/outbox ou jobs si l’envoi externe est introduit plus tard. |
-| Audit/archivage | Champs d’archivage sur les objets et journal local réservé à l’administrateur technique. | Journal serveur immuable avec acteur et date. Prévoir une liste chronologique en lecture seule réservée à l’administrateur technique. |
-| Tests | Script d’audit statique et scénarios Playwright. | Tests unitaires de domaine, intégration DB/migrations, tests d’autorisation serveur, E2E par rôle et pipeline CI. |
+| Préoccupation       | Actuel (implémenté)                                                                      | Cible proposée (à concevoir et réaliser)                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI/routage          | App Router et clients React localisés.                                                   | Conserver App Router; pages serveur possibles et composants interactifs conservés où nécessaire.                                                     |
+| Identité            | Comptes et session statiques côté navigateur; cookie de démonstration.                   | Authentification serveur avec sessions sécurisées, hachage des mots de passe, expiration/révocation et contrôle d’accès côté serveur.                |
+| Lecture des données | `useDemoData`/`useDemoCollection`, fixtures et `localStorage`.                           | Couche repository/service côté serveur lisant PostgreSQL; composants obtiennent les données via Server Components ou appels contrôlés.               |
+| Écriture            | Setter local, permission UI/store, transformation synchrone.                             | Server Actions ou Route Handlers validés côté serveur; transactions pour opérations multi-entités.                                                   |
+| Règles métier       | Fonctions pures de `demo-business.ts` et `utils.ts`.                                     | Réutiliser les règles indépendantes de l’UI dans des services de domaine côté serveur; ne jamais faire confiance au rôle transmis par le navigateur. |
+| Persistance         | Une origine/navigateur, sans concurrence interutilisateur.                               | PostgreSQL avec migrations versionnées, contraintes FK/UNIQUE/CHECK, transactions et sauvegardes.                                                    |
+| Fichiers            | `File` local temporaire, non inclus dans la sérialisation.                               | Stockage objet ou stockage serveur, métadonnées PostgreSQL, contrôles d’accès et politique de conservation.                                          |
+| Notifications       | Collections locales ciblées, cloche mise à jour par store.                               | Notifications persistées par utilisateur; génération transactionnelle/outbox ou jobs si l’envoi externe est introduit plus tard.                     |
+| Audit/archivage     | Champs d’archivage sur les objets et journal local réservé à l’administrateur technique. | Journal serveur immuable avec acteur et date. Prévoir une liste chronologique en lecture seule réservée à l’administrateur technique.                |
+| Tests               | Script d’audit statique et scénarios Playwright.                                         | Tests unitaires de domaine, intégration DB/migrations, tests d’autorisation serveur, E2E par rôle et pipeline CI.                                    |
 
 ### Schéma cible illustrative
 
@@ -619,18 +618,18 @@ flowchart LR
 
 Les noms sont indicatifs. La modélisation doit être validée par l’équipe avant les migrations.
 
-| Entité candidate | Rôle / contraintes à envisager |
-|---|---|
-| `users`, `roles`, `user_roles` ou rôle direct contrôlé | Comptes, rôles et états actifs; identité indépendante de la session client. |
-| `committee_members`, `committee_seats`, `mandates` | Personnes, sièges et périodes; contraintes d’occupation temporelle à préciser. |
-| `meetings`, `meeting_participants`, `attendance_records` | Séances et participants; présence par réunion et membre, avec acteur/date de mise à jour si audit voulu. |
-| `agenda_items` | Propositions et décisions de revue; lien à réunion, auteur, statut, ordre, reviewer. |
-| `documents`, `document_versions`, `file_objects` | Métadonnées séparées du binaire. Rattachement facultatif du document à une réunion, fichier rattaché à sa version. |
-| `minutes`, `minutes_events` ou table d’audit | Rédaction, soumission, correction, signature/archivage; timestamps et acteurs distincts. |
-| `decisions`, `ballots`, `ballot_votes` | Scrutins et résultat; unicité `(ballot_id, seat_id)` pour empêcher le double vote. |
-| `actions` | Attribution, échéance et statut; références à décision et responsable. |
-| `notifications` | Destinataire, cible métier, date, état lu/non lu; index sur destinataire et date. |
-| `audit_events` | Journal append-only pour opérations sensibles, signatures et archivages. |
+| Entité candidate                                         | Rôle / contraintes à envisager                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `users`, `roles`, `user_roles` ou rôle direct contrôlé   | Comptes, rôles et états actifs; identité indépendante de la session client.                                        |
+| `committee_members`, `committee_seats`, `mandates`       | Personnes, sièges et périodes; contraintes d’occupation temporelle à préciser.                                     |
+| `meetings`, `meeting_participants`, `attendance_records` | Séances et participants; présence par réunion et membre, avec acteur/date de mise à jour si audit voulu.           |
+| `agenda_items`                                           | Propositions et décisions de revue; lien à réunion, auteur, statut, ordre, reviewer.                               |
+| `documents`, `document_versions`, `file_objects`         | Métadonnées séparées du binaire. Rattachement facultatif du document à une réunion, fichier rattaché à sa version. |
+| `minutes`, `minutes_events` ou table d’audit             | Rédaction, soumission, correction, signature/archivage; timestamps et acteurs distincts.                           |
+| `decisions`, `ballots`, `ballot_votes`                   | Scrutins et résultat; unicité `(ballot_id, seat_id)` pour empêcher le double vote.                                 |
+| `actions`                                                | Attribution, échéance et statut; références à décision et responsable.                                             |
+| `notifications`                                          | Destinataire, cible métier, date, état lu/non lu; index sur destinataire et date.                                  |
+| `audit_events`                                           | Journal append-only pour opérations sensibles, signatures et archivages.                                           |
 
 ## 14. Fichiers à lire en priorité par responsabilité d’équipe
 

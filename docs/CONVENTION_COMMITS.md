@@ -32,19 +32,19 @@ docs: mettre à jour le guide d'installation
 
 ## 2. Types de commits autorisés
 
-| Type | Utilisation | Exemple |
-| --- | --- | --- |
-| `feat` | Ajouter une fonctionnalité ou un comportement métier | `feat(pv): ajouter la soumission pour signature` |
-| `fix` | Corriger un bug ou une incohérence | `fix(mandats): empêcher le chevauchement des mandats` |
-| `refactor` | Restructurer le code sans changer son comportement | `refactor(api): séparer les services métier des routes` |
-| `style` | Modifier uniquement le formatage du code | `style(frontend): harmoniser le formatage Prettier` |
-| `docs` | Ajouter ou modifier la documentation | `docs: documenter les rôles et permissions` |
-| `test` | Ajouter ou modifier des tests | `test(votes): couvrir les règles de suppléance` |
-| `build` | Modifier les dépendances ou le système de build | `build(deps): corriger une dépendance manquante` |
-| `ci` | Modifier les pipelines d'intégration ou de déploiement | `ci: ajouter les vérifications sur les pull requests` |
-| `chore` | Effectuer une tâche de maintenance sans changement fonctionnel | `chore: nettoyer les fichiers temporaires de QA` |
-| `perf` | Améliorer les performances sans changer le comportement attendu | `perf(bdd): optimiser les requêtes des réunions` |
-| `revert` | Annuler un commit antérieur | `revert: annuler la modification des filtres de réunion` |
+| Type       | Utilisation                                                     | Exemple                                                  |
+| ---------- | --------------------------------------------------------------- | -------------------------------------------------------- |
+| `feat`     | Ajouter une fonctionnalité ou un comportement métier            | `feat(pv): ajouter la soumission pour signature`         |
+| `fix`      | Corriger un bug ou une incohérence                              | `fix(mandats): empêcher le chevauchement des mandats`    |
+| `refactor` | Restructurer le code sans changer son comportement              | `refactor(api): séparer les services métier des routes`  |
+| `style`    | Modifier uniquement le formatage du code                        | `style(frontend): harmoniser le formatage Prettier`      |
+| `docs`     | Ajouter ou modifier la documentation                            | `docs: documenter les rôles et permissions`              |
+| `test`     | Ajouter ou modifier des tests                                   | `test(votes): couvrir les règles de suppléance`          |
+| `build`    | Modifier les dépendances ou le système de build                 | `build(deps): corriger une dépendance manquante`         |
+| `ci`       | Modifier les pipelines d'intégration ou de déploiement          | `ci: ajouter les vérifications sur les pull requests`    |
+| `chore`    | Effectuer une tâche de maintenance sans changement fonctionnel  | `chore: nettoyer les fichiers temporaires de QA`         |
+| `perf`     | Améliorer les performances sans changer le comportement attendu | `perf(bdd): optimiser les requêtes des réunions`         |
+| `revert`   | Annuler un commit antérieur                                     | `revert: annuler la modification des filtres de réunion` |
 
 **Attention :** `style` concerne le formatage du code (indentation, espaces, fins de ligne). Une correction visuelle de l'interface relève de `fix` ; une nouvelle fonctionnalité d'interface relève de `feat`.
 
@@ -52,34 +52,34 @@ docs: mettre à jour le guide d'installation
 
 Utiliser un périmètre stable, correspondant au domaine principalement concerné.
 
-| Scope | Domaine |
-| --- | --- |
-| `auth` | Authentification, sessions et déconnexion |
-| `permissions` | Rôles, RBAC et autorisations |
-| `utilisateurs` | Comptes utilisateurs |
-| `membres` | Membres du comité et sièges |
-| `mandats` | Mandats, titulaires et suppléants |
-| `reunions` | Réunions, convocations et présences |
-| `agenda` | Ordre du jour collaboratif |
-| `votes` | Scrutins, quorum, majorité et résultats |
-| `decisions` | Décisions du comité |
-| `actions` | Suivi des actions et échéances |
-| `documents` | Documents et pièces jointes |
-| `pv` | Procès-verbaux, rédaction et signature |
-| `archives` | Archivage et historique |
-| `notifications` | Notifications internes et rappels |
-| `dashboard` | Tableau de bord |
-| `profil` | Profil utilisateur |
-| `i18n` | Traductions FR/EN/AR et RTL |
-| `ui` | Composants et interfaces partagés |
-| `frontend` | Changements transversaux du frontend |
-| `backend` | Changements transversaux du backend |
-| `api` | Routes, contrats et intégration API |
-| `bdd` | PostgreSQL, schéma, migrations et seeds |
-| `docker` | Docker et Docker Compose |
-| `deps` | Dépendances du projet |
-| `qa` | Tests et assurance qualité |
-| `devops` | Outillage DevOps transversal |
+| Scope           | Domaine                                   |
+| --------------- | ----------------------------------------- |
+| `auth`          | Authentification, sessions et déconnexion |
+| `permissions`   | Rôles, RBAC et autorisations              |
+| `utilisateurs`  | Comptes utilisateurs                      |
+| `membres`       | Membres du comité et sièges               |
+| `mandats`       | Mandats, titulaires et suppléants         |
+| `reunions`      | Réunions, convocations et présences       |
+| `agenda`        | Ordre du jour collaboratif                |
+| `votes`         | Scrutins, quorum, majorité et résultats   |
+| `decisions`     | Décisions du comité                       |
+| `actions`       | Suivi des actions et échéances            |
+| `documents`     | Documents et pièces jointes               |
+| `pv`            | Procès-verbaux, rédaction et signature    |
+| `archives`      | Archivage et historique                   |
+| `notifications` | Notifications internes et rappels         |
+| `dashboard`     | Tableau de bord                           |
+| `profil`        | Profil utilisateur                        |
+| `i18n`          | Traductions FR/EN/AR et RTL               |
+| `ui`            | Composants et interfaces partagés         |
+| `frontend`      | Changements transversaux du frontend      |
+| `backend`       | Changements transversaux du backend       |
+| `api`           | Routes, contrats et intégration API       |
+| `bdd`           | PostgreSQL, schéma, migrations et seeds   |
+| `docker`        | Docker et Docker Compose                  |
+| `deps`          | Dépendances du projet                     |
+| `qa`            | Tests et assurance qualité                |
+| `devops`        | Outillage DevOps transversal              |
 
 Si un commit concerne plusieurs modules pour une seule opération cohérente, choisir le scope principal ou omettre le scope. Ne pas multiplier les scopes dans le même en-tête.
 
@@ -189,14 +189,14 @@ git commit -m "fix(votes): figer les résultats des scrutins" -m "Empêcher les 
 
 ## 8. Messages à éviter
 
-| À éviter | À utiliser |
-| --- | --- |
-| `update` | `fix(reunions): corriger la date de convocation` |
-| `modification du code` | `refactor(api): extraire la logique de validation` |
-| `bug corrigé` | `fix(auth): corriger la redirection après connexion` |
-| `feat : ajout` | `feat(actions): ajouter les rappels d'échéance` |
-| `final version` | `docs: finaliser le guide de démonstration` |
-| `backend + front + fixes` | Plusieurs commits distincts et explicites |
+| À éviter                  | À utiliser                                           |
+| ------------------------- | ---------------------------------------------------- |
+| `update`                  | `fix(reunions): corriger la date de convocation`     |
+| `modification du code`    | `refactor(api): extraire la logique de validation`   |
+| `bug corrigé`             | `fix(auth): corriger la redirection après connexion` |
+| `feat : ajout`            | `feat(actions): ajouter les rappels d'échéance`      |
+| `final version`           | `docs: finaliser le guide de démonstration`          |
+| `backend + front + fixes` | Plusieurs commits distincts et explicites            |
 
 ## 9. Checklist avant un commit
 
