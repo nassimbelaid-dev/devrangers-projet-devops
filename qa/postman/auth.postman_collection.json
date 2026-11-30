@@ -1,0 +1,928 @@
+{
+  "info": {
+    "_postman_id": "e24bed2d-6b41-48b7-9a8d-28ab108d894f",
+    "name": "Comité scientifique — Authentification",
+    "description": "Tests manuels de l'authentification serveur (connexion, session, déconnexion, rôles).\n\nPréparation : lancer `pnpm dev` (port 3000), renseigner la variable `password` (valeur COURANTE, jamais la valeur initiale) avec SEED_DEMO_PASSWORD de votre .env local. Exécuter les dossiers dans l'ordre avec le Collection Runner. Postman conserve le cookie de session dans son jar.\n\nNe jamais commiter un mot de passe réel.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "origin",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "description": "Valeur de SEED_DEMO_PASSWORD (à saisir en valeur courante, hors dépôt)."
+    }
+  ],
+  "item": [
+    {
+      "name": "1 — Cycle de connexion",
+      "item": [
+        {
+          "name": "1.1 Connexion ADMIN (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Cookie de session posé\", () => pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.match(/^comite_session=/));",
+                  "pm.test(\"Cookie HttpOnly et SameSite=Lax\", () => { const c = pm.response.headers.get(\"Set-Cookie\"); pm.expect(c).to.include(\"HttpOnly\"); pm.expect(c).to.include(\"SameSite=Lax\"); });",
+                  "pm.test(\"Réponse non cachable\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.eql(\"private, no-store\"));",
+                  "pm.test(\"Rôle ADMIN, sans membre associé\", () => { const u = pm.response.json().data.user; pm.expect(u.role).to.eql(\"ADMIN\"); pm.expect(u.member).to.eql(null); });",
+                  "pm.test(\"Aucun mot de passe ni jeton dans le corps\", () => { const t = pm.response.text(); pm.expect(t).to.not.include(\"scrypt\"); pm.expect(t).to.not.include(\"comite_session\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"admin@comite.test\", \"password\": \"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.2 Utilisateur courant (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Identité de l'administrateur\", () => { const d = pm.response.json().data; pm.expect(d.email).to.eql(\"admin@comite.test\"); pm.expect(d.role).to.eql(\"ADMIN\"); pm.expect(d.capabilities).to.include(\"accounts.administer\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "me"]
+            }
+          }
+        },
+        {
+          "name": "1.3 Déconnexion (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Cookie effacé\", () => pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"Max-Age=0\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-out"]
+            }
+          }
+        },
+        {
+          "name": "1.4 Utilisateur courant après déconnexion (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur UNAUTHENTICATED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHENTICATED\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Refus attendus",
+      "item": [
+        {
+          "name": "2.1 Mauvais mot de passe (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"admin@comite.test\", \"password\": \"mauvais-mot-de-passe\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.2 Compte inconnu (401, même message)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"inconnu@comite.test\", \"password\": \"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.3 E-mail invalide (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Code d'erreur VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"pas-un-mail\", \"password\": \"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.4 Champ inconnu refusé (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Code d'erreur VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"admin@comite.test\", \"password\": \"{{password}}\", \"role\": \"ADMIN\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.5 Origine incorrecte (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Code d'erreur ORIGIN_FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"ORIGIN_FORBIDDEN\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://evil.example"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"admin@comite.test\", \"password\": \"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.6 Content-Type incorrect (415)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"Code d'erreur UNSUPPORTED_MEDIA_TYPE\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNSUPPORTED_MEDIA_TYPE\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              },
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "texte brut",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.7 Jeton de session invalide (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur UNAUTHENTICATED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHENTICATED\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "comite_session=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Rôles de démonstration",
+      "item": [
+        {
+          "name": "3.1 Connexion PRÉSIDENT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const user = pm.response.json().data.user;",
+                  "pm.test(\"Rôle PRESIDENT\", () => pm.expect(user.role).to.eql(\"PRESIDENT\"));",
+                  "pm.test(\"Capacités attendues\", () => pm.expect(user.capabilities).to.include.members([\"meetings.run\", \"agenda.review\", \"decisions.manage\", \"minutes.review\"]));",
+                  "pm.test(\"Capacités interdites absentes\", () => { [\"meetings.manage\", \"minutes.draft\", \"archives.archive\", \"accounts.administer\"].forEach(c => pm.expect(user.capabilities).to.not.include(c)); });",
+                  "pm.test(\"Aucun secret dans la réponse\", () => { const t = pm.response.text(); pm.expect(t).to.not.include(\"scrypt\"); pm.expect(t).to.not.include(\"passwordHash\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"president@comite.test\", \"password\": \"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.2 Connexion SECRÉTAIRE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const user = pm.response.json().data.user;",
+                  "pm.test(\"Rôle SECRETARY\", () => pm.expect(user.role).to.eql(\"SECRETARY\"));",
+                  "pm.test(\"Capacités attendues\", () => pm.expect(user.capabilities).to.include.members([\"meetings.manage\", \"documents.manage\", \"minutes.draft\", \"actions.manage\"]));",
+                  "pm.test(\"Capacités interdites absentes\", () => { [\"meetings.run\", \"agenda.review\", \"minutes.review\", \"archives.archive\"].forEach(c => pm.expect(user.capabilities).to.not.include(c)); });",
+                  "pm.test(\"Aucun secret dans la réponse\", () => { const t = pm.response.text(); pm.expect(t).to.not.include(\"scrypt\"); pm.expect(t).to.not.include(\"passwordHash\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"secretaire@comite.test\", \"password\": \"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.3 Connexion ARCHIVISTE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const user = pm.response.json().data.user;",
+                  "pm.test(\"Rôle ARCHIVIST\", () => pm.expect(user.role).to.eql(\"ARCHIVIST\"));",
+                  "pm.test(\"Capacités attendues\", () => pm.expect(user.capabilities).to.include.members([\"archives.archive\", \"agenda.readValidated\"]));",
+                  "pm.test(\"Capacités interdites absentes\", () => { [\"ballots.vote\", \"meetings.manage\", \"minutes.review\", \"accounts.administer\"].forEach(c => pm.expect(user.capabilities).to.not.include(c)); });",
+                  "pm.test(\"Aucun secret dans la réponse\", () => { const t = pm.response.text(); pm.expect(t).to.not.include(\"scrypt\"); pm.expect(t).to.not.include(\"passwordHash\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"archives@comite.test\", \"password\": \"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.4 Connexion MEMBRE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const user = pm.response.json().data.user;",
+                  "pm.test(\"Rôle MEMBER\", () => pm.expect(user.role).to.eql(\"MEMBER\"));",
+                  "pm.test(\"Capacités attendues\", () => pm.expect(user.capabilities).to.include.members([\"agenda.propose\", \"ballots.vote\", \"actions.updateOwnStatus\"]));",
+                  "pm.test(\"Capacités interdites absentes\", () => { [\"meetings.manage\", \"actions.manage\", \"agenda.review\", \"archives.archive\"].forEach(c => pm.expect(user.capabilities).to.not.include(c)); });",
+                  "pm.test(\"Aucun secret dans la réponse\", () => { const t = pm.response.text(); pm.expect(t).to.not.include(\"scrypt\"); pm.expect(t).to.not.include(\"passwordHash\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"membre@comite.test\", \"password\": \"{{password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.5 Déconnexion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-out"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 — Limite de tentatives",
+      "item": [
+        {
+          "name": "4.1 Échec n°1 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"limite-postman@comite.test\", \"password\": \"mauvais\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4.2 Échec n°2 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"limite-postman@comite.test\", \"password\": \"mauvais\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4.3 Échec n°3 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"limite-postman@comite.test\", \"password\": \"mauvais\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4.4 Échec n°4 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"limite-postman@comite.test\", \"password\": \"mauvais\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4.5 Échec n°5 (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Code d'erreur INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));",
+                  "pm.test(\"Identifiant de requête présent\", () => pm.expect(pm.response.json().error.requestId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"limite-postman@comite.test\", \"password\": \"mauvais\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4.6 Sixième tentative bloquée (429)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 429\", () => pm.response.to.have.status(429));",
+                  "pm.test(\"En-tête Retry-After\", () => pm.expect(Number(pm.response.headers.get(\"Retry-After\"))).to.be.above(0));",
+                  "pm.test(\"Code TOO_MANY_ATTEMPTS\", () => pm.expect(pm.response.json().error.code).to.eql(\"TOO_MANY_ATTEMPTS\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"limite-postman@comite.test\", \"password\": \"mauvais\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Le compteur est en mémoire : redémarrer `pnpm dev` le remet à zéro. L'adresse utilisée n'existe pas, aucun vrai compte n'est bloqué."
+          }
+        }
+      ]
+    }
+  ]
+}
