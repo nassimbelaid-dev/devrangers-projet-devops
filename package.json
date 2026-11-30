@@ -27,7 +27,9 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test --config=qa/playwright.config.ts",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "jobs:maintenance": "tsx backend/jobs/maintenance.ts",
+    "test:backend": "tsx --test backend/tests/auth.test.ts"
   },
   "engines": {
     "node": ">=22",
