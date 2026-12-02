@@ -30,7 +30,8 @@ COPY . .
 
 # Ensure public exists, even if currently empty
 RUN mkdir -p public
-
+# even tho backend isn't working, just because prisma is in the project, typescript checks it
+RUN DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" pnpm db:generate
 RUN pnpm build
 
 

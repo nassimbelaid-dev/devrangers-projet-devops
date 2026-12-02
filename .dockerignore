@@ -30,3 +30,6 @@ docs
 *.log
 npm-debug.log*
 pnpm-debug.log*
+
+#prisam problems
+src/generated
