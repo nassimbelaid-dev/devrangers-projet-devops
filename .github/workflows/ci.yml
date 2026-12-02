@@ -58,7 +58,11 @@ jobs:
     # Only deploy from the actual deployment branches.
     if: >-
       github.event_name != 'pull_request' &&
-      (github.ref_name == 'frontend-static' || github.ref_name == 'main')
+      (
+        github.ref_name == 'cd-setup' ||
+        github.ref_name == 'frontend-static' ||
+        github.ref_name == 'main'
+      )
 
     # Prevent overlapping deployments to the same Render service.
     concurrency:
