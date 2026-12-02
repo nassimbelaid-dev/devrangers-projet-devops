@@ -1,0 +1,32 @@
+# Dependencies
+node_modules
+**/node_modules
+
+# Next.js build output
+.next
+**/.next
+
+# Git
+.git
+.github
+
+# Editor configuration
+.vscode
+
+# Environment files
+.env*
+**/.env*
+
+# Generated test reports
+qa/rapports
+playwright-report
+test-results
+coverage
+
+# Documentation (not needed in the production image)
+docs
+**/docs
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
