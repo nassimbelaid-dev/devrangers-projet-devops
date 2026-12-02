@@ -1,0 +1,17 @@
+# Build & cache outputs
+.next/
+out/
+build/
+coverage/
+.vercel/
+.pnp
+.pnp.js
+
+# Generated code & lockfiles
+src/generated/prisma/
+next-env.d.ts
+pnpm-lock.yaml
+
+# QA reports
+qa/**/rapports/
+
