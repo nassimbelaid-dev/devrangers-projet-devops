@@ -13,7 +13,6 @@
     "start": "next start",
     "lint": "next lint",
     "lint:fix": "next lint --fix",
-    "format": "prettier --ignore-path .gitignore --write .",
     "db:validate": "prisma validate --config prisma.config.ts",
     "db:generate": "prisma generate --config prisma.config.ts",
     "db:migrate:dev": "prisma migrate dev --config prisma.config.ts",
@@ -23,7 +22,10 @@
     "db:format": "prisma format --config prisma.config.ts",
     "db:check": "tsx scripts/db-check.ts",
     "db:seed": "prisma db seed --config prisma.config.ts",
-    "db:test": "tsx --test tests/database/suite.test.ts"
+    "db:test": "tsx --test tests/database/suite.test.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit"
   },
   "engines": {
     "node": ">=22",
