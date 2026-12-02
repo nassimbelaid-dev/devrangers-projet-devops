@@ -23,14 +23,35 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "desktop", use: { browserName: "chromium", viewport: { width: 1440, height: 900 } } },
-    { name: "tablette", use: { browserName: "chromium", viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true } },
-    { name: "mobile", use: { browserName: "chromium", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+    {
+      name: "desktop",
+      use: { browserName: "chromium", viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "tablette",
+      use: {
+        browserName: "chromium",
+        viewport: { width: 820, height: 1180 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
+      name: "mobile",
+      use: {
+        browserName: "chromium",
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
   ],
-  webServer: externalUrl ? undefined : {
-    command: "pnpm exec next dev -p 3100",
-    url: `${baseURL}/en/dashboards/analytics`,
-    timeout: 150_000,
-    reuseExistingServer: false,
-  },
+  webServer: externalUrl
+    ? undefined
+    : {
+        command: "pnpm exec next dev -p 3100",
+        url: `${baseURL}/en/dashboards/analytics`,
+        timeout: 150_000,
+        reuseExistingServer: false,
+      },
 })

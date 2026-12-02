@@ -149,9 +149,9 @@ export function DecisionForm({
                 {meetings
                   .filter((meeting) => meeting.status === "En cours")
                   .map((meeting) => (
-                  <SelectItem key={meeting.id} value={meeting.id}>
-                    {meeting.title} ({meeting.date})
-                  </SelectItem>
+                    <SelectItem key={meeting.id} value={meeting.id}>
+                      {meeting.title} ({meeting.date})
+                    </SelectItem>
                   ))}
               </SelectContent>
             </Select>
@@ -168,11 +168,13 @@ export function DecisionForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(initial ? DECISION_STATUSES : ["En attente"] as const).map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {t(status)}
-                  </SelectItem>
-                ))}
+                {(initial ? DECISION_STATUSES : (["En attente"] as const)).map(
+                  (status) => (
+                    <SelectItem key={status} value={status}>
+                      {t(status)}
+                    </SelectItem>
+                  )
+                )}
               </SelectContent>
             </Select>
           </div>

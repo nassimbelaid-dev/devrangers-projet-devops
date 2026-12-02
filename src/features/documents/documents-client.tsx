@@ -232,9 +232,9 @@ export function DocumentsClient() {
           item.secretary,
           item.president,
           meetingLabel(item.meetingId, meetings),
-          ...meetings
+          ...(meetings
             .find((meeting) => meeting.id === item.meetingId)
-            ?.agenda.map((agendaItem) => agendaItem.title),
+            ?.agenda.map((agendaItem) => agendaItem.title) ?? []),
           ...decisions
             .filter((decision) => decision.meetingId === item.meetingId)
             .flatMap((decision) => [
@@ -258,6 +258,12 @@ export function DocumentsClient() {
         date: item.archivedAt,
         by: item.archivedBy,
         type: t("Décision"),
+        searchText: [
+          item.reference,
+          item.title,
+          item.description,
+          meetingLabel(item.meetingId, meetings),
+        ].join(" "),
         action: () => {
           const locale = pathname.split("/")[1] || "fr"
           router.push(
@@ -493,15 +499,11 @@ export function DocumentsClient() {
             <Metric label={t("Documents")} value={documents.length} />
             <Metric
               label={t("Validés")}
-              value={
-                documents.filter((doc) => doc.status === "Validé").length
-              }
+              value={documents.filter((doc) => doc.status === "Validé").length}
             />
             <Metric
               label={t("Archivés")}
-              value={
-                documents.filter((doc) => doc.status === "Archivé").length
-              }
+              value={documents.filter((doc) => doc.status === "Archivé").length}
             />
           </div>
           <section className="space-y-6">
@@ -608,9 +610,7 @@ export function DocumentsClient() {
                         <td className="px-5 py-5">
                           <Badge
                             variant={
-                              doc.status === "Validé"
-                                ? "secondary"
-                                : "outline"
+                              doc.status === "Validé" ? "secondary" : "outline"
                             }
                           >
                             {t(doc.status)}
@@ -778,9 +778,7 @@ export function DocumentsClient() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">
-                  {t("Toutes les réunions")}
-                </SelectItem>
+                <SelectItem value="all">{t("Toutes les réunions")}</SelectItem>
                 {meetings.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
                     {item.title}
@@ -806,9 +804,7 @@ export function DocumentsClient() {
                   </SelectItem>
                 ))}
                 <SelectItem value="PV">{t("Procès-verbal")}</SelectItem>
-                <SelectItem value={t("Décision")}>
-                  {t("Décision")}
-                </SelectItem>
+                <SelectItem value={t("Décision")}>{t("Décision")}</SelectItem>
               </SelectContent>
             </Select>
             <div className="relative">

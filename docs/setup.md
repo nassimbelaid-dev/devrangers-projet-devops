@@ -4,14 +4,14 @@ Ce guide prépare Next.js et la base PostgreSQL de Dev Rangers. Le frontend et s
 
 ## 1. Installer les prérequis
 
-| Outil | Version vérifiée ou attendue |
-|---|---|
-| Git | Version stable |
-| Node.js | 22 LTS, vérifié avec 22.23.2 |
-| pnpm | 10.8.1, fixé dans `package.json` |
-| Docker | Docker Desktop sous Windows, Docker Engine et plugin Compose sous Linux |
-| Dépendances du projet | Next.js 15.2.8, React 19.1.3, TypeScript 5.9.3 et Prisma ORM 7.10.1 |
-| PostgreSQL | 18.7, fourni par le conteneur |
+| Outil                 | Version vérifiée ou attendue                                            |
+| --------------------- | ----------------------------------------------------------------------- |
+| Git                   | Version stable                                                          |
+| Node.js               | 22 LTS, vérifié avec 22.23.2                                            |
+| pnpm                  | 10.8.1, fixé dans `package.json`                                        |
+| Docker                | Docker Desktop sous Windows, Docker Engine et plugin Compose sous Linux |
+| Dépendances du projet | Next.js 15.2.8, React 19.1.3, TypeScript 5.9.3 et Prisma ORM 7.10.1     |
+| PostgreSQL            | 18.7, fourni par le conteneur                                           |
 
 Démarrer Docker Desktop ou le moteur Docker. Activer WSL2 si le moteur Windows l’exige. Sous WSL, garder un checkout distinct de celui de Windows pour éviter de partager `node_modules`. Si PowerShell bloque `pnpm.ps1`, utiliser `pnpm.cmd`. VS Code et pgAdmin sont facultatifs. [Node.js](https://nodejs.org/en/download) · [pnpm](https://pnpm.io/installation) · [Docker Desktop](https://docs.docker.com/desktop/) · [Docker Engine](https://docs.docker.com/engine/install/)
 
@@ -140,14 +140,14 @@ Chaque passage crée une base de test vierge, rejoue les six migrations, insère
 
 ### Dépannage
 
-| Symptôme | Vérification |
-|---|---|
-| Docker inaccessible | Démarrer le moteur et vérifier `docker compose ps db`. |
-| Port 5433 occupé | Identifier le service qui utilise le port. Les garde-fous du seed et des tests attendent 5433. |
-| Authentification PostgreSQL refusée | Vérifier l’encodage URL et les identifiants du volume existant. Changer `.env` ne change pas le mot de passe de PostgreSQL dans ce volume. |
-| `Configurez TEST_DATABASE_URL` | Vérifier `.env` à la racine. Pour enlever une ancienne surcharge du terminal, utiliser `Remove-Item Env:TEST_DATABASE_URL -ErrorAction SilentlyContinue`. |
-| Base de contrôle absente | Reprendre la préparation de l’étape 12. |
-| Client Prisma absent | Lancer `pnpm db:generate`. |
-| Contrôle TypeScript global bloqué | Utiliser `pnpm exec tsc -p tests/database/tsconfig.json --noEmit` pour la BDD. Le contrôle global signale des erreurs frontend préexistantes et un conflit de typage de `NODE_ENV` dans le lanceur de tests avec les types Next.js. |
+| Symptôme                            | Vérification                                                                                                                                                                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docker inaccessible                 | Démarrer le moteur et vérifier `docker compose ps db`.                                                                                                                                                                              |
+| Port 5433 occupé                    | Identifier le service qui utilise le port. Les garde-fous du seed et des tests attendent 5433.                                                                                                                                      |
+| Authentification PostgreSQL refusée | Vérifier l’encodage URL et les identifiants du volume existant. Changer `.env` ne change pas le mot de passe de PostgreSQL dans ce volume.                                                                                          |
+| `Configurez TEST_DATABASE_URL`      | Vérifier `.env` à la racine. Pour enlever une ancienne surcharge du terminal, utiliser `Remove-Item Env:TEST_DATABASE_URL -ErrorAction SilentlyContinue`.                                                                           |
+| Base de contrôle absente            | Reprendre la préparation de l’étape 12.                                                                                                                                                                                             |
+| Client Prisma absent                | Lancer `pnpm db:generate`.                                                                                                                                                                                                          |
+| Contrôle TypeScript global bloqué   | Utiliser `pnpm exec tsc -p tests/database/tsconfig.json --noEmit` pour la BDD. Le contrôle global signale des erreurs frontend préexistantes et un conflit de typage de `NODE_ENV` dans le lanceur de tests avec les types Next.js. |
 
 [Guide BDD](database/GUIDE_BDD.md) · [Intégration backend](database/GUIDE_INTEGRATION_BACKEND.md) · [Protections SQL](database/PROTECTIONS_SQL.md)

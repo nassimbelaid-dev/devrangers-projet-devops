@@ -284,7 +284,8 @@ export function DecisionsActionsClient() {
   }
 
   function saveDecision(item: DecisionRecord): string | null {
-    if (!canCreateDecision) return t("Votre rôle ne permet pas de créer une décision.")
+    if (!canCreateDecision)
+      return t("Votre rôle ne permet pas de créer une décision.")
     if (
       item.status !== "En attente" ||
       !linkedMeetings.some(
@@ -292,7 +293,9 @@ export function DecisionsActionsClient() {
           meeting.id === item.meetingId && meeting.status === "En cours"
       )
     )
-      return t("Une décision doit être liée à une réunion en cours et rester en attente.")
+      return t(
+        "Une décision doit être liée à une réunion en cours et rester en attente."
+      )
     if (
       decisions.some(
         (decision) =>

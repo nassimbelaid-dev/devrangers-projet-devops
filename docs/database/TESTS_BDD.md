@@ -39,21 +39,21 @@ Chaque exécution crée une base vérifiée vide à partir de `template0`, nomm�
 
 ## Organisation et couverture
 
-| Fichier | Couverture |
-|---|---|
-| `environment.ts`, `fixtures.ts` | Isolation, vérification de la cible, migrations et seed. Connexions fermées systématiquement, transactions annulées et savepoints pour les refus attendus. |
-| `suite.test.ts` | 19 tables, six migrations terminées et checksums, PK/FK, index, 29 `CHECK`, trois exclusions, `btree_gist` et 16 triggers. Vérifications des données du seed, idempotence, scrypt, refus en production et lecture des 19 modèles avec Prisma Client. |
-| `domains.ts` | Comptes, membres, sièges, mandats, réunions et agenda. Provenance, unicités, quorum et majorité des scrutins, actions autonomes. Versions documentaires, fichiers exclusifs, PV, déduplication, cibles polymorphes et références d’audit. |
-| `history.ts` | Audit append-only, immutabilité des décisions, scrutins, votes, résultats et PV, archivage et retrait. Refus au `COMMIT` des deux états incohérents d’un scrutin, clôture transactionnelle légitime et deux ordres possibles de concurrence avec le vote. |
+| Fichier                         | Couverture                                                                                                                                                                                                                                                |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `environment.ts`, `fixtures.ts` | Isolation, vérification de la cible, migrations et seed. Connexions fermées systématiquement, transactions annulées et savepoints pour les refus attendus.                                                                                                |
+| `suite.test.ts`                 | 19 tables, six migrations terminées et checksums, PK/FK, index, 29 `CHECK`, trois exclusions, `btree_gist` et 16 triggers. Vérifications des données du seed, idempotence, scrypt, refus en production et lecture des 19 modèles avec Prisma Client.      |
+| `domains.ts`                    | Comptes, membres, sièges, mandats, réunions et agenda. Provenance, unicités, quorum et majorité des scrutins, actions autonomes. Versions documentaires, fichiers exclusifs, PV, déduplication, cibles polymorphes et références d’audit.                 |
+| `history.ts`                    | Audit append-only, immutabilité des décisions, scrutins, votes, résultats et PV, archivage et retrait. Refus au `COMMIT` des deux états incohérents d’un scrutin, clôture transactionnelle légitime et deux ordres possibles de concurrence avec le vote. |
 
 Les refus attendus sont vérifiés par SQLSTATE et, pour les contraintes nommées, par nom de contrainte lorsque pertinent. Les tests courants annulent leurs modifications. Les scénarios à validation réelle utilisent des références de fixture distinctes dans la base de rejeu. Les tests concurrents attendent un blocage observé dans PostgreSQL et disposent de délais de connexion, de verrou et de requête.
 
 ## Résultats de validation
 
-| Exécution finale | Réussis | Échecs | Ignorés |
-|---|---:|---:|---:|
-| Premier passage sur base vierge | 24 | 0 | 0 |
-| Second passage sur une autre base vierge | 24 | 0 | 0 |
+| Exécution finale                         | Réussis | Échecs | Ignorés |
+| ---------------------------------------- | ------: | -----: | ------: |
+| Premier passage sur base vierge          |      24 |      0 |       0 |
+| Second passage sur une autre base vierge |      24 |      0 |       0 |
 
 Chaque passage a rejoué six migrations, inséré 84 lignes, puis vérifié une réexécution du seed sans écriture. `db:validate`, `db:generate`, `db:migrate:status`, `db:check` et le contrôle TypeScript ciblé ont réussi. Le lancement sans `TEST_DATABASE_URL` a été refusé. L’empreinte du contenu des 19 tables de développement, calculée en lecture seule, est identique avant et après. Les essais initiaux ont permis d’isoler deux erreurs dans les données et requêtes de test. La suite corrigée confirme les contraintes visées sans modification SQL.
 

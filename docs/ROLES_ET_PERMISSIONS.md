@@ -22,14 +22,14 @@ Le système actuel est un prototype frontend : les sessions, les comptes et les 
 
 ## 2. Acteurs et responsabilités
 
-| Acteur fonctionnel | Rôle de connexion | Responsabilités principales |
-| --- | --- | --- |
-| Président | `president` | Valider l'ordre du jour, diriger les réunions, gérer les présences, organiser les scrutins, voter si éligible, contrôler et signer les PV. |
-| Secrétaire | `secretary` | Préparer les réunions, gérer les participants et les convocations, gérer les présences, rédiger et soumettre les PV, voter si éligible. |
-| Membre titulaire | `member` | Consulter les informations autorisées, proposer des points, voter si éligible et suivre ses actions. |
-| Membre suppléant | `member` | Mêmes droits généraux qu'un membre titulaire, avec un droit de vote conditionné au remplacement effectif du titulaire. |
-| Administration / responsable des archives | `archivist` | Consulter les informations nécessaires à l'archivage et archiver les PV signés, les décisions et les documents autorisés. |
-| Administrateur technique | `admin` | Administrer les comptes, les rôles et les paramètres autorisés ; gérer les membres et mandats selon le périmètre fonctionnel retenu. |
+| Acteur fonctionnel                        | Rôle de connexion | Responsabilités principales                                                                                                                |
+| ----------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Président                                 | `president`       | Valider l'ordre du jour, diriger les réunions, gérer les présences, organiser les scrutins, voter si éligible, contrôler et signer les PV. |
+| Secrétaire                                | `secretary`       | Préparer les réunions, gérer les participants et les convocations, gérer les présences, rédiger et soumettre les PV, voter si éligible.    |
+| Membre titulaire                          | `member`          | Consulter les informations autorisées, proposer des points, voter si éligible et suivre ses actions.                                       |
+| Membre suppléant                          | `member`          | Mêmes droits généraux qu'un membre titulaire, avec un droit de vote conditionné au remplacement effectif du titulaire.                     |
+| Administration / responsable des archives | `archivist`       | Consulter les informations nécessaires à l'archivage et archiver les PV signés, les décisions et les documents autorisés.                  |
+| Administrateur technique                  | `admin`           | Administrer les comptes, les rôles et les paramètres autorisés ; gérer les membres et mandats selon le périmètre fonctionnel retenu.       |
 
 **Distinctions essentielles :**
 
@@ -42,13 +42,13 @@ Le système actuel est un prototype frontend : les sessions, les comptes et les 
 
 ### 3.1. Convention de lecture
 
-| Symbole | Signification |
-| --- | --- |
-| `O` | Autorisé d'après la matrice du rapport Codex ou un comportement explicitement décrit dans ce rapport. |
-| `C` | Autorisé sous conditions métier documentées ; voir les sections suivantes. |
-| `P` | Droit prévu dans les décisions ou prompts précédents, ou proposition complémentaire ; implémentation exacte à confirmer dans le code. |
-| `—` | Non autorisé selon la séparation des responsabilités retenue. Pour les lignes marquées **À confirmer**, correspond à la politique proposée, non à un contrôle source vérifié. |
-| `?` | Droit non suffisamment documenté ; vérifier la matrice réelle avant de conclure. |
+| Symbole | Signification                                                                                                                                                                 |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `O`     | Autorisé d'après la matrice du rapport Codex ou un comportement explicitement décrit dans ce rapport.                                                                         |
+| `C`     | Autorisé sous conditions métier documentées ; voir les sections suivantes.                                                                                                    |
+| `P`     | Droit prévu dans les décisions ou prompts précédents, ou proposition complémentaire ; implémentation exacte à confirmer dans le code.                                         |
+| `—`     | Non autorisé selon la séparation des responsabilités retenue. Pour les lignes marquées **À confirmer**, correspond à la politique proposée, non à un contrôle source vérifié. |
+| `?`     | Droit non suffisamment documenté ; vérifier la matrice réelle avant de conclure.                                                                                              |
 
 Les colonnes **Tit.** et **Sup.** représentent deux catégories du même rôle de connexion `member`. Les droits de consultation sont toujours limités aux modules et aux données autorisés ; `O` n'implique pas une visibilité sur toutes les données de l'application.
 
@@ -56,46 +56,46 @@ Les colonnes **Tit.** et **Sup.** représentent deux catégories du même rôle 
 
 Cette matrice reprend les responsabilités expressément décrites dans le dernier rapport Codex, complétées par l'envoi des convocations confirmé dans son compte-rendu précédent.
 
-| Action | Président | Secrétaire | Tit. | Sup. | Archives | Admin |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Consulter les modules métier autorisés | O | O | O | O | O | O |
-| Créer et planifier une réunion | — | O | — | — | — | — |
-| Modifier une réunion planifiée | — | O | — | — | — | — |
-| Envoyer / renvoyer les convocations internes | — | C | — | — | — | — |
-| Proposer un point d'ordre du jour | O | O | O | O | — | — |
-| Valider ou rejeter une proposition | C | — | — | — | — | — |
-| Démarrer une réunion | C | — | — | — | — | — |
-| Gérer les présences pendant la réunion | C | C | — | — | — | — |
-| Organiser et paramétrer un scrutin | C | — | — | — | — | — |
-| Voter | C | C | C | C | — | — |
-| Clôturer une réunion | C | — | — | — | — | — |
-| Rédiger et soumettre un PV | — | C | — | — | — | — |
-| Demander une correction du PV | C | — | — | — | — | — |
-| Signer le PV | C | — | — | — | — | — |
-| Archiver les PV, décisions et documents | — | — | — | — | C | — |
-| Gérer les comptes, rôles et paramètres utilisateur | — | — | — | — | — | O |
+| Action                                             | Président | Secrétaire | Tit. | Sup. | Archives | Admin |
+| -------------------------------------------------- | :-------: | :--------: | :--: | :--: | :------: | :---: |
+| Consulter les modules métier autorisés             |     O     |     O      |  O   |  O   |    O     |   O   |
+| Créer et planifier une réunion                     |     —     |     O      |  —   |  —   |    —     |   —   |
+| Modifier une réunion planifiée                     |     —     |     O      |  —   |  —   |    —     |   —   |
+| Envoyer / renvoyer les convocations internes       |     —     |     C      |  —   |  —   |    —     |   —   |
+| Proposer un point d'ordre du jour                  |     O     |     O      |  O   |  O   |    —     |   —   |
+| Valider ou rejeter une proposition                 |     C     |     —      |  —   |  —   |    —     |   —   |
+| Démarrer une réunion                               |     C     |     —      |  —   |  —   |    —     |   —   |
+| Gérer les présences pendant la réunion             |     C     |     C      |  —   |  —   |    —     |   —   |
+| Organiser et paramétrer un scrutin                 |     C     |     —      |  —   |  —   |    —     |   —   |
+| Voter                                              |     C     |     C      |  C   |  C   |    —     |   —   |
+| Clôturer une réunion                               |     C     |     —      |  —   |  —   |    —     |   —   |
+| Rédiger et soumettre un PV                         |     —     |     C      |  —   |  —   |    —     |   —   |
+| Demander une correction du PV                      |     C     |     —      |  —   |  —   |    —     |   —   |
+| Signer le PV                                       |     C     |     —      |  —   |  —   |    —     |   —   |
+| Archiver les PV, décisions et documents            |     —     |     —      |  —   |  —   |    C     |   —   |
+| Gérer les comptes, rôles et paramètres utilisateur |     —     |     —      |  —   |  —   |    —     |   O   |
 
 ### 3.3. Matrice complémentaire — administration, réunions et documents
 
 Certaines opérations détaillées ne figurent pas individuellement dans la matrice finale du rapport Codex. Les lignes suivantes définissent les droits déjà envisagés ou à arbitrer. Les `P` et `?` doivent être confrontés à `rolePermissions`, aux contrôles de mutation du magasin et aux composants concernés avant de les considérer comme acquis.
 
-| Action | Président | Secrétaire | Tit. | Sup. | Archives | Admin |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Consulter l'annuaire et les mandats autorisés | P | P | P | P | ? | P |
-| Ajouter, modifier ou retirer un membre | — | — | — | — | — | P |
-| Gérer les mandats et l'association des sièges | — | — | — | — | — | P |
-| Gérer la liste des participants d'une réunion planifiée | — | P | — | — | — | — |
-| Supprimer / annuler une réunion planifiée (si prévu) | — | ? | — | — | — | — |
-| Modifier sa propre proposition non validée | P | P | P | P | — | — |
-| Retirer une proposition non validée | ? | ? | ? | ? | — | — |
-| Ordonnancer les points validés | ? | ? | — | — | — | — |
-| Déposer un document de séance | ? | P | ? | ? | — | — |
-| Modifier ou remplacer un document non verrouillé | ? | P | ? | ? | — | — |
-| Supprimer un document non référencé et non archivé | ? | ? | ? | ? | — | — |
-| Imprimer / exporter un PV consultable | P | P | P | P | P | ? |
-| Consulter les archives autorisées | P | P | P | P | O | P |
-| Rechercher dans les archives (filtres existants) | P | P | P | P | O | P |
-| Rechercher dans le contenu des PV et décisions | P | P | P | P | P | P |
+| Action                                                  | Président | Secrétaire | Tit. | Sup. | Archives | Admin |
+| ------------------------------------------------------- | :-------: | :--------: | :--: | :--: | :------: | :---: |
+| Consulter l'annuaire et les mandats autorisés           |     P     |     P      |  P   |  P   |    ?     |   P   |
+| Ajouter, modifier ou retirer un membre                  |     —     |     —      |  —   |  —   |    —     |   P   |
+| Gérer les mandats et l'association des sièges           |     —     |     —      |  —   |  —   |    —     |   P   |
+| Gérer la liste des participants d'une réunion planifiée |     —     |     P      |  —   |  —   |    —     |   —   |
+| Supprimer / annuler une réunion planifiée (si prévu)    |     —     |     ?      |  —   |  —   |    —     |   —   |
+| Modifier sa propre proposition non validée              |     P     |     P      |  P   |  P   |    —     |   —   |
+| Retirer une proposition non validée                     |     ?     |     ?      |  ?   |  ?   |    —     |   —   |
+| Ordonnancer les points validés                          |     ?     |     ?      |  —   |  —   |    —     |   —   |
+| Déposer un document de séance                           |     ?     |     P      |  ?   |  ?   |    —     |   —   |
+| Modifier ou remplacer un document non verrouillé        |     ?     |     P      |  ?   |  ?   |    —     |   —   |
+| Supprimer un document non référencé et non archivé      |     ?     |     ?      |  ?   |  ?   |    —     |   —   |
+| Imprimer / exporter un PV consultable                   |     P     |     P      |  P   |  P   |    P     |   ?   |
+| Consulter les archives autorisées                       |     P     |     P      |  P   |  P   |    O     |   P   |
+| Rechercher dans les archives (filtres existants)        |     P     |     P      |  P   |  P   |    O     |   P   |
+| Rechercher dans le contenu des PV et décisions          |     P     |     P      |  P   |  P   |    P     |   P   |
 
 La recherche plein texte est une exigence du professeur, mais son implémentation n'est pas établie dans le dernier rapport. Le droit de recherche doit être limité aux contenus que l'acteur peut consulter.
 
@@ -103,20 +103,20 @@ La recherche plein texte est une exigence du professeur, mais son implémentatio
 
 Les droits précis de création, de publication et de modification des décisions et actions ne sont pas détaillés dans le rapport final. La politique suivante est une **proposition à valider** avec l'équipe ; elle ne remplace pas la matrice réellement implémentée.
 
-| Action | Président | Secrétaire | Tit. | Sup. | Archives | Admin |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Enregistrer une décision de séance | P | P | — | — | — | — |
-| Ouvrir / clôturer le scrutin d'une décision | P | — | — | — | — | — |
-| Publier une décision validée, si action distincte | P | P | — | — | — | — |
-| Créer et attribuer une action de suivi | P | P | — | — | — | — |
-| Modifier le responsable ou l'échéance d'une action | P | P | — | — | — | — |
-| Faire évoluer le statut d'une action qui lui est attribuée | P | P | P | P | — | — |
-| Consulter ses notifications | C | C | C | C | C | C |
-| Marquer ses notifications comme lues / non lues | P | P | P | P | P | P |
-| Archiver ses propres notifications | P | P | P | P | P | P |
-| Consulter son profil | P | P | P | P | P | P |
-| Modifier ses informations personnelles autorisées | P | P | P | P | P | P |
-| Modifier son propre rôle ou mandat via le profil | — | — | — | — | — | — |
+| Action                                                     | Président | Secrétaire | Tit. | Sup. | Archives | Admin |
+| ---------------------------------------------------------- | :-------: | :--------: | :--: | :--: | :------: | :---: |
+| Enregistrer une décision de séance                         |     P     |     P      |  —   |  —   |    —     |   —   |
+| Ouvrir / clôturer le scrutin d'une décision                |     P     |     —      |  —   |  —   |    —     |   —   |
+| Publier une décision validée, si action distincte          |     P     |     P      |  —   |  —   |    —     |   —   |
+| Créer et attribuer une action de suivi                     |     P     |     P      |  —   |  —   |    —     |   —   |
+| Modifier le responsable ou l'échéance d'une action         |     P     |     P      |  —   |  —   |    —     |   —   |
+| Faire évoluer le statut d'une action qui lui est attribuée |     P     |     P      |  P   |  P   |    —     |   —   |
+| Consulter ses notifications                                |     C     |     C      |  C   |  C   |    C     |   C   |
+| Marquer ses notifications comme lues / non lues            |     P     |     P      |  P   |  P   |    P     |   P   |
+| Archiver ses propres notifications                         |     P     |     P      |  P   |  P   |    P     |   P   |
+| Consulter son profil                                       |     P     |     P      |  P   |  P   |    P     |   P   |
+| Modifier ses informations personnelles autorisées          |     P     |     P      |  P   |  P   |    P     |   P   |
+| Modifier son propre rôle ou mandat via le profil           |     —     |     —      |  —   |  —   |    —     |   —   |
 
 **À confirmer impérativement :** création et suppression des décisions, droits de publication, attribution et réattribution des actions, droits de modification des documents par leur auteur, accès précis aux archives et aux données de profil. L'équipe doit arrêter ces détails avant de figer les contrats d'API. Ne pas créer de privilèges supplémentaires sans justification fonctionnelle.
 
@@ -136,12 +136,12 @@ Les droits précis de création, de publication et de modification des décision
 
 Le statut initial d'une nouvelle réunion est `Planifiée`. Le statut ne doit pas être modifiable librement depuis un formulaire générique. Les transitions doivent passer par des commandes métier dédiées.
 
-| Transition | Acteur | Conditions et effets |
-| --- | --- | --- |
-| Création → Planifiée | Secrétaire | Renseigner les informations de réunion ; préparer participants et ordre du jour. |
-| Planifiée → En cours | Président | Informations obligatoires complètes ; au moins un point validé selon le scénario de workflow demandé. Vérifier ce dernier prédicat dans le code. Enregistrer le démarrage effectif. |
-| En cours → Clôturée | Président | Aucun scrutin associé ne doit rester ouvert. Enregistrer la clôture effective et verrouiller les opérations de séance. |
-| Clôturée → PV signé | Président | Uniquement en signant le PV associé, après soumission par le secrétaire. Mettre à jour les deux états de manière cohérente. |
+| Transition           | Acteur     | Conditions et effets                                                                                                                                                                |
+| -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Création → Planifiée | Secrétaire | Renseigner les informations de réunion ; préparer participants et ordre du jour.                                                                                                    |
+| Planifiée → En cours | Président  | Informations obligatoires complètes ; au moins un point validé selon le scénario de workflow demandé. Vérifier ce dernier prédicat dans le code. Enregistrer le démarrage effectif. |
+| En cours → Clôturée  | Président  | Aucun scrutin associé ne doit rester ouvert. Enregistrer la clôture effective et verrouiller les opérations de séance.                                                              |
+| Clôturée → PV signé  | Président  | Uniquement en signant le PV associé, après soumission par le secrétaire. Mettre à jour les deux états de manière cohérente.                                                         |
 
 Règles à conserver :
 
@@ -173,12 +173,12 @@ Un vote est autorisé si les conditions suivantes sont remplies :
 
 **Règle de représentation :**
 
-| Situation | Représentant du siège |
-| --- | --- |
-| Titulaire actif et présent | Titulaire |
-| Titulaire absent et suppléant actif présent | Suppléant |
-| Titulaire et suppléant présents | Titulaire uniquement |
-| Aucun représentant éligible présent | Aucun vote pour ce siège |
+| Situation                                   | Représentant du siège    |
+| ------------------------------------------- | ------------------------ |
+| Titulaire actif et présent                  | Titulaire                |
+| Titulaire absent et suppléant actif présent | Suppléant                |
+| Titulaire et suppléant présents             | Titulaire uniquement     |
+| Aucun représentant éligible présent         | Aucun vote pour ce siège |
 
 Le cas d'un siège vacant ou d'un mandat expiré doit être vérifié explicitement avant d'autoriser une suppléance en dehors de l'absence du titulaire.
 
@@ -213,13 +213,13 @@ Les documents peuvent être associés à une réunion et, si pertinent, à un po
 
 Le secrétaire saisit uniquement les notes et informations complémentaires nécessaires. Le PV est généré à partir du modèle structuré et des données disponibles de la réunion : participants, présences, ordre du jour, décisions, résultats, actions et clôture. Ne pas inventer des informations manquantes.
 
-| État du PV | Secrétaire | Président | Administration |
-| --- | --- | --- | --- |
-| Brouillon | Rédiger, modifier, prévisualiser, soumettre lorsque la réunion est clôturée | Consulter si autorisé | Pas d'archivage |
-| À signer | Consulter ; pas de modification du contenu soumis | Consulter, demander une correction ou signer | Pas d'archivage |
-| À corriger | Corriger et soumettre de nouveau | Attendre la nouvelle soumission | Pas d'archivage |
-| Signé | Consulter ; modification interdite | Consulter ; seconde signature interdite | Consulter et archiver |
-| Archivé | Consulter si autorisé | Consulter si autorisé | Consulter ; pas de modification ordinaire |
+| État du PV | Secrétaire                                                                  | Président                                    | Administration                            |
+| ---------- | --------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------- |
+| Brouillon  | Rédiger, modifier, prévisualiser, soumettre lorsque la réunion est clôturée | Consulter si autorisé                        | Pas d'archivage                           |
+| À signer   | Consulter ; pas de modification du contenu soumis                           | Consulter, demander une correction ou signer | Pas d'archivage                           |
+| À corriger | Corriger et soumettre de nouveau                                            | Attendre la nouvelle soumission              | Pas d'archivage                           |
+| Signé      | Consulter ; modification interdite                                          | Consulter ; seconde signature interdite      | Consulter et archiver                     |
+| Archivé    | Consulter si autorisé                                                       | Consulter si autorisé                        | Consulter ; pas de modification ordinaire |
 
 Le retour pour correction existe dans le workflow documenté ; vérifier le nom exact de l'état ou sa représentation dans les types actuels. Les libellés ci-dessus sont fonctionnels, pas des valeurs d'enum certifiées.
 
@@ -242,13 +242,13 @@ L'administration (`archivist`) archive les PV signés, les décisions et les doc
 
 Les notifications sont exclusivement internes à l'application. Aucun e-mail, SMS ou service de notification externe n'est prévu.
 
-| Événement documenté | Destinataire |
-| --- | --- |
+| Événement documenté             | Destinataire                                |
+| ------------------------------- | ------------------------------------------- |
 | Envoi ou renvoi de convocations | Comptes associés aux participants concernés |
-| Soumission / resoumission du PV | Président |
-| Demande de correction du PV | Secrétaire |
-| Signature du PV | Secrétaire |
-| PV disponible pour archivage | Responsable des archives |
+| Soumission / resoumission du PV | Président                                   |
+| Demande de correction du PV     | Secrétaire                                  |
+| Signature du PV                 | Secrétaire                                  |
+| PV disponible pour archivage    | Responsable des archives                    |
 
 Les notifications ciblées sont stockées avec un `recipientId`. La cloche et le centre filtrent selon le compte courant. Chaque compte doit agir uniquement sur ses notifications (lecture, archivage, restauration selon les fonctions disponibles). L'administrateur ne doit pas recevoir automatiquement les notifications des autres utilisateurs. Le lien vers l'objet métier ne confère aucun droit supplémentaire.
 
@@ -263,25 +263,25 @@ Les notifications de modification de réunion, rappels, validation/rejet des poi
 
 ## 5. Emplacement de la logique dans le projet
 
-| Fichier / dossier | Responsabilité actuelle |
-| --- | --- |
-| `src/lib/static-auth.ts` | Comptes et session fictifs, rôles, association compte–membre, `rolePermissions`, `hasPermission`, mapping route–module. |
-| `src/components/auth/static-auth-guard.tsx` | Garde des pages privées côté client. |
-| `src/middleware.ts` | Routage localisé et contrôle du cookie de démonstration. |
-| `src/features/users/users-client.tsx` | Gestion des comptes par l'administrateur. |
-| `src/lib/demo-store.ts` | Collections partagées, contrôle des mutations par acteur, persistance locale et appel des règles métier. |
-| `src/lib/demo-business.ts` | Transitions réunion/PV, convocations, synchronisations, notifications et contrôles transversaux. |
-| `src/features/members/utils.ts` | Validations des mandats et sièges. |
-| `src/features/votes/utils.ts` | `seatRepresentations`, `calculateBallot`, règles de représentation et calcul des résultats ; présence des fonctions à confirmer sur le HEAD courant. |
-| `src/features/meetings/` | Formulaire, détail, convocations, feuille de présence et workflow. |
-| `src/features/agenda/` | Proposition, validation et rattachement des points. |
-| `src/features/votes/` | Organisation, participation, paramètres et résultats des scrutins. |
-| `src/features/decisions/` | Décisions, attribution et suivi des actions. |
-| `src/features/documents/` | Dépôt, PV, aperçu, signature et archives. |
-| `src/features/notifications/` | Centre, types, utilitaires, filtrage et interactions sur les notifications. |
-| `src/components/layout/notification-dropdown.tsx` | Cloche, compteur et accès rapide aux notifications. |
-| `src/data/navigations.ts` et `src/components/layout/` | Navigation et affichage conditionnel des modules. |
-| `src/features/ui-text.ts`, dictionnaires FR/EN/AR | Libellés localisés, dont les rôles et messages d'autorisation. |
+| Fichier / dossier                                     | Responsabilité actuelle                                                                                                                              |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/static-auth.ts`                              | Comptes et session fictifs, rôles, association compte–membre, `rolePermissions`, `hasPermission`, mapping route–module.                              |
+| `src/components/auth/static-auth-guard.tsx`           | Garde des pages privées côté client.                                                                                                                 |
+| `src/middleware.ts`                                   | Routage localisé et contrôle du cookie de démonstration.                                                                                             |
+| `src/features/users/users-client.tsx`                 | Gestion des comptes par l'administrateur.                                                                                                            |
+| `src/lib/demo-store.ts`                               | Collections partagées, contrôle des mutations par acteur, persistance locale et appel des règles métier.                                             |
+| `src/lib/demo-business.ts`                            | Transitions réunion/PV, convocations, synchronisations, notifications et contrôles transversaux.                                                     |
+| `src/features/members/utils.ts`                       | Validations des mandats et sièges.                                                                                                                   |
+| `src/features/votes/utils.ts`                         | `seatRepresentations`, `calculateBallot`, règles de représentation et calcul des résultats ; présence des fonctions à confirmer sur le HEAD courant. |
+| `src/features/meetings/`                              | Formulaire, détail, convocations, feuille de présence et workflow.                                                                                   |
+| `src/features/agenda/`                                | Proposition, validation et rattachement des points.                                                                                                  |
+| `src/features/votes/`                                 | Organisation, participation, paramètres et résultats des scrutins.                                                                                   |
+| `src/features/decisions/`                             | Décisions, attribution et suivi des actions.                                                                                                         |
+| `src/features/documents/`                             | Dépôt, PV, aperçu, signature et archives.                                                                                                            |
+| `src/features/notifications/`                         | Centre, types, utilitaires, filtrage et interactions sur les notifications.                                                                          |
+| `src/components/layout/notification-dropdown.tsx`     | Cloche, compteur et accès rapide aux notifications.                                                                                                  |
+| `src/data/navigations.ts` et `src/components/layout/` | Navigation et affichage conditionnel des modules.                                                                                                    |
+| `src/features/ui-text.ts`, dictionnaires FR/EN/AR     | Libellés localisés, dont les rôles et messages d'autorisation.                                                                                       |
 
 Routes métier localisées par `/fr`, `/en` ou `/ar` : `/members`, `/meetings`, `/agenda`, `/votes`, `/actions`, `/documents`, `/notifications`, `/profile`, `/users` et `/dashboards/analytics`. L'accès exact à chaque route doit être vérifié dans le mapping de `static-auth.ts`.
 

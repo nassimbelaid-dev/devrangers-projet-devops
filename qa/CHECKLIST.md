@@ -1,6 +1,6 @@
 # Checklist de validation — frontend DevRangers
 
-> Date du test : __________  | Branche Git : __________  | Testeur : __________
+> Date du test : ****\_\_**** | Branche Git : ****\_\_**** | Testeur : ****\_\_****
 >
 > Cette checklist concerne **le frontend statique**. Les données des modules sont en mémoire pendant une navigation SPA ; le profil est conservé dans `localStorage`. Aucun test backend, Prisma, API, e-mail ou d'autorisation réelle n'est requis à ce stade.
 
@@ -8,19 +8,19 @@
 
 Tester les pages sur les trois largeurs **1440 × 900**, **820 × 1180** et **390 × 844**. La suite Playwright réalise les tests de chargement et de débordement ; l'inspection visuelle reste indispensable.
 
-| Page | Desktop | Tablette | Mobile | Observations |
-|---|---|---|---|---|
-| Tableau de bord `/en/dashboards/analytics` | ☐ | ☐ | ☐ | |
-| Réunions `/en/meetings` | ☐ | ☐ | ☐ | |
-| Membres `/en/members` | ☐ | ☐ | ☐ | |
-| Décisions & actions `/en/actions` | ☐ | ☐ | ☐ | |
-| Votes `/en/votes` | ☐ | ☐ | ☐ | |
-| Documents & PV `/en/documents` | ☐ | ☐ | ☐ | |
-| Ordre du jour `/en/agenda` | ☐ | ☐ | ☐ | |
-| Notifications `/en/notifications` | ☐ | ☐ | ☐ | |
-| Mon profil `/en/profile` | ☐ | ☐ | ☐ | |
+| Page                                       | Desktop | Tablette | Mobile | Observations |
+| ------------------------------------------ | ------- | -------- | ------ | ------------ |
+| Tableau de bord `/en/dashboards/analytics` | ☐       | ☐        | ☐      |              |
+| Réunions `/en/meetings`                    | ☐       | ☐        | ☐      |              |
+| Membres `/en/members`                      | ☐       | ☐        | ☐      |              |
+| Décisions & actions `/en/actions`          | ☐       | ☐        | ☐      |              |
+| Votes `/en/votes`                          | ☐       | ☐        | ☐      |              |
+| Documents & PV `/en/documents`             | ☐       | ☐        | ☐      |              |
+| Ordre du jour `/en/agenda`                 | ☐       | ☐        | ☐      |              |
+| Notifications `/en/notifications`          | ☐       | ☐        | ☐      |              |
+| Mon profil `/en/profile`                   | ☐       | ☐        | ☐      |              |
 
-Contrôler pour chaque page : aucun scroll horizontal global ; texte non tronqué ; clics accessibles ; formulaires utilisables ; modales sans débordement ; graphiques sans recouvrement ; tableaux défilables *dans leur conteneur* si nécessaire.
+Contrôler pour chaque page : aucun scroll horizontal global ; texte non tronqué ; clics accessibles ; formulaires utilisables ; modales sans débordement ; graphiques sans recouvrement ; tableaux défilables _dans leur conteneur_ si nécessaire.
 
 ## B. Parcours intermodules (naviguer sans recharger)
 
@@ -66,14 +66,14 @@ pnpm exec playwright test -c qa/playwright.config.ts
 
 ## E. Fiche d'anomalie (à copier pour chaque problème)
 
-| Champ | À renseigner |
-|---|---|
-| Identifiant | BUG-001 |
-| Module / route | |
-| Écran / largeur | |
-| Étapes de reproduction | |
-| Résultat attendu | |
-| Résultat observé | |
-| Capture / trace Playwright | |
-| Priorité | Bloquant / Important / Mineur |
-| Statut | Ouvert / Corrigé / Re-testé |
+| Champ                      | À renseigner                  |
+| -------------------------- | ----------------------------- |
+| Identifiant                | BUG-001                       |
+| Module / route             |                               |
+| Écran / largeur            |                               |
+| Étapes de reproduction     |                               |
+| Résultat attendu           |                               |
+| Résultat observé           |                               |
+| Capture / trace Playwright |                               |
+| Priorité                   | Bloquant / Important / Mineur |
+| Statut                     | Ouvert / Corrigé / Re-testé   |

@@ -1251,8 +1251,7 @@ const translations: Record<string, Record<string, string>> = {
       "لا يسمح دورك بإنشاء قرار.",
     "Une décision doit être liée à une réunion en cours et rester en attente.":
       "يجب ربط القرار باجتماع جارٍ وأن يبقى قيد الانتظار.",
-    "Cette référence de décision existe déjà.":
-      "مرجع هذا القرار موجود بالفعل.",
+    "Cette référence de décision existe déjà.": "مرجع هذا القرار موجود بالفعل.",
     "Attribuez une responsabilité, une échéance et un statut. Les changements sont locaux à cette page.":
       "حدد المسؤولية والموعد النهائي والحالة. التغييرات محلية لهذه الصفحة.",
     "Intitulé de l'action *": "عنوان الإجراء *",

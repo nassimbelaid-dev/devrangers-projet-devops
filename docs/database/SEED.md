@@ -17,41 +17,41 @@ pnpm db:check
 
 ## Données importées
 
-| Table | Lignes | Table | Lignes |
-|---|---:|---|---:|
-| accounts | 7 | account_profiles | 0 |
-| members | 7 | seats | 6 |
-| mandates | 7 | meetings | 3 |
-| meeting_participants | 13 | agenda_proposals | 8 |
-| decisions | 4 | actions | 6 |
-| ballots | 2 | ballot_votes | 8 |
-| ballot_results | 2 | documents | 3 |
-| document_versions | 4 | stored_files | 0 |
-| meeting_minutes | 1 | notifications | 0 |
-| audit_events | 3 | | |
+| Table                | Lignes | Table            | Lignes |
+| -------------------- | -----: | ---------------- | -----: |
+| accounts             |      7 | account_profiles |      0 |
+| members              |      7 | seats            |      6 |
+| mandates             |      7 | meetings         |      3 |
+| meeting_participants |     13 | agenda_proposals |      8 |
+| decisions            |      4 | actions          |      6 |
+| ballots              |      2 | ballot_votes     |      8 |
+| ballot_results       |      2 | documents        |      3 |
+| document_versions    |      4 | stored_files     |      0 |
+| meeting_minutes      |      1 | notifications    |      0 |
+| audit_events         |      3 |                  |        |
 
-| Compte | Rôle |
-|---|---|
-| `admin@comite.test` | ADMIN |
-| `president@comite.test` | PRESIDENT |
-| `secretaire@comite.test` | SECRETARY |
-| `archives@comite.test` | ARCHIVIST |
-| `membre@comite.test` | MEMBER titulaire |
-| `yanis@comite.test` | MEMBER titulaire |
-| `sara@comite.test` | MEMBER suppléante |
+| Compte                   | Rôle              |
+| ------------------------ | ----------------- |
+| `admin@comite.test`      | ADMIN             |
+| `president@comite.test`  | PRESIDENT         |
+| `secretaire@comite.test` | SECRETARY         |
+| `archives@comite.test`   | ARCHIVIST         |
+| `membre@comite.test`     | MEMBER titulaire  |
+| `yanis@comite.test`      | MEMBER titulaire  |
+| `sara@comite.test`       | MEMBER suppléante |
 
 Les caractères et accents des noms sont conservés. Le profil utilise les données du compte par défaut. Aucune surcharge de profil ni notification initiale n’existe dans les fixtures. Les exemples du simulateur de notifications ne sont pas des messages déjà émis.
 
 ## Adaptations des fixtures
 
-| Source | Adaptation |
-|---|---|
-| Réunions et agenda | Les propositions collaboratives sont importées une seule fois. La proposition encore en attente de `r1` reste une proposition historique hors de l’ordre du jour officiel. Les instants de démarrage, clôture et convocation absents restent NULL. |
-| Participations | Les quatre présences de `r3` concordent dans le PV et les deux scrutins. Les neuf autres participations ont une présence inconnue. Les mandats de chaque invité couvrent la date de sa réunion. |
-| Décisions | `d3` est un sujet annoncé pour la réunion planifiée `r2` et est exclue. `d2` et `d4`, adoptées sans scrutin dans les fixtures, sont importées avec `HISTORICAL_IMPORT` et un événement d’audit chacune. Les deux décisions soutenues par les scrutins portent `BALLOT`. Aucun lien vers un point n’est déduit du titre. |
-| Votes | Les deux scrutins clos sont reconstruits avec les mandats valides à la date de séance, les présences et l’algorithme du prototype. Les résultats adoptée et rejetée sont conservés, ainsi que les sièges actifs sans représentant. Les dates d’ouverture, de clôture, de vote et de capture inconnues restent NULL. |
+| Source              | Adaptation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Réunions et agenda  | Les propositions collaboratives sont importées une seule fois. La proposition encore en attente de `r1` reste une proposition historique hors de l’ordre du jour officiel. Les instants de démarrage, clôture et convocation absents restent NULL.                                                                                                                                                                                                                                                               |
+| Participations      | Les quatre présences de `r3` concordent dans le PV et les deux scrutins. Les neuf autres participations ont une présence inconnue. Les mandats de chaque invité couvrent la date de sa réunion.                                                                                                                                                                                                                                                                                                                  |
+| Décisions           | `d3` est un sujet annoncé pour la réunion planifiée `r2` et est exclue. `d2` et `d4`, adoptées sans scrutin dans les fixtures, sont importées avec `HISTORICAL_IMPORT` et un événement d’audit chacune. Les deux décisions soutenues par les scrutins portent `BALLOT`. Aucun lien vers un point n’est déduit du titre.                                                                                                                                                                                          |
+| Votes               | Les deux scrutins clos sont reconstruits avec les mandats valides à la date de séance, les présences et l’algorithme du prototype. Les résultats adoptée et rejetée sont conservés, ainsi que les sièges actifs sans représentant. Les dates d’ouverture, de clôture, de vote et de capture inconnues restent NULL.                                                                                                                                                                                              |
 | Documents et pièces | Le document `doc4` est exclu avec sa version `v5`, car sa date d’archivage manque. La date de mise à jour au jour seul ne fournit aucun instant d’archivage. Les quatre versions restantes sont historiques et conservent leur date civile et leur nom d’auteur. Aucun compte historique ni fichier physiquement disponible n’est déduit de ces libellés. La pièce d’agenda `sample-a2` est exclue faute de binaire. Les dates de mise à jour documentaires au jour seul restent consultables dans les fixtures. |
-| PV | Le PV signé est distinct de `doc4`. Son instantané de format 1 reconstitue la séance, les présences, l’ordre du jour validé, les textes, les décisions et résultats, les actions associées et les noms. Les heures et identités authentifiées inconnues restent NULL. Les dates civiles de signature et de modification sont conservées dans la capture. L’état exact des actions au moment de la signature reste inconnu. Un audit trace cette reprise. |
+| PV                  | Le PV signé est distinct de `doc4`. Son instantané de format 1 reconstitue la séance, les présences, l’ordre du jour validé, les textes, les décisions et résultats, les actions associées et les noms. Les heures et identités authentifiées inconnues restent NULL. Les dates civiles de signature et de modification sont conservées dans la capture. L’état exact des actions au moment de la signature reste inconnu. Un audit trace cette reprise.                                                         |
 
 ## Hachage et réexécution
 

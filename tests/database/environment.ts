@@ -106,7 +106,7 @@ export type TestRun = Awaited<ReturnType<typeof provision>>
 export function pnpm(
   run: TestRun,
   script: string,
-  nodeEnv = "test",
+  nodeEnv: "development" | "production" | "test" = "test",
   args: string[] = []
 ) {
   const executable = process.env.npm_execpath
