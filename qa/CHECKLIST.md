@@ -1,6 +1,6 @@
 # Checklist de validation — frontend DevRangers
 
-> Date du test : ****\_\_**** | Branche Git : ****\_\_**** | Testeur : ****\_\_****
+> Date du test : \***\*\_\_\*\*** | Branche Git : \***\*\_\_\*\*** | Testeur : \***\*\_\_\*\***
 >
 > Cette checklist concerne **le frontend statique**. Les données des modules sont en mémoire pendant une navigation SPA ; le profil est conservé dans `localStorage`. Aucun test backend, Prisma, API, e-mail ou d'autorisation réelle n'est requis à ce stade.
 
