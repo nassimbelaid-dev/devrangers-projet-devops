@@ -1,11 +1,11 @@
-# deb tests Job removed (frontend only)
-name: CI
+# backend tests Job removed (frontend only)
+name: CI/CD
 
 on:
   push:
-    branches: [frontend-static, cd-setup]
+    branches: [cd-setup, frontend-static, main]
   pull_request:
-    branches: [frontend-static]
+    branches: [frontend-static, main]
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -49,3 +49,59 @@ jobs:
 
       - name: Prettier
         run: pnpm format:check
+
+  build-and-deploy:
+    name: Build, publish and deploy
+    runs-on: ubuntu-latest
+    needs: quality
+
+    # Only deploy from the actual deployment branches.
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref_name == 'frontend-static' || github.ref_name == 'main')
+
+    # Prevent overlapping deployments to the same Render service.
+    concurrency:
+      group: render-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+
+          build-args: |
+            BASE_URL=${{ vars.RENDER_BASE_URL }}
+
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/comite_scientifique_frontend:latest
+            ${{ vars.DOCKERHUB_USERNAME }}/comite_scientifique_frontend:${{ github.sha }}
+
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trigger Render deployment
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          IMAGE_URL: docker.io/${{ vars.DOCKERHUB_USERNAME }}/comite_scientifique_frontend:${{ github.sha }}
+        run: |
+          curl --fail --silent --show-error \
+            --get \
+            --data-urlencode "imgURL=${IMAGE_URL}" \
+            "${RENDER_DEPLOY_HOOK_URL}"
