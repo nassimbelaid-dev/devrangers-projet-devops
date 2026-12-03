@@ -14,7 +14,7 @@ import type {
   UpdateSeatInput,
 } from "./committee.dto"
 
-import { readDb, runInCommitteeTransaction, type Tx } from "../../db/transaction"
+import { readDb, runInCommitteeTransaction } from "../../db/transaction"
 import { Errors } from "../../shared/errors"
 import { requireCapability } from "../auth/permissions"
 import { revalidateActor } from "../auth/auth.service"
@@ -23,25 +23,15 @@ import * as repository from "./committee.repository"
 /* -------------------------------- Helpers ----------------------------------- */
 
 function mapPrismaUniqueError(error: unknown): never {
-  // Contraintes d'unicité / EXCLUDE → 409
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code: string }).code === "P2002"
-  ) {
-    throw Errors.validation("Conflit d'unicité (email, siège ou mandat).")
-  }
-  // EXCLUDE (chevauchement) → code custom ou 409
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code: string }).code === "P2004"
-  ) {
-    throw new (Errors as any).conflict()(
-      "Chevauchement de mandat interdit."
-    ) ?? Errors.validation("Chevauchement de mandat interdit.")
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = (error as { code: string }).code
+    if (code === "P2002") {
+      throw Errors.conflict("Conflit d'unicité (email, siège ou mandat).")
+    }
+    // EXCLUDE (chevauchement) ou CHECK
+    if (code === "P2004" || code === "23P01") {
+      throw Errors.conflict("Chevauchement de mandat interdit.")
+    }
   }
   throw error
 }
@@ -83,7 +73,7 @@ export async function getMember(
 ): Promise<MemberDetailDto> {
   const member = await repository.findMemberById(readDb, id)
   if (!member) {
-    throw Errors.forbidden() // 404 masqué en 403 selon la politique habituelle, ou créer un notFound
+    throw Errors.notFound()
   }
   return member
 }
@@ -101,7 +91,7 @@ export async function createMember(
   // Vérification email unique avant transaction
   const existing = await repository.findMemberByEmail(readDb, input.email)
   if (existing) {
-    throw Errors.validation("Cet email d'annuaire est déjà utilisé.")
+    throw Errors.conflict("Cet email d'annuaire est déjà utilisé.")
   }
 
   // Vérifier que le siège existe
@@ -156,13 +146,13 @@ export async function updateMember(
 
   const existing = await repository.findMemberById(readDb, id)
   if (!existing) {
-    throw Errors.forbidden()
+    throw Errors.notFound()
   }
 
   if (input.email && input.email !== existing.email) {
     const conflict = await repository.findMemberByEmail(readDb, input.email)
     if (conflict) {
-      throw Errors.validation("Cet email d'annuaire est déjà utilisé.")
+      throw Errors.conflict("Cet email d'annuaire est déjà utilisé.")
     }
   }
 
@@ -184,7 +174,7 @@ export async function listMemberMandates(
   memberId: string
 ): Promise<MandateDto[]> {
   const member = await repository.findMemberById(readDb, memberId)
-  if (!member) throw Errors.forbidden()
+  if (!member) throw Errors.notFound()
 
   const rows = await repository.findMandatesByMember(readDb, memberId)
   return rows.map((r) => repository.toMandateDto(r))
@@ -202,7 +192,7 @@ export async function createMandate(
   await requireAdmin(actor)
 
   const member = await repository.findMemberById(readDb, memberId)
-  if (!member) throw Errors.forbidden()
+  if (!member) throw Errors.notFound()
 
   const seat = await repository.findSeatById(readDb, input.seatId)
   if (!seat) throw Errors.validation("Siège introuvable.")
@@ -239,14 +229,14 @@ export async function updateMandate(
   await requireAdmin(actor)
 
   const existing = await repository.findMandateById(readDb, mandateId)
-  if (!existing) throw Errors.forbidden()
+  if (!existing) throw Errors.notFound()
 
   // Protection historique (MET-04)
   if (
     existing.meetingParticipations.length > 0 ||
     existing.ballotVotes.length > 0
   ) {
-    throw Errors.validation(
+    throw Errors.conflict(
       "Ce mandat est référencé par des données historiques et ne peut plus être modifié."
     )
   }
@@ -257,10 +247,13 @@ export async function updateMandate(
   }
 
   // Vérifier cohérence des dates si les deux sont fournies
-  const start = input.startDate ?? existing.startDate.toISOString().slice(0, 10)
+  const start =
+    input.startDate ?? existing.startDate.toISOString().slice(0, 10)
   const end = input.endDate ?? existing.endDate.toISOString().slice(0, 10)
   if (start > end) {
-    throw Errors.validation("La date de fin ne peut pas être antérieure à la date de début.")
+    throw Errors.validation(
+      "La date de fin ne peut pas être antérieure à la date de début."
+    )
   }
 
   const updated = await runInCommitteeTransaction(async (tx) => {
@@ -294,7 +287,7 @@ export async function createSeat(
 
   const existing = await repository.findSeatByLabel(readDb, input.label)
   if (existing) {
-    throw Errors.validation("Ce libellé de siège est déjà utilisé.")
+    throw Errors.conflict("Ce libellé de siège est déjà utilisé.")
   }
 
   return runInCommitteeTransaction(async (tx) => {
@@ -311,12 +304,12 @@ export async function updateSeat(
   await requireAdmin(actor)
 
   const existing = await repository.findSeatById(readDb, id)
-  if (!existing) throw Errors.forbidden()
+  if (!existing) throw Errors.notFound()
 
   if (input.label !== existing.label) {
     const conflict = await repository.findSeatByLabel(readDb, input.label)
     if (conflict) {
-      throw Errors.validation("Ce libellé de siège est déjà utilisé.")
+      throw Errors.conflict("Ce libellé de siège est déjà utilisé.")
     }
   }
 
