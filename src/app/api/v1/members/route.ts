@@ -7,6 +7,7 @@ import {
   createMember,
   listMembers,
 } from "@backend/modules/committee/committee.service"
+import { Errors } from "@backend/shared/errors"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -15,10 +16,12 @@ export const dynamic = "force-dynamic"
 export const GET = protectedHandler({}, async ({ actor, request }) => {
   const url = new URL(request.url)
   const raw = Object.fromEntries(url.searchParams.entries())
-  const query = listMembersQuerySchema.parse(raw)
+  const parsed = listMembersQuerySchema.safeParse(raw)
+  if (!parsed.success) {
+    throw Errors.validation("Paramètres de recherche invalides.")
+  }
 
-  const result = await listMembers(actor, query)
-  return { data: result }
+  return await listMembers(actor, parsed.data)
 })
 
 /** POST /api/v1/members — Création d'un membre + premier mandat (ADMIN). */
