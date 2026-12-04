@@ -29,7 +29,7 @@
     "test:e2e": "playwright test --config=qa/playwright.config.ts",
     "check": "node scripts/check.mjs",
     "jobs:maintenance": "tsx backend/jobs/maintenance.ts",
-    "test:backend": "tsx --test backend/tests/auth.test.ts"
+    "test:backend": "tsx --test backend/tests/*.test.ts"
   },
   "engines": {
     "node": ">=22",
