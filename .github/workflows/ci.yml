@@ -3,7 +3,7 @@ name: CI/CD
 
 on:
   push:
-    branches: [cd-setup, frontend-static, main]
+    branches: [frontend-static, main]
   pull_request:
     branches: [frontend-static, main]
   workflow_dispatch:
