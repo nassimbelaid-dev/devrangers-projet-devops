@@ -285,7 +285,11 @@ export function findMandateById(db: DbClient, id: string) {
     where: { id },
     select: {
       ...mandateSelect,
-      meetingParticipations: { select: { id: true }, take: 1 },
+      meetingParticipations: {
+        where: { meeting: { status: { notIn: ["PLANNED", "CANCELLED"] } } },
+        select: { id: true },
+        take: 1,
+      },
       ballotVotes: { select: { id: true }, take: 1 },
     },
   })
