@@ -26,11 +26,22 @@ import * as repository from "./committee.repository"
 function mapPrismaUniqueError(error: unknown): never {
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = (error as { code: string }).code
+    const message =
+      "message" in error && typeof (error as { message: unknown }).message === "string"
+        ? (error as { message: string }).message
+        : ""
+
     if (code === "P2002") {
       throw Errors.conflict("Conflit d'unicité (email, siège ou mandat).")
     }
-    // EXCLUDE (chevauchement) ou CHECK
-    if (code === "P2004" || code === "23P01") {
+    // EXCLUDE (chevauchement) ou CHECK (Prisma renvoie P2004, P2039 ou le code PG 23P01)
+    if (
+      code === "P2004" ||
+      code === "P2039" ||
+      code === "23P01" ||
+      message.includes("23P01") ||
+      message.includes("no_overlap")
+    ) {
       throw Errors.conflict("Chevauchement de mandat interdit.")
     }
   }
