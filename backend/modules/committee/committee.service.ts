@@ -18,6 +18,7 @@ import { readDb, runInCommitteeTransaction } from "../../db/transaction"
 import { Errors } from "../../shared/errors"
 import { requireCapability } from "../auth/permissions"
 import { revalidateActor } from "../auth/auth.service"
+import { handleMandateDatesChanged } from "../../workflows/mandate-changes"
 import * as repository from "./committee.repository"
 
 /* -------------------------------- Helpers ----------------------------------- */
@@ -88,13 +89,11 @@ export async function createMember(
 ): Promise<MemberDetailDto> {
   await requireAdmin(actor)
 
-  // Vérification email unique avant transaction
   const existing = await repository.findMemberByEmail(readDb, input.email)
   if (existing) {
     throw Errors.conflict("Cet email d'annuaire est déjà utilisé.")
   }
 
-  // Vérifier que le siège existe
   const seat = await repository.findSeatById(readDb, input.mandate.seatId)
   if (!seat) {
     throw Errors.validation("Siège introuvable.")
@@ -103,12 +102,17 @@ export async function createMember(
   const memberId = await runInCommitteeTransaction(async (tx) => {
     await revalidateActor(tx, actor)
 
-    const member = await repository.insertMember(tx, {
-      fullName: input.fullName,
-      email: input.email,
-      phone: input.phone,
-      notes: input.notes,
-    })
+    let member: { id: string }
+    try {
+      member = await repository.insertMember(tx, {
+        fullName: input.fullName,
+        email: input.email,
+        phone: input.phone,
+        notes: input.notes,
+      })
+    } catch (error) {
+      mapPrismaUniqueError(error)
+    }
 
     try {
       await repository.insertMandate(tx, {
@@ -122,8 +126,6 @@ export async function createMember(
     } catch (error) {
       mapPrismaUniqueError(error)
     }
-
-    // TODO: audit record(tx, { operation: "MEMBER_CREATED", ... })
 
     return member.id
   })
@@ -158,13 +160,56 @@ export async function updateMember(
 
   await runInCommitteeTransaction(async (tx) => {
     await revalidateActor(tx, actor)
-    await repository.updateMember(tx, id, input)
-    // TODO: audit
+    try {
+      await repository.updateMember(tx, id, input)
+    } catch (error) {
+      mapPrismaUniqueError(error)
+    }
   })
 
   const updated = await repository.findMemberById(readDb, id)
   if (!updated) throw Errors.internal()
   return updated
+}
+
+/**
+ * Suppression physique d'un membre uniquement s'il n'est référencé par aucune
+ * donnée métier (compte, participation, action, proposition, vote) (MET-04).
+ * Réservé à ADMIN.
+ */
+export async function deleteMember(actor: Actor, id: string): Promise<void> {
+  await requireAdmin(actor)
+
+  const existing = await repository.findMemberById(readDb, id)
+  if (!existing) {
+    throw Errors.notFound()
+  }
+
+  if (existing.account) {
+    throw Errors.conflict(
+      "Impossible de supprimer un membre rattaché à un compte utilisateur."
+    )
+  }
+
+  const referenced = await repository.isMemberReferenced(readDb, id)
+  if (referenced) {
+    throw Errors.conflict(
+      "Ce membre est référencé par des réunions, actions ou propositions et ne peut pas être supprimé."
+    )
+  }
+
+  await runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
+
+    const stillReferenced = await repository.isMemberReferenced(tx, id)
+    if (stillReferenced) {
+      throw Errors.conflict(
+        "Ce membre est référencé par des données métier et ne peut pas être supprimé."
+      )
+    }
+
+    await repository.deleteMemberWithMandates(tx, id)
+  })
 }
 
 /* -------------------------------- Mandates ---------------------------------- */
@@ -219,7 +264,8 @@ export async function createMandate(
 
 /**
  * Modification d'un mandat (dans les limites autorisées).
- * Réservé à ADMIN. Refuse si le mandat est déjà référencé historiquement (MET-04).
+ * Réservé à ADMIN. Refuse si le mandat est déjà référencé historiquement (MET-04)
+ * et revalide les réunions planifiées via le workflow mandate-changes.
  */
 export async function updateMandate(
   actor: Actor,
@@ -246,7 +292,7 @@ export async function updateMandate(
     if (!seat) throw Errors.validation("Siège introuvable.")
   }
 
-  // Vérifier cohérence des dates si les deux sont fournies
+  // Vérifier cohérence des dates
   const start =
     input.startDate ?? existing.startDate.toISOString().slice(0, 10)
   const end = input.endDate ?? existing.endDate.toISOString().slice(0, 10)
@@ -259,11 +305,22 @@ export async function updateMandate(
   const updated = await runInCommitteeTransaction(async (tx) => {
     await revalidateActor(tx, actor)
 
+    let row
     try {
-      return await repository.updateMandate(tx, mandateId, input)
+      row = await repository.updateMandate(tx, mandateId, input)
     } catch (error) {
       mapPrismaUniqueError(error)
     }
+
+    // Coordination avec les réunions planifiées (MET-04 / MET-05)
+    await handleMandateDatesChanged(tx, {
+      id: row.id,
+      memberId: row.memberId,
+      startDate: row.startDate,
+      endDate: row.endDate,
+    })
+
+    return row
   })
 
   return repository.toMandateDto(updated)
@@ -292,7 +349,11 @@ export async function createSeat(
 
   return runInCommitteeTransaction(async (tx) => {
     await revalidateActor(tx, actor)
-    return repository.insertSeat(tx, input.label)
+    try {
+      return await repository.insertSeat(tx, input.label)
+    } catch (error) {
+      mapPrismaUniqueError(error)
+    }
   })
 }
 
@@ -315,6 +376,10 @@ export async function updateSeat(
 
   return runInCommitteeTransaction(async (tx) => {
     await revalidateActor(tx, actor)
-    return repository.updateSeat(tx, id, input.label)
+    try {
+      return await repository.updateSeat(tx, id, input.label)
+    } catch (error) {
+      mapPrismaUniqueError(error)
+    }
   })
 }
