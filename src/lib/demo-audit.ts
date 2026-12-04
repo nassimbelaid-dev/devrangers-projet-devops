@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react"
 
+import type { AuthUser, DemoRole } from "./auth/permissions"
 import type { DemoState } from "./demo-business"
-import type { DemoRole, DemoUser } from "./static-auth"
 
 export type AuditEvent = {
   id: string
@@ -85,7 +85,7 @@ function subscribe(listener: () => void) {
 }
 
 const emptyEvents: AuditEvent[] = []
-export function useAuditEvents(user: DemoUser | null) {
+export function useAuditEvents(user: AuthUser | null) {
   return useSyncExternalStore(
     subscribe,
     () =>
@@ -112,7 +112,7 @@ type AuditRecord = {
 }
 
 export function logAuditChanges(
-  actor: DemoUser,
+  actor: AuthUser,
   entityType: string,
   before: readonly AuditRecord[],
   after: readonly AuditRecord[],
@@ -201,7 +201,7 @@ const auditedCollections = {
 } as const
 
 export function auditBusinessChange(
-  actor: DemoUser,
+  actor: AuthUser,
   before: DemoState,
   after: DemoState,
   keys: readonly (keyof DemoState)[],

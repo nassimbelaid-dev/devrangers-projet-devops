@@ -25,7 +25,7 @@ import type {
   NotificationTarget,
 } from "@/features/notifications/types"
 import type { BallotSession } from "@/features/votes/types"
-import type { DemoUser } from "@/lib/static-auth"
+import type { AuthUser } from "@/lib/auth/permissions"
 import { ACTION_PRIORITIES, ACTION_STATUSES } from "@/features/decisions/types"
 
 export const NOTIFICATION_REMINDER_WINDOWS = {
@@ -34,7 +34,7 @@ export const NOTIFICATION_REMINDER_WINDOWS = {
   checkEveryMs: 60 * 1000,
 } as const
 export type NotificationRecipient = Pick<
-  DemoUser,
+  AuthUser,
   "id" | "role" | "memberId" | "isActive"
 >
 

@@ -11,17 +11,17 @@ import {
   UsersRound,
 } from "lucide-react"
 
-import type { DemoAccount, DemoRole } from "@/lib/static-auth"
+import type { DemoRole } from "@/lib/auth/permissions"
+import type { DemoAccount } from "@/lib/demo-accounts"
 import type { FormEvent } from "react"
 
-import { useDemoData } from "@/lib/demo-store"
+import { getRoleLabel } from "@/lib/auth/permissions"
 import {
-  demoAccounts,
   getDemoAccounts,
-  getRoleLabel,
-  rolePermissions,
   saveDemoAccounts,
-} from "@/lib/static-auth"
+  simulatedAccounts,
+} from "@/lib/demo-account-store"
+import { useDemoData } from "@/lib/demo-store"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -48,7 +48,6 @@ const blank: DemoAccount = {
   firstName: "",
   lastName: "",
   email: "",
-  password: "Comite2026",
   role: "member",
   roleLabel: "Membre du comité",
   isActive: true,
@@ -57,7 +56,7 @@ const blank: DemoAccount = {
 export function UsersClient() {
   const t = useUsersText()
   const { members } = useDemoData()
-  const [accounts, setAccounts] = useState<DemoAccount[]>(demoAccounts)
+  const [accounts, setAccounts] = useState<DemoAccount[]>(simulatedAccounts)
   const [form, setForm] = useState<DemoAccount>(blank)
   const [feedback, setFeedback] = useState("")
   useEffect(() => {
@@ -86,13 +85,7 @@ export function UsersClient() {
           : getRoleLabel(form.role),
       isActive: form.isActive !== false,
     }
-    if (
-      !account.firstName ||
-      !account.lastName ||
-      !account.email ||
-      !account.password
-    )
-      return
+    if (!account.firstName || !account.lastName || !account.email) return
     const duplicate = accounts.some(
       (item) => item.email === account.email && item.id !== account.id
     )
@@ -142,7 +135,7 @@ export function UsersClient() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Gérez les comptes fictifs et attribuez un rôle. Les droits associés sont définis dans la configuration RBAC."
+            "Gérez les comptes utilisés par les simulations locales. Les comptes PostgreSQL se gèrent séparément."
           )}
         </p>
       </header>
@@ -285,19 +278,6 @@ export function UsersClient() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="user-password">
-                  {t("Mot de passe fictif")}
-                </Label>
-                <Input
-                  id="user-password"
-                  required
-                  value={form.password}
-                  onChange={(e) =>
-                    setForm({ ...form, password: e.target.value })
-                  }
-                />
-              </div>
-              <div className="space-y-2">
                 <Label>{t("Rôle")}</Label>
                 <Select
                   value={form.role}
@@ -368,8 +348,19 @@ export function UsersClient() {
                 {t("Compte actif")}
               </label>
               <p className="text-xs leading-5 text-muted-foreground">
-                {t("Droits attribués selon le rôle")}:{" "}
-                {Object.keys(rolePermissions[form.role])
+                {t("Rubriques de la simulation")} ·{" "}
+                {[
+                  "dashboard",
+                  "members",
+                  "meetings",
+                  "agenda",
+                  "votes",
+                  "actions",
+                  "documents",
+                  "notifications",
+                  "profile",
+                  ...(form.role === "admin" ? ["users", "audit"] : []),
+                ]
                   .map((module) => t(module))
                   .join(", ")}
                 .
@@ -400,7 +391,7 @@ export function UsersClient() {
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Ces modifications restent dans le stockage local de ce navigateur. Les rôles de démonstration associés aux sièges votants sont configurés dans le fichier RBAC."
+          "Les modifications de la simulation sont enregistrées dans ce navigateur."
         )}
       </p>
     </main>

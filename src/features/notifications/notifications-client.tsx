@@ -19,8 +19,8 @@ import type {
   NotificationTab,
 } from "./types"
 
+import { useAuth } from "@/lib/auth/session"
 import { useDemoCollection, useDemoData } from "@/lib/demo-store"
-import { useStaticAuth } from "@/lib/static-auth"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -73,7 +73,7 @@ function Count({ title, value }: { title: string; value: number }) {
 export function NotificationsClient() {
   const t = useUiText()
   const [items, setItems] = useDemoCollection("notifications")
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const state = useDemoData()
   const [tab, setTab] = useState<NotificationTab>("toutes")
   const [kindFilter, setKindFilter] = useState<NotificationKindFilter>("tous")

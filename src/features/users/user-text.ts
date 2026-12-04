@@ -7,8 +7,8 @@ const en: Record<string, string> = {
     "Link this account to a committee member with a valid seat.",
   Administration: "Administration",
   "Comptes et rôles": "Accounts and roles",
-  "Gérez les comptes fictifs et attribuez un rôle. Les droits associés sont définis dans la configuration RBAC.":
-    "Manage demo accounts and assign roles. Associated access is defined in the RBAC configuration.",
+  "Gérez les comptes utilisés par les simulations locales. Les comptes PostgreSQL se gèrent séparément.":
+    "Manage accounts used by local simulations. PostgreSQL accounts are managed separately.",
   "Comptes ({count})": "Accounts ({count})",
   Désactivé: "Disabled",
   Actif: "Active",
@@ -24,17 +24,16 @@ const en: Record<string, string> = {
   Prénom: "First name",
   Nom: "Last name",
   "Adresse e-mail": "Email address",
-  "Mot de passe fictif": "Demo password",
   Rôle: "Role",
   "Membre associé (siège et éligibilité au vote)":
     "Linked member (seat and voting eligibility)",
   "Aucun membre associé": "No linked member",
   "Compte actif": "Account active",
-  "Droits attribués selon le rôle": "Access granted by role",
+  "Rubriques de la simulation": "Simulation sections",
   Enregistrer: "Save",
   Annuler: "Cancel",
-  "Ces modifications restent dans le stockage local de ce navigateur. Les rôles de démonstration associés aux sièges votants sont configurés dans le fichier RBAC.":
-    "These changes remain in this browser's local storage. Demo roles linked to voting seats are configured in the RBAC settings.",
+  "Les modifications de la simulation sont enregistrées dans ce navigateur.":
+    "Simulation changes are saved in this browser.",
   "Modification refusée : vérifiez les permissions, les doublons et la présence d'un administrateur actif.":
     "Change rejected. Check permissions, duplicate emails, and that an active administrator remains.",
   "Suppression refusée : le dernier administrateur actif doit être conservé.":
@@ -61,6 +60,7 @@ const en: Record<string, string> = {
   notifications: "Notifications",
   profile: "Profile",
   users: "Users",
+  audit: "Audit",
 }
 
 const ar: Record<string, string> = {
@@ -68,8 +68,8 @@ const ar: Record<string, string> = {
     "اربط هذا الحساب بعضو في اللجنة يشغل مقعداً صالحاً.",
   Administration: "الإدارة",
   "Comptes et rôles": "الحسابات والأدوار",
-  "Gérez les comptes fictifs et attribuez un rôle. Les droits associés sont définis dans la configuration RBAC.":
-    "أدر الحسابات التجريبية وعيّن الأدوار. تُحدد الصلاحيات المرتبطة بها في إعدادات التحكم بالوصول.",
+  "Gérez les comptes utilisés par les simulations locales. Les comptes PostgreSQL se gèrent séparément.":
+    "أدر الحسابات المستخدمة في المحاكاة المحلية. تُدار حسابات PostgreSQL بشكل مستقل.",
   "Comptes ({count})": "الحسابات ({count})",
   Désactivé: "معطّل",
   Actif: "نشط",
@@ -85,17 +85,16 @@ const ar: Record<string, string> = {
   Prénom: "الاسم الأول",
   Nom: "اسم العائلة",
   "Adresse e-mail": "البريد الإلكتروني",
-  "Mot de passe fictif": "كلمة مرور تجريبية",
   Rôle: "الدور",
   "Membre associé (siège et éligibilité au vote)":
     "العضو المرتبط (المقعد وأهلية التصويت)",
   "Aucun membre associé": "لا يوجد عضو مرتبط",
   "Compte actif": "الحساب نشط",
-  "Droits attribués selon le rôle": "الصلاحيات حسب الدور",
+  "Rubriques de la simulation": "أقسام المحاكاة",
   Enregistrer: "حفظ",
   Annuler: "إلغاء",
-  "Ces modifications restent dans le stockage local de ce navigateur. Les rôles de démonstration associés aux sièges votants sont configurés dans le fichier RBAC.":
-    "تُحفظ هذه التغييرات في التخزين المحلي لهذا المتصفح. تُضبط أدوار المقاعد المصوتة في إعدادات RBAC.",
+  "Les modifications de la simulation sont enregistrées dans ce navigateur.":
+    "تُحفظ تغييرات المحاكاة في هذا المتصفح.",
   "Modification refusée : vérifiez les permissions, les doublons et la présence d'un administrateur actif.":
     "رُفض التعديل. تحقق من الصلاحيات وعدم تكرار البريد وبقاء مسؤول نشط.",
   "Suppression refusée : le dernier administrateur actif doit être conservé.":

@@ -26,13 +26,13 @@ import type { CommitteeNotification } from "@/features/notifications/types"
 import type { SetStateAction } from "react"
 import type { DemoState, WorkflowAction } from "./demo-business"
 
+import { hasPermission } from "@/lib/auth/permissions"
+import { getCurrentUser, useAuth } from "@/lib/auth/session"
 import {
-  getCurrentDemoUser,
+  demoAccountId,
   getDemoAccounts,
-  hasPermission,
   syncDemoAccountSeats,
-  useStaticAuth,
-} from "@/lib/static-auth"
+} from "@/lib/demo-account-store"
 
 import { auditBusinessChange } from "./demo-audit"
 import {
@@ -103,7 +103,13 @@ function migrateStoredNotifications(records: unknown): CommitteeNotification[] {
     if (!kind) return []
     const category = item.category ?? categoryForKind(kind)
     if (typeof item.recipientId === "string")
-      return [{ ...item, category } as CommitteeNotification]
+      return [
+        {
+          ...item,
+          category,
+          recipientId: demoAccountId(item.recipientId),
+        } as CommitteeNotification,
+      ]
     const refs = item.context?.match(/\b(r\d+|ac\d+|d\d+)\b/g) ?? []
     let recipients: typeof accounts = []
     let entityType: CommitteeNotification["entityType"]
@@ -314,7 +320,7 @@ function serverSnapshot() {
 
 export function useDemoData() {
   const state = useSyncExternalStore(subscribe, snapshot, serverSnapshot)
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   return useMemo(() => projectDemoState(state, user), [state, user])
 }
 
@@ -338,7 +344,7 @@ export function mutateDemoCollection<K extends keyof DemoState>(
     typeof next === "function"
       ? (next as (previous: DemoState[K]) => DemoState[K])(previous)
       : next
-  const actor = getCurrentDemoUser()
+  const actor = getCurrentUser()
   const denial = authorizeDemoWrite(actor, key, previous, updated)
   if (denial) {
     feedback = denial
@@ -397,7 +403,7 @@ export function mutateDemoCollection<K extends keyof DemoState>(
 }
 
 function authorizeDemoWrite<K extends keyof DemoState>(
-  actor: ReturnType<typeof getCurrentDemoUser>,
+  actor: ReturnType<typeof getCurrentUser>,
   key: K,
   before: DemoState[K],
   after: DemoState[K]
@@ -865,7 +871,7 @@ export function clearDemoFeedback() {
 }
 
 export function resetDemoData() {
-  if (getCurrentDemoUser()?.role !== "admin") return false
+  if (!hasPermission(getCurrentUser(), "users", "manageUsers")) return false
   current = {
     ...initial,
     meetings: attachAgenda(initial.meetings, initial.agenda),
@@ -883,7 +889,7 @@ export function runMeetingWorkflow(
   minutesId?: string
 ) {
   initialize()
-  const authenticated = getCurrentDemoUser()
+  const authenticated = getCurrentUser()
   if (
     !authenticated ||
     authenticated.id !== actor.id ||
@@ -935,8 +941,12 @@ export function sendMeetingInvitationsFromStore(
   actor: { role: string }
 ) {
   initialize()
-  const authenticated = getCurrentDemoUser()
-  if (!authenticated || authenticated.role !== actor.role)
+  const authenticated = getCurrentUser()
+  if (
+    !authenticated ||
+    authenticated.role !== actor.role ||
+    !hasPermission(authenticated, "meetings", "edit")
+  )
     return {
       error:
         "Le compte connecté n'est pas autorisé à envoyer les convocations.",
@@ -970,7 +980,7 @@ export function sendMeetingInvitationsFromStore(
 /** Vérifie et persiste les rappels pour les comptes actifs. Appelé au montage et périodiquement. */
 export function checkDemoNotificationReminders(actorId: string) {
   initialize()
-  const authenticated = getCurrentDemoUser()
+  const authenticated = getCurrentUser()
   if (
     !authenticated ||
     authenticated.id !== actorId ||
@@ -993,8 +1003,8 @@ export function archiveDemoRecord(
   id: string
 ): string | null {
   initialize()
-  const actor = getCurrentDemoUser()
-  if (actor?.role !== "archivist")
+  const actor = getCurrentUser()
+  if (!actor || !hasPermission(actor, "documents", "archive"))
     return "Seul l’archiviste peut archiver cet élément."
   const item = current[entity].find((entry) => entry.id === id)
   if (!item || item.archivedAt) return "Cet élément ne peut pas être archivé."
@@ -1071,7 +1081,7 @@ export function createMeetingMinutes(
   actor: { id: string; firstName: string; lastName: string; role: string }
 ) {
   initialize()
-  const authenticated = getCurrentDemoUser()
+  const authenticated = getCurrentUser()
   if (
     !authenticated ||
     authenticated.id !== actor.id ||

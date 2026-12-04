@@ -2,13 +2,13 @@
 
 import { useEffect } from "react"
 
+import { useAuth } from "@/lib/auth/session"
 import { NOTIFICATION_REMINDER_WINDOWS } from "@/lib/demo-business"
 import { checkDemoNotificationReminders, useDemoData } from "@/lib/demo-store"
-import { useStaticAuth } from "@/lib/static-auth"
 
 /** Rappels de démonstration actifs uniquement tant qu'une session navigateur est ouverte. */
 export function NotificationReminderScheduler() {
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const state = useDemoData()
   const userId = user?.id
 

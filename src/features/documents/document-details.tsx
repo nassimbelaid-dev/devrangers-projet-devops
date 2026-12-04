@@ -6,8 +6,8 @@ import { Download, FileClock, FileText, Pencil, Plus } from "lucide-react"
 
 import type { CommitteeDocument, DocumentVersion } from "./types"
 
+import { useAuth } from "@/lib/auth/session"
 import { useDemoData } from "@/lib/demo-store"
-import { useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -51,7 +51,7 @@ export function DocumentDetails({
   canArchive,
 }: Props) {
   const t = useUiText()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const { meetings } = useDemoData()
   const [showUpload, setShowUpload] = useState(false)
   const [file, setFile] = useState<File | null>(null)

@@ -15,7 +15,9 @@ import {
 
 import type { FormEvent } from "react"
 
-import { getRoleLabel, useStaticAuth } from "@/lib/static-auth"
+import { getRoleLabel } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
+import { demoAccounts } from "@/lib/demo-accounts"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -45,15 +47,9 @@ const emptyProfile: Profile = {
   bio: "",
 }
 
-const profileKeys: (keyof Profile)[] = [
-  "firstName",
-  "lastName",
-  "email",
-  "phone",
-  "position",
-  "department",
-  "bio",
-]
+const profileKeys = ["phone", "position", "department", "bio"] as const
+
+type LocalProfileKey = (typeof profileKeys)[number]
 
 function parseProfile(value: string | null): Profile | null {
   if (!value) return null
@@ -74,7 +70,7 @@ function parseProfile(value: string | null): Profile | null {
 
 export function ProfileClient() {
   const t = useUiText()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const accountProfile = useMemo<Profile>(
     () => ({
       ...emptyProfile,
@@ -85,6 +81,10 @@ export function ProfileClient() {
     [user?.firstName, user?.lastName, user?.email]
   )
   const storageKey = `${STORAGE_KEY}:${user?.id ?? "guest"}`
+  const legacyId = demoAccounts.find(
+    (account) => account.seedAccountId === user?.id
+  )?.id
+  const legacyKey = legacyId ? STORAGE_KEY + ":" + legacyId : null
   const [profile, setProfile] = useState<Profile>(accountProfile)
   const [savedProfile, setSavedProfile] = useState<Profile>(accountProfile)
   const [feedback, setFeedback] = useState("")
@@ -92,11 +92,20 @@ export function ProfileClient() {
 
   useEffect(() => {
     try {
-      const local = parseProfile(window.localStorage.getItem(storageKey))
+      const local = parseProfile(
+        window.localStorage.getItem(storageKey) ??
+          (legacyKey ? window.localStorage.getItem(legacyKey) : null)
+      )
 
       if (local) {
-        setProfile(local)
-        setSavedProfile(local)
+        const merged = {
+          ...local,
+          firstName: accountProfile.firstName,
+          lastName: accountProfile.lastName,
+          email: accountProfile.email,
+        }
+        setProfile(merged)
+        setSavedProfile(merged)
       } else {
         setProfile(accountProfile)
         setSavedProfile(accountProfile)
@@ -106,7 +115,7 @@ export function ProfileClient() {
     }
 
     setLoaded(true)
-  }, [storageKey, accountProfile])
+  }, [storageKey, legacyKey, accountProfile])
 
   const displayName = useMemo(() => {
     const full = `${profile.firstName.trim()} ${profile.lastName.trim()}`.trim()
@@ -123,22 +132,20 @@ export function ProfileClient() {
 
   const dirty = profileKeys.some((key) => profile[key] !== savedProfile[key])
 
-  function update(key: keyof Profile, value: string) {
+  function update(key: LocalProfileKey, value: string) {
     setProfile((prev) => ({ ...prev, [key]: value }))
     setFeedback("")
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const cleaned: Profile = Object.fromEntries(
+    const preferences = Object.fromEntries(
       profileKeys.map((key) => [key, profile[key].trim()])
-    ) as Profile
-    if (!cleaned.firstName || !cleaned.lastName) {
-      setFeedback("Renseignez votre prénom et votre nom.")
-      return
-    }
+    )
+    const cleaned = { ...accountProfile, ...preferences }
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(cleaned))
+      window.localStorage.setItem(storageKey, JSON.stringify(preferences))
+      if (legacyKey) window.localStorage.removeItem(legacyKey)
       setProfile(cleaned)
       setSavedProfile(cleaned)
       setFeedback("Vos informations ont été enregistrées.")
@@ -150,6 +157,7 @@ export function ProfileClient() {
   function reset() {
     try {
       window.localStorage.removeItem(storageKey)
+      if (legacyKey) window.localStorage.removeItem(legacyKey)
       setProfile(accountProfile)
       setSavedProfile(accountProfile)
       setFeedback("Le profil a été réinitialisé.")
@@ -170,7 +178,7 @@ export function ProfileClient() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Modifiez vos coordonnées et les informations principales de votre profil."
+            "Consultez votre identité et gérez vos informations complémentaires."
           )}
         </p>
       </div>
@@ -187,9 +195,14 @@ export function ProfileClient() {
                 {displayName}
               </h2>
               <p className="break-words text-sm text-muted-foreground">
-                {getRoleLabel(user?.role ?? "member")}
+                {user && t(getRoleLabel(user.role))}
               </p>
             </div>
+            {user?.member && (
+              <p className="text-sm text-muted-foreground">
+                {t("Membre associé")} ? {user.member.fullName}
+              </p>
+            )}
             <div className="space-y-4 border-t border-border/60 pt-5 text-sm">
               <div className="flex min-w-0 items-start gap-3">
                 <Mail
@@ -234,33 +247,33 @@ export function ProfileClient() {
               {t("Modifier mon profil")}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              {t("Les champs marqués d’un astérisque sont obligatoires.")}
+              {t(
+                "Les informations complémentaires sont enregistrées dans ce navigateur."
+              )}
             </p>
           </CardHeader>
           <CardContent className="px-5 pb-7 sm:px-8 sm:pb-8">
             <form className="space-y-7" onSubmit={save}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="min-w-0 space-y-2">
-                  <Label htmlFor="profile-first-name">{t("Prénom *")}</Label>
+                  <Label htmlFor="profile-first-name">{t("Prénom")}</Label>
                   <Input
                     id="profile-first-name"
                     autoComplete="given-name"
                     maxLength={80}
-                    required
                     value={profile.firstName}
-                    onChange={(e) => update("firstName", e.target.value)}
+                    readOnly
                     placeholder={t("Votre prénom")}
                   />
                 </div>
                 <div className="min-w-0 space-y-2">
-                  <Label htmlFor="profile-last-name">{t("Nom *")}</Label>
+                  <Label htmlFor="profile-last-name">{t("Nom")}</Label>
                   <Input
                     id="profile-last-name"
                     autoComplete="family-name"
                     maxLength={80}
-                    required
                     value={profile.lastName}
-                    onChange={(e) => update("lastName", e.target.value)}
+                    readOnly
                     placeholder={t("Votre nom")}
                   />
                 </div>
@@ -272,7 +285,7 @@ export function ProfileClient() {
                     autoComplete="email"
                     maxLength={150}
                     value={profile.email}
-                    onChange={(e) => update("email", e.target.value)}
+                    readOnly
                     placeholder="prenom.nom@exemple.dz"
                   />
                 </div>

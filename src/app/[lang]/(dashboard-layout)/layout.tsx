@@ -1,11 +1,16 @@
+import { headers } from "next/headers"
+import { redirect } from "next/navigation"
 import { NotificationReminderScheduler } from "@/features/notifications/notification-reminder-scheduler"
 
 import type { LocaleType } from "@/types"
 import type { ReactNode } from "react"
 
+import { signInPath } from "@/lib/auth/redirect"
+import { getPageSession } from "@/lib/auth/server"
 import { getDictionary } from "@/lib/get-dictionary"
 
-import { StaticAuthGuard } from "@/components/auth/static-auth-guard"
+import { AuthGuard } from "@/components/auth/auth-guard"
+import { SessionUnavailable } from "@/components/auth/session-feedback"
 import { Layout } from "@/components/layout"
 
 export default async function DashboardLayout(props: {
@@ -16,12 +21,20 @@ export default async function DashboardLayout(props: {
 
   const { children } = props
 
+  const session = await getPageSession()
+  if (session.unavailable) return <SessionUnavailable />
+  if (!session.user) {
+    const next =
+      (await headers()).get("x-comite-page") ??
+      "/" + params.lang + "/dashboards/analytics"
+    redirect(signInPath(params.lang, next))
+  }
   const dictionary = await getDictionary(params.lang)
 
   return (
-    <StaticAuthGuard>
+    <AuthGuard initialUser={session.user}>
       <NotificationReminderScheduler />
       <Layout dictionary={dictionary}>{children}</Layout>
-    </StaticAuthGuard>
+    </AuthGuard>
   )
 }

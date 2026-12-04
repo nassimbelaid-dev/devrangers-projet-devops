@@ -1,14 +1,18 @@
 "use client"
 
+import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useUiText } from "@/features/ui-text"
+import { toast } from "sonner"
 import { UserRound } from "lucide-react"
 
 import type { DictionaryType } from "@/lib/get-dictionary"
 import type { LocaleType } from "@/types"
 
+import { signOut } from "@/lib/api/auth"
+import { getRoleLabel } from "@/lib/auth/permissions"
+import { setSessionUser, useAuth } from "@/lib/auth/session"
 import { ensureLocalizedPathname } from "@/lib/i18n"
-import { getRoleLabel, signOutStatic, useStaticAuth } from "@/lib/static-auth"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -25,11 +29,20 @@ export function UserDropdown({
   dictionary: DictionaryType
   locale: LocaleType
 }) {
-  const router = useRouter()
-  const { user } = useStaticAuth()
-  function signOut() {
-    signOutStatic()
-    router.replace(`/${locale}/sign-in`)
+  const t = useUiText()
+  const { user } = useAuth()
+  const [pending, setPending] = useState(false)
+  async function logout() {
+    if (pending) return
+    setPending(true)
+    try {
+      await signOut()
+      setSessionUser(null)
+      window.location.replace("/" + locale + "/sign-in")
+    } catch {
+      toast.error(t("Déconnexion indisponible. Réessayez dans un instant."))
+      setPending(false)
+    }
   }
 
   return (
@@ -49,7 +62,7 @@ export function UserDropdown({
                 : dictionary.navigation.userNav.profile}
             </span>
             <span className="block max-w-36 truncate text-xs text-muted-foreground">
-              {user ? getRoleLabel(user.role) : ""}
+              {user ? t(getRoleLabel(user.role)) : ""}
             </span>
           </span>
         </Button>
@@ -61,7 +74,7 @@ export function UserDropdown({
               {user.firstName} {user.lastName}
             </p>
             <p className="text-xs text-muted-foreground">
-              {getRoleLabel(user.role)}
+              {t(getRoleLabel(user.role))}
             </p>
           </div>
         )}
@@ -70,8 +83,10 @@ export function UserDropdown({
             {dictionary.navigation.userNav.profile}
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={signOut}>
-          {dictionary.navigation.userNav.signOut}
+        <DropdownMenuItem disabled={pending} onSelect={logout}>
+          {pending
+            ? t("Déconnexion en cours…")
+            : dictionary.navigation.userNav.signOut}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

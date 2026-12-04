@@ -3,10 +3,10 @@ import { committeeSeats } from "@/features/members/mock-data"
 import { calculateBallot, seatRepresentations } from "@/features/votes/utils"
 
 import type { Meeting } from "@/features/meetings/types"
+import type { AuthUser } from "./auth/permissions"
 import type { DemoState } from "./demo-business"
-import type { DemoUser } from "./static-auth"
 
-export function canViewMeeting(user: DemoUser | null, meeting: Meeting) {
+export function canViewMeeting(user: AuthUser | null, meeting: Meeting) {
   if (!user || user.isActive === false) return false
   return (
     user.role === "president" ||
@@ -19,7 +19,7 @@ export function canViewMeeting(user: DemoUser | null, meeting: Meeting) {
 
 export function projectDemoState(
   state: DemoState,
-  user: DemoUser | null
+  user: AuthUser | null
 ): DemoState {
   const meetings = state.meetings.filter((meeting) =>
     canViewMeeting(user, meeting)

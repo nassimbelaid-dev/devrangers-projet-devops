@@ -15,6 +15,8 @@ import {
 import type { CommitteeDocument, DocumentType, MeetingMinutes } from "./types"
 import { DOCUMENT_TYPES } from "./types"
 
+import { hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import {
   archiveDemoRecord,
   createMeetingMinutes,
@@ -22,7 +24,6 @@ import {
   useDemoCollection,
   useDemoData,
 } from "@/lib/demo-store"
-import { hasPermission, useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -66,7 +67,7 @@ export function DocumentsClient() {
   const router = useRouter()
   const pathname = usePathname()
   const { decisions } = useDemoData()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const canEditDocuments =
     hasPermission(user, "documents", "create") ||
     hasPermission(user, "documents", "edit")
@@ -129,7 +130,7 @@ export function DocumentsClient() {
   const selectedMinutes =
     minutes.find((pv) => pv.id === selectedMinutesId && canSeeMinutes(pv)) ??
     minutes.find(canSeeMinutes)
-  const canDraftMinutes = user?.role === "secretary"
+  const canDraftMinutes = hasPermission(user, "minutes", "create")
   const eligibleMeetings = meetings.filter(
     (meeting) =>
       (meeting.status === "En cours" || meeting.status === "Clôturée") &&

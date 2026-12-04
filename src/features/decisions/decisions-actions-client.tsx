@@ -27,8 +27,9 @@ import type {
 } from "./types"
 import { ACTION_PRIORITIES, ACTION_STATUSES, DECISION_STATUSES } from "./types"
 
+import { hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { useDemoCollection, useDemoData } from "@/lib/demo-store"
-import { hasPermission, useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -133,7 +134,7 @@ function StatCard({
 export function DecisionsActionsClient() {
   const searchParams = useSearchParams()
   const t = useUiText()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const canManageActions =
     hasPermission(user, "actions", "create") ||
     hasPermission(user, "actions", "delete")

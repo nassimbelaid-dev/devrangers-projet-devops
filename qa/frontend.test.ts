@@ -4,6 +4,8 @@ import test from "node:test"
 import type { MeetingMinutes } from "../src/features/documents/types"
 import type { DemoState, WorkflowAction } from "../src/lib/demo-business"
 
+import { getCurrentUser, setSessionUser } from "../src/lib/auth/session"
+import { demoAccounts } from "../src/lib/demo-accounts"
 import {
   archiveDemoRecord,
   createMeetingMinutes,
@@ -13,12 +15,8 @@ import {
   sendMeetingInvitationsFromStore,
 } from "../src/lib/demo-store"
 import { projectDemoState } from "../src/lib/demo-visibility"
-import {
-  demoAccounts,
-  getCurrentDemoUser,
-  signInStatic,
-} from "../src/lib/static-auth"
 
+import { capabilitiesOf } from "../backend/modules/auth/permissions"
 import { buildSeedData } from "../prisma/seed/data"
 import { buildPrintableMinutes } from "../src/features/documents/utils"
 
@@ -39,11 +37,16 @@ function state(): DemoState {
   return JSON.parse(storage.get(dataKey)!)
 }
 function login(name: string) {
-  const account = demoAccounts.find((item) =>
+  const account = buildSeedData().accounts.find((item) =>
     item.email.startsWith(name + "@")
   )!
-  assert.equal(signInStatic(account.email, account.password), true)
-  return getCurrentDemoUser()!
+  const { memberId, isActive: _isActive, ...identity } = account
+  setSessionUser({
+    ...identity,
+    member: memberId ? { id: memberId, fullName: account.firstName } : null,
+    capabilities: [...capabilitiesOf(account.role)],
+  })
+  return getCurrentUser()!
 }
 const change = <K extends keyof DemoState>(
   key: K,
@@ -61,7 +64,7 @@ const workflow = (
   action: WorkflowAction,
   meetingId: string,
   minutesId?: string
-) => runMeetingWorkflow(action, meetingId, getCurrentDemoUser()!, minutesId)
+) => runMeetingWorkflow(action, meetingId, getCurrentUser()!, minutesId)
 const proposed = {
   id: "local-proposal",
   meetingId: "local-meeting",
@@ -79,6 +82,10 @@ test("Les fixtures produisent toujours les données de reprise du seed", () => {
   assert.equal(fixtures.meetings.length, 3)
   assert.ok(fixtures.proposals.length > 0)
   assert.ok(fixtures.minutes.length > 0)
+  for (const [index, account] of fixtures.accounts.entries()) {
+    assert.equal(account.id, demoAccounts[index].seedAccountId)
+    assert.equal(account.memberId, demoAccounts[index].seedMemberId ?? null)
+  }
 })
 
 test("Transitions, permissions, projections et historique du frontend statique", () => {
@@ -225,12 +232,15 @@ test("Transitions, permissions, projections et historique du frontend statique",
     ]),
     null
   )
-  const president = getCurrentDemoUser()!
+  const president = getCurrentUser()!
+  const seatId = state().members.find(
+    (member) => member.id === president.memberId
+  )!.seatId
   assert.equal(
     change("ballots", "local-ballot", {
       votes: {
-        [president.seatId!]: {
-          seatId: president.seatId!,
+        [seatId]: {
+          seatId,
           memberId: "m1",
           choice: "pour",
         },

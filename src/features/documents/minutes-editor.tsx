@@ -6,8 +6,9 @@ import { Archive, CheckCircle2, Download, RotateCcw, Save } from "lucide-react"
 
 import type { MeetingMinutes } from "./types"
 
+import { hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { useDemoData } from "@/lib/demo-store"
-import { hasPermission, useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -33,7 +34,7 @@ export function MinutesEditor({
   onArchive,
 }: Props) {
   const t = useUiText()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const { meetings, members, decisions, actions, ballots } = useDemoData()
   const [form, setForm] = useState<MeetingMinutes>(() => ({
     ...minutes,

@@ -1,11 +1,11 @@
-import type { DemoUser } from "@/lib/static-auth"
+import type { AuthUser } from "@/lib/auth/permissions"
 import type { CommitteeDocument } from "./types"
 
-import { hasPermission } from "@/lib/static-auth"
+import { hasPermission } from "@/lib/auth/permissions"
 
 /** Keep the document visibility policy identical for lists, archives, and details. */
 export function canViewDocument(
-  user: DemoUser | null,
+  user: AuthUser | null,
   document: Pick<CommitteeDocument, "visibility">
 ): boolean {
   if (!user) return false
