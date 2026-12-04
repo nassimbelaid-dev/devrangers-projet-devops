@@ -18,28 +18,9 @@ export function middleware(request: NextRequest) {
     )
   }
 
-  const locale = getLocaleFromPathname(pathname)
-  const localizedRoute = pathname.slice(`/${locale}`.length) || "/"
-  const publicRoutes = [
-    "/",
-    "/docs",
-    "/sign-in",
-    "/register",
-    "/forgot-password",
-    "/verify-email",
-    "/new-password",
-  ]
-  const isPublicRoute = publicRoutes.some(
-    (route) =>
-      localizedRoute === route || localizedRoute.startsWith(`${route}/`)
-  )
-
-  if (!isPublicRoute && request.cookies.get("demo-auth")?.value !== "1") {
-    const destination = `/${locale}/sign-in?next=${encodeURIComponent(pathname)}`
-    return NextResponse.redirect(new URL(destination, request.url))
-  }
-
-  return NextResponse.next()
+  const headers = new Headers(request.headers)
+  headers.set("x-comite-page", pathname + request.nextUrl.search)
+  return NextResponse.next({ request: { headers } })
 }
 
 export const config = {

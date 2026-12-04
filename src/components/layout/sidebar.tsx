@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useParams, usePathname } from "next/navigation"
+import { useUiText } from "@/features/ui-text"
 import { ChevronDown, Landmark } from "lucide-react"
 
 import type { DictionaryType } from "@/lib/get-dictionary"
@@ -14,8 +15,13 @@ import type {
 import { navigationsData } from "@/data/navigations"
 
 import { i18n } from "@/configs/i18n"
+import {
+  getRoleLabel,
+  hasPermission,
+  moduleForPath,
+} from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { ensureLocalizedPathname } from "@/lib/i18n"
-import { hasPermission, moduleForPath, useStaticAuth } from "@/lib/static-auth"
 import {
   getDictionaryValue,
   isActivePathname,
@@ -48,10 +54,11 @@ import { CommandMenu } from "./command-menu"
 
 export function Sidebar({ dictionary }: { dictionary: DictionaryType }) {
   const pathname = usePathname()
+  const t = useUiText()
   const params = useParams()
   const { openMobile, setOpenMobile, isMobile } = useSidebar()
   const { settings } = useSettings()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
 
   const locale = params.lang as LocaleType
   const direction = i18n.localeDirection[locale]
@@ -176,6 +183,16 @@ export function Sidebar({ dictionary }: { dictionary: DictionaryType }) {
           })}
         </SidebarContent>
       </ScrollArea>
+      {user && (
+        <div className="border-t px-4 py-3 text-sm">
+          <p className="truncate font-medium">
+            {user.firstName} {user.lastName}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            {t(getRoleLabel(user.role))}
+          </p>
+        </div>
+      )}
     </SidebarWrapper>
   )
 }

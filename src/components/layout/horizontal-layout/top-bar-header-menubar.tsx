@@ -13,8 +13,9 @@ import type {
 
 import { navigationsData } from "@/data/navigations"
 
+import { hasPermission, moduleForPath } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { ensureLocalizedPathname } from "@/lib/i18n"
-import { hasPermission, moduleForPath, useStaticAuth } from "@/lib/static-auth"
 import {
   cn,
   getDictionaryValue,
@@ -42,7 +43,7 @@ export function TopBarHeaderMenubar({
 }) {
   const pathname = usePathname()
   const params = useParams()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
 
   const locale = params.lang as LocaleType
 

@@ -16,8 +16,11 @@ async function signIn(
   await page.goto(
     `/${locale}/sign-in?next=${encodeURIComponent(`/${locale}${route}`)}`
   )
-  await page.locator("#demo-account").selectOption(account + "@comite.test")
-  await expect(page.locator("#email")).toHaveValue(account + "@comite.test")
+  const password = process.env.SEED_DEMO_PASSWORD
+  if (!password)
+    throw new Error("Configurez SEED_DEMO_PASSWORD pour les tests navigateur.")
+  await page.locator("#email").fill(account + "@comite.test")
+  await page.locator("#password").fill(password)
   await page.locator('form button[type="submit"]').click()
   await expect(page).toHaveURL(
     new RegExp(`/${locale}${route.split("?")[0]}(?:\\?|$)`),
@@ -80,20 +83,24 @@ for (const [name, route] of pages) {
 }
 
 // Ces tests portent sur les contrôles existants, sans réécriture des modules.
-test("profil : édition et conservation après rechargement", async ({
+test("profil : identité réelle et préférences conservées après rechargement", async ({
   page,
 }) => {
   await page.goto(`/${lang}/profile`)
-  await page.locator("#profile-first-name").fill("Test")
-  await page.locator("#profile-last-name").fill("Responsive")
-  await page.locator("#profile-email").fill("qa@example.test")
+  await expect(page.locator("#profile-first-name")).toHaveValue("Lina")
+  await expect(page.locator("#profile-last-name")).toHaveValue("Amrane")
+  await expect(page.locator("#profile-email")).toHaveValue(
+    "secretaire@comite.test"
+  )
+  await expect(page.locator("#profile-email")).toHaveAttribute("readonly", "")
+  await page.locator("#profile-phone").fill("0550000000")
   await page.getByRole("button", { name: /Enregistrer/i }).click()
   await expect(
     page.getByText(/informations ont été enregistrées/i)
   ).toBeVisible()
   await page.reload()
-  await expect(page.locator("#profile-first-name")).toHaveValue("Test")
-  await expect(page.locator("#profile-last-name")).toHaveValue("Responsive")
+  await expect(page.locator("#profile-first-name")).toHaveValue("Lina")
+  await expect(page.locator("#profile-phone")).toHaveValue("0550000000")
 })
 
 test("notifications : compteur navbar lié au centre", async ({ page }) => {

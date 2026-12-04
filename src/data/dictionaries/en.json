@@ -195,8 +195,6 @@
     "email": "Email address",
     "password": "Password",
     "submit": "Sign in",
-    "invalidCredentials": "Incorrect email address or password.",
-    "demoDescription": "Static demo sign-in for the scientific committee.",
-    "credentialsHint": "Demo account: admin@comite.test · Comite2026"
+    "invalidCredentials": "Incorrect email address or password."
   }
 }

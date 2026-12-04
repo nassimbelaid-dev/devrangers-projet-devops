@@ -1,0 +1,73 @@
+const API_BASE = "/api/v1"
+
+type ErrorBody = {
+  code: string
+  message: string
+  requestId?: string
+  details?: { path: string; issue: string }[]
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly info: ErrorBody,
+    readonly retryAfter: string | null = null
+  ) {
+    super(info.message)
+    this.name = "ApiError"
+  }
+
+  get code() {
+    return this.info.code
+  }
+}
+
+type ApiOptions = Omit<RequestInit, "body" | "credentials" | "cache"> & {
+  json?: unknown
+}
+
+export async function apiRequest<T>(
+  path: `/${string}`,
+  { json, ...options }: ApiOptions = {}
+): Promise<T> {
+  const headers = new Headers(options.headers)
+  headers.set("Accept", "application/json")
+  if (json !== undefined) headers.set("Content-Type", "application/json")
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      body: json === undefined ? undefined : JSON.stringify(json),
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error",
+      signal: options.signal ?? AbortSignal.timeout(15_000),
+    })
+  } catch {
+    throw new ApiError(0, {
+      code: "NETWORK_ERROR",
+      message: "Service indisponible.",
+    })
+  }
+  if (response.status === 204) return undefined as T
+
+  const body = await response.json().catch(() => null)
+  if (!response.ok) {
+    const error = body?.error
+    throw new ApiError(
+      response.status,
+      typeof error?.code === "string" && typeof error?.message === "string"
+        ? error
+        : { code: "HTTP_ERROR", message: "La requête a échoué." },
+      response.headers.get("Retry-After")
+    )
+  }
+  if (!body || typeof body !== "object" || !("data" in body)) {
+    throw new ApiError(response.status, {
+      code: "INVALID_RESPONSE",
+      message: "Réponse inattendue du service.",
+    })
+  }
+  return body.data as T
+}

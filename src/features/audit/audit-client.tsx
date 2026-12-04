@@ -3,8 +3,9 @@
 import { useState } from "react"
 import { useUiText } from "@/features/ui-text"
 
+import { getRoleLabel, hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { useAuditEvents } from "@/lib/demo-audit"
-import { getRoleLabel, useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,7 +23,7 @@ import {
 const pageSize = 10
 
 export function AuditClient() {
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const events = useAuditEvents(user)
   const t = useUiText()
   const [query, setQuery] = useState("")
@@ -32,7 +33,7 @@ export function AuditClient() {
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
   const [page, setPage] = useState(0)
-  if (user?.role !== "admin") return null
+  if (!hasPermission(user, "audit")) return null
 
   const normalize = (value: string) =>
     value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase()

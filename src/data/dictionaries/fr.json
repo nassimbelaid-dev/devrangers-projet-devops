@@ -194,8 +194,6 @@
     "email": "Adresse e-mail",
     "password": "Mot de passe",
     "submit": "Se connecter",
-    "invalidCredentials": "Adresse e-mail ou mot de passe incorrect.",
-    "demoDescription": "Connexion statique de démonstration du comité scientifique.",
-    "credentialsHint": "Compte de démonstration : admin@comite.test · Comite2026"
+    "invalidCredentials": "Adresse e-mail ou mot de passe incorrect."
   }
 }

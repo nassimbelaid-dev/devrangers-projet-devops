@@ -20,7 +20,7 @@ import {
   seatRepresentations,
 } from "@/features/votes/utils"
 
-import { demoAccounts } from "@/lib/static-auth"
+import { demoAccounts } from "@/lib/demo-accounts"
 
 const accountRoles = {
   admin: "ADMIN",

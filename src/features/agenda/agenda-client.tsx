@@ -19,8 +19,9 @@ import {
 
 import type { AgendaProposal, AgendaTab } from "./types"
 
+import { getRoleLabel, hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { useDemoCollection, useDemoData } from "@/lib/demo-store"
-import { getRoleLabel, hasPermission, useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -55,7 +56,7 @@ import {
 export function AgendaClient() {
   const searchParams = useSearchParams()
   const t = useUiText()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const tabs: { id: AgendaTab; title: string }[] = [
     { id: "proposals", title: t("À examiner") },
     { id: "validated", title: t("Ordre du jour validé") },

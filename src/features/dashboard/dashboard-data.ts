@@ -1,13 +1,13 @@
 "use client"
 
+import { useAuth } from "@/lib/auth/session"
 import { useDemoData } from "@/lib/demo-store"
-import { useStaticAuth } from "@/lib/static-auth"
 
 const now = new Date()
 export const DEMO_REFERENCE_DATE = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
 
 export function useDashboardData() {
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const { meetings, members, decisions, actions, notifications } = useDemoData()
   const upcomingMeetings = [...meetings]
     .filter(

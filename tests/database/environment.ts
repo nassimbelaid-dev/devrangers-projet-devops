@@ -48,7 +48,7 @@ export function testTarget(value: string | undefined) {
     process.env.NODE_ENV === "production"
   ) {
     throw Error(
-      "TEST_DATABASE_URL doit cibler comite_scientifique_test sur PostgreSQL Docker local (5433), hors production."
+      "TEST_DATABASE_URL doit cibler comite_scientifique_test sur PostgreSQL local (5433), hors production."
     )
   }
   return url
@@ -64,13 +64,20 @@ export function client(url: URL) {
 }
 
 export async function verifyIdentity(connection: Client, database: string) {
+  const expectedPort = Number(process.env.TEST_DATABASE_SERVER_PORT ?? "5432")
+  assert.ok(
+    Number.isInteger(expectedPort) &&
+      expectedPort >= 1 &&
+      expectedPort <= 65535,
+    "TEST_DATABASE_SERVER_PORT doit être un port TCP valide."
+  )
   const { rows } = await connection.query(
     "SELECT current_database() AS name, current_user AS role, inet_server_port() AS port, pg_is_in_recovery() AS replica"
   )
   assert.deepEqual(rows[0], {
     name: database,
     role: "comite_dev",
-    port: 5432,
+    port: expectedPort,
     replica: false,
   })
 }

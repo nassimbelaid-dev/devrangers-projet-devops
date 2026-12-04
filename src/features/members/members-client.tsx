@@ -18,8 +18,9 @@ import type { LucideIcon } from "lucide-react"
 import type { CommitteeMemberRecord, MandateStatus, MemberRole } from "./types"
 import { MEMBER_ROLES } from "./types"
 
+import { hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { useDemoCollection } from "@/lib/demo-store"
-import { hasPermission, useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -65,7 +66,7 @@ type PageView = "members" | "seats"
 
 export function MembersClient() {
   const t = useUiText()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const canManageMembers = hasPermission(user, "members", "manageMembers")
   function StatusBadge({ status }: { status: MandateStatus }) {
     if (status === "En cours") return <Badge>{t(status)}</Badge>

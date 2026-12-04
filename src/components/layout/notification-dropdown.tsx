@@ -16,8 +16,8 @@ import { Bell, CheckCheck, ExternalLink, Inbox } from "lucide-react"
 
 import type { DictionaryType } from "@/lib/get-dictionary"
 
+import { useAuth } from "@/lib/auth/session"
 import { useDemoCollection, useDemoData } from "@/lib/demo-store"
-import { useStaticAuth } from "@/lib/static-auth"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -33,7 +33,7 @@ export function NotificationDropdown({
 }) {
   const t = useUiText()
   const [items, setItems] = useDemoCollection("notifications")
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const state = useDemoData()
   const [open, setOpen] = useState(false)
   const pathname = usePathname()

@@ -17,8 +17,9 @@ import {
 import type { DecisionRecord } from "@/features/decisions/types"
 import type { BallotSession, VoteChoice } from "./types"
 
+import { hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { useDemoCollection, useDemoData } from "@/lib/demo-store"
-import { hasPermission, useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -56,7 +57,7 @@ const readableDate = (date: string) =>
 export function VotesClient() {
   const searchParams = useSearchParams()
   const t = useUiText()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const canVote =
     hasPermission(user, "votes", "vote") && Boolean(user?.memberId)
   const canManageBallot = hasPermission(user, "votes", "approve")

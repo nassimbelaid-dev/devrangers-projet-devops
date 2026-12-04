@@ -15,8 +15,9 @@ import {
 
 import type { Meeting, MeetingStatus } from "./types"
 
+import { hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { useDemoCollection } from "@/lib/demo-store"
-import { hasPermission, useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -70,7 +71,7 @@ function statusBadge(status: MeetingStatus, t: (source: string) => string) {
 
 export function MeetingsClient() {
   const t = useUiText()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const canManageMeetings =
     hasPermission(user, "meetings", "create") ||
     hasPermission(user, "meetings", "edit")

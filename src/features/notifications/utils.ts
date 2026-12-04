@@ -1,5 +1,5 @@
+import type { AuthUser } from "@/lib/auth/permissions"
 import type { DemoState } from "@/lib/demo-business"
-import type { DemoUser } from "@/lib/static-auth"
 import type {
   CommitteeNotification,
   NotificationCategory,
@@ -8,7 +8,7 @@ import type {
   NotificationTab,
 } from "./types"
 
-import { hasPermission, moduleForPath } from "@/lib/static-auth"
+import { hasPermission, moduleForPath } from "@/lib/auth/permissions"
 
 import { notificationExamples } from "./mock-data"
 
@@ -130,7 +130,7 @@ export function notificationMessage(
 export function notificationHref(
   item: CommitteeNotification,
   locale: string,
-  user: DemoUser | null,
+  user: AuthUser | null,
   state: DemoState
 ): string | null {
   if (!user || item.recipientId !== user.id) return null

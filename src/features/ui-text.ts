@@ -5,6 +5,34 @@ import { useParams } from "next/navigation"
 
 const translations: Record<string, Record<string, string>> = {
   en: {
+    "Espace du comité": "Committee workspace",
+    "Connectez-vous avec votre compte du comité.":
+      "Sign in with your committee account.",
+    "Session sécurisée": "Secure session",
+    "Trop de tentatives. Réessayez plus tard.":
+      "Too many attempts. Try again later.",
+    "Vérifiez le format et la longueur des champs.":
+      "Check the format and length of the fields.",
+    "Cette adresse n’est pas autorisée pour la connexion.":
+      "Sign-in is unavailable from this application address.",
+    "Connexion indisponible. Réessayez dans un instant.":
+      "Sign-in is unavailable. Try again shortly.",
+    "Votre session a pris fin. Reconnectez-vous.":
+      "Your session ended. Sign in again.",
+    "Connexion en cours…": "Signing in…",
+    "Vérification de la session…": "Checking your session…",
+    "Session indisponible": "Session unavailable",
+    "La vérification de la session a échoué. Réessayez dans un instant.":
+      "Your session could not be checked. Try again shortly.",
+    Réessayer: "Try again",
+    "Déconnexion indisponible. Réessayez dans un instant.":
+      "Sign-out is unavailable. Try again shortly.",
+    "Déconnexion en cours…": "Signing out…",
+    "Membre associé": "Linked member",
+    "Consultez votre identité et gérez vos informations complémentaires.":
+      "View your account details and manage additional information.",
+    "Les informations complémentaires sont enregistrées dans ce navigateur.":
+      "Additional information is saved in this browser.",
     "Président du comité": "Committee president",
     "Responsable des archives": "Archivist",
     "Membre du comité": "Committee member",
@@ -845,6 +873,33 @@ const translations: Record<string, Record<string, string>> = {
   },
 
   ar: {
+    "Espace du comité": "فضاء اللجنة",
+    "Connectez-vous avec votre compte du comité.": "سجّل الدخول بحساب اللجنة.",
+    "Session sécurisée": "جلسة آمنة",
+    "Trop de tentatives. Réessayez plus tard.":
+      "محاولات كثيرة. أعد المحاولة لاحقًا.",
+    "Vérifiez le format et la longueur des champs.":
+      "تحقق من تنسيق الحقول وطولها.",
+    "Cette adresse n’est pas autorisée pour la connexion.":
+      "لا يُسمح بتسجيل الدخول من عنوان التطبيق هذا.",
+    "Connexion indisponible. Réessayez dans un instant.":
+      "تسجيل الدخول غير متاح. أعد المحاولة بعد قليل.",
+    "Votre session a pris fin. Reconnectez-vous.":
+      "انتهت جلستك. سجّل الدخول مجددًا.",
+    "Connexion en cours…": "جارٍ تسجيل الدخول…",
+    "Vérification de la session…": "جارٍ التحقق من الجلسة…",
+    "Session indisponible": "الجلسة غير متاحة",
+    "La vérification de la session a échoué. Réessayez dans un instant.":
+      "تعذّر التحقق من الجلسة. أعد المحاولة بعد قليل.",
+    Réessayer: "إعادة المحاولة",
+    "Déconnexion indisponible. Réessayez dans un instant.":
+      "تسجيل الخروج غير متاح. أعد المحاولة بعد قليل.",
+    "Déconnexion en cours…": "جارٍ تسجيل الخروج…",
+    "Membre associé": "العضو المرتبط",
+    "Consultez votre identité et gérez vos informations complémentaires.":
+      "اطّلع على بيانات حسابك وأدر معلوماتك الإضافية.",
+    "Les informations complémentaires sont enregistrées dans ce navigateur.":
+      "تُحفظ المعلومات الإضافية في هذا المتصفح.",
     Archives: "الأرشيف",
     "Document de séance": "وثيقة الاجتماع",
     "Consultation des documents, décisions et PV archivés. Les éléments archivés sont en lecture seule.":

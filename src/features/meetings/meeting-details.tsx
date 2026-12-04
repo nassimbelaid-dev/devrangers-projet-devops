@@ -16,6 +16,8 @@ import {
 
 import type { Meeting } from "./types"
 
+import { hasPermission } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import {
   createMeetingMinutes,
   runMeetingWorkflow,
@@ -23,7 +25,6 @@ import {
   useDemoCollection,
   useDemoData,
 } from "@/lib/demo-store"
-import { useStaticAuth } from "@/lib/static-auth"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -66,7 +67,7 @@ export function MeetingDetails({
     decisions,
   } = useDemoData()
   const [, setMeetings] = useDemoCollection("meetings")
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const [notice, setNotice] = useState("")
   const [busy, setBusy] = useState(false)
   if (!meeting) return null
@@ -84,10 +85,12 @@ export function MeetingDetails({
   const stage = ["Planifiée", "En cours", "Clôturée", "PV signé"].indexOf(
     currentMeeting.status
   )
-  const canStart = user?.role === "president" && stage === 0
-  const canClose = user?.role === "president" && stage === 1
+  const canStart =
+    hasPermission(user, "meetings", "manageMeetings") && stage === 0
+  const canClose =
+    hasPermission(user, "meetings", "manageMeetings") && stage === 1
   const canTakeAttendance =
-    (user?.role === "president" || user?.role === "secretary") && stage === 1
+    hasPermission(user, "meetings", "managePresence") && stage === 1
   const runAction = (action: "start" | "close" | "cancel") => {
     if (
       !user ||
@@ -221,7 +224,7 @@ export function MeetingDetails({
             {notice}
           </p>
         )}
-        {stage === 0 && user?.role === "secretary" && (
+        {stage === 0 && hasPermission(user, "meetings", "edit") && (
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
             <div className="text-sm">
               <p className="font-medium">{t("Convocations")}</p>
@@ -293,22 +296,25 @@ export function MeetingDetails({
         )}
         {stage >= 2 && (
           <div className="flex flex-wrap gap-2">
-            {user?.role === "secretary" && !linkedMinutes && stage === 2 && (
-              <Button
-                onClick={() => {
-                  const result = createMeetingMinutes(meeting.id, user)
-                  if (result.error) {
-                    setNotice(t(result.error))
-                    return
-                  }
-                  window.location.assign(
-                    `${window.location.pathname.split("/").slice(0, 2).join("/")}/documents?minutes=${result.id}#pv`
-                  )
-                }}
-              >
-                {t("Rédiger le procès-verbal")}
-              </Button>
-            )}
+            {user &&
+              hasPermission(user, "minutes", "create") &&
+              !linkedMinutes &&
+              stage === 2 && (
+                <Button
+                  onClick={() => {
+                    const result = createMeetingMinutes(meeting.id, user)
+                    if (result.error) {
+                      setNotice(t(result.error))
+                      return
+                    }
+                    window.location.assign(
+                      `${window.location.pathname.split("/").slice(0, 2).join("/")}/documents?minutes=${result.id}#pv`
+                    )
+                  }}
+                >
+                  {t("Rédiger le procès-verbal")}
+                </Button>
+              )}
             {linkedMinutes && (
               <Button asChild variant="outline">
                 <a

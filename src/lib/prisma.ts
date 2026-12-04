@@ -13,7 +13,10 @@ function createPrismaClient() {
     throw new Error("DATABASE_URL is required to connect to PostgreSQL.")
   }
 
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
+  // Prisma transmet les dates en UTC. PostgreSQL doit interpréter les paramètres
+  // de date sans suffixe de fuseau dans ce même fuseau.
+  const adapter = new PrismaPg({ connectionString, options: "-c timezone=UTC" })
+  return new PrismaClient({ adapter })
 }
 
 export const prisma = globalPrisma.prisma ?? createPrismaClient()

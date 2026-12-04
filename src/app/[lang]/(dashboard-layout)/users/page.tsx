@@ -1,5 +1,9 @@
 import { UsersClient } from "@/features/users/users-client"
 
-export default function UsersPage() {
+import { getPageSession } from "@/lib/auth/server"
+
+export default async function UsersPage() {
+  const { user } = await getPageSession()
+  if (!user?.capabilities.includes("accounts.administer")) return null
   return <UsersClient />
 }

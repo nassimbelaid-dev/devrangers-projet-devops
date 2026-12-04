@@ -11,8 +11,8 @@ import type {
 } from "./types"
 import { DOCUMENT_TYPES, VISIBILITIES } from "./types"
 
+import { useAuth } from "@/lib/auth/session"
 import { useDemoData } from "@/lib/demo-store"
-import { useStaticAuth } from "@/lib/static-auth"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -52,7 +52,7 @@ export function DocumentForm({
 }: Props) {
   const t = useUiText()
   const { meetings } = useDemoData()
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const [title, setTitle] = useState(initial?.title ?? "")
   const [type, setType] = useState<DocumentType>(initial?.type ?? "Rapport")
   const status = initial?.status ?? "Brouillon"

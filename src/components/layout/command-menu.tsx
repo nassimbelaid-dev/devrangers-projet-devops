@@ -14,8 +14,9 @@ import type { DialogProps } from "@radix-ui/react-dialog"
 
 import { navigationsData } from "@/data/navigations"
 
+import { hasPermission, moduleForPath } from "@/lib/auth/permissions"
+import { useAuth } from "@/lib/auth/session"
 import { ensureLocalizedPathname } from "@/lib/i18n"
-import { hasPermission, moduleForPath, useStaticAuth } from "@/lib/static-auth"
 import {
   cn,
   getDictionaryValue,
@@ -53,7 +54,7 @@ export function CommandMenu({
   dictionary,
   ...props
 }: CommandMenuProps) {
-  const { user } = useStaticAuth()
+  const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   const params = useParams()

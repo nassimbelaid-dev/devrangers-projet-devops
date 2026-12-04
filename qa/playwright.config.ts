@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test"
+import { config as loadEnv } from "dotenv"
+
+loadEnv({ quiet: true })
 
 // QA_URL permet d'utiliser un serveur déjà démarré, par exemple :
 // $env:QA_URL = "http://127.0.0.1:3000"
@@ -50,6 +53,7 @@ export default defineConfig({
     ? undefined
     : {
         command: "pnpm exec next dev -p 3100",
+        env: { APP_ORIGIN: baseURL },
         url: `${baseURL}/en/dashboards/analytics`,
         timeout: 150_000,
         reuseExistingServer: false,

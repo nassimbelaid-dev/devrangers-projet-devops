@@ -8,7 +8,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 /** POST /api/v1/auth/sign-in : transport HTTP uniquement, la logique est dans le service. */
-export const POST = publicHandler(
+const handleSignIn = publicHandler(
   { body: signInSchema },
   async ({ body, ip }) => {
     const { user, expiresAt, token } = await signIn(body, { ip })
@@ -19,3 +19,7 @@ export const POST = publicHandler(
     }
   }
 )
+
+export function POST(request: Request) {
+  return handleSignIn(request)
+}
