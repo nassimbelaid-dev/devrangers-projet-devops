@@ -1,4 +1,5 @@
 import { protectedHandler } from "@backend/http/handler"
+
 import {
   createMemberSchema,
   listMembersQuerySchema,
@@ -7,7 +8,6 @@ import {
   createMember,
   listMembers,
 } from "@backend/modules/committee/committee.service"
-import { Errors } from "@backend/shared/errors"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"

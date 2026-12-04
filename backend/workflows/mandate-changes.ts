@@ -1,6 +1,7 @@
 import type { DbClient, Tx } from "../db/transaction"
-import { Errors } from "../shared/errors"
+
 import * as repository from "../modules/committee/committee.repository"
+import { Errors } from "../shared/errors"
 
 /**
  * Revalide les participations aux réunions planifiées (PLANNED) après

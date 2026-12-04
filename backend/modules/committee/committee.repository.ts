@@ -1,5 +1,8 @@
-import type { MandateFunction, MandateKind, Prisma } from "@/generated/prisma/client"
-
+import type {
+  MandateFunction,
+  MandateKind,
+  Prisma,
+} from "@/generated/prisma/client"
 import type { DbClient, Tx } from "../../db/transaction"
 
 /* -------------------------------- Helpers ----------------------------------- */
@@ -145,7 +148,11 @@ export async function findMembers(
   }
 }
 
-export async function findMemberById(db: DbClient, id: string, asOf = new Date()) {
+export async function findMemberById(
+  db: DbClient,
+  id: string,
+  asOf = new Date()
+) {
   const member = await db.member.findUnique({
     where: { id },
     select: {
@@ -243,7 +250,10 @@ export function updateMember(
 export async function isMemberReferenced(db: DbClient, memberId: string) {
   const [participations, actions, proposals] = await Promise.all([
     db.meetingParticipant.count({ where: { memberId }, take: 1 }),
-    db.committeeAction.count({ where: { assigneeMemberId: memberId }, take: 1 }),
+    db.committeeAction.count({
+      where: { assigneeMemberId: memberId },
+      take: 1,
+    }),
     db.agendaProposal.count({
       where: {
         OR: [{ authorMemberId: memberId }, { reviewerMemberId: memberId }],
@@ -315,7 +325,9 @@ export function updateMandate(
       ...(data.startDate !== undefined
         ? { startDate: new Date(data.startDate) }
         : {}),
-      ...(data.endDate !== undefined ? { endDate: new Date(data.endDate) } : {}),
+      ...(data.endDate !== undefined
+        ? { endDate: new Date(data.endDate) }
+        : {}),
     },
     select: mandateSelect,
   })
@@ -331,11 +343,11 @@ export function findMandatesByMember(db: DbClient, memberId: string) {
 
 /** Compte les mandats d'un membre (pour interdire la suppression du dernier). */
 export function countMandatesByMember(db: DbClient, memberId: string) {
-  return db.member.count({
-    where: { id: memberId },
-  }).then(() =>
-    db.mandate.count({ where: { memberId } })
-  )
+  return db.member
+    .count({
+      where: { id: memberId },
+    })
+    .then(() => db.mandate.count({ where: { memberId } }))
 }
 
 /* -------------------------------- Seats ------------------------------------- */
@@ -368,7 +380,8 @@ export async function findSeats(db: DbClient, asOf?: Date) {
 
   return seats.map((seat) => {
     const titular = seat.mandates.find((m) => m.kind === "TITULAR") ?? null
-    const substitute = seat.mandates.find((m) => m.kind === "SUBSTITUTE") ?? null
+    const substitute =
+      seat.mandates.find((m) => m.kind === "SUBSTITUTE") ?? null
 
     return {
       id: seat.id,
@@ -425,7 +438,6 @@ export function updateSeat(tx: Tx, id: string, label: string) {
     select: { id: true, label: true },
   })
 }
-
 
 export async function deleteMemberWithMandates(tx: Tx, memberId: string) {
   await tx.mandate.deleteMany({

@@ -1,4 +1,5 @@
 import { protectedHandler } from "@backend/http/handler"
+
 import { updateSeatSchema } from "@backend/modules/committee/committee.dto"
 import { updateSeat } from "@backend/modules/committee/committee.service"
 

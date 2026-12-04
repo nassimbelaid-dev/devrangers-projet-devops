@@ -12,7 +12,10 @@ export const MANDATE_FUNCTIONS = [
   "ADMIN",
 ] as const satisfies readonly MandateFunction[]
 
-export const MANDATE_KINDS = ["TITULAR", "SUBSTITUTE"] as const satisfies readonly MandateKind[]
+export const MANDATE_KINDS = [
+  "TITULAR",
+  "SUBSTITUTE",
+] as const satisfies readonly MandateKind[]
 
 /** Date civile YYYY-MM-DD (jour inclusif, indépendant du fuseau navigateur). */
 const civilDate = z

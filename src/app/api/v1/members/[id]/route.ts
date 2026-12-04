@@ -1,4 +1,5 @@
 import { protectedHandler } from "@backend/http/handler"
+
 import { updateMemberSchema } from "@backend/modules/committee/committee.dto"
 import {
   deleteMember,

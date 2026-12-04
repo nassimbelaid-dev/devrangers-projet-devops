@@ -442,7 +442,13 @@
             "url": {
               "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}/mandates",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "members", "{{createdMemberId}}", "mandates"]
+              "path": [
+                "api",
+                "v1",
+                "members",
+                "{{createdMemberId}}",
+                "mandates"
+              ]
             },
             "body": {
               "mode": "raw",
@@ -475,7 +481,13 @@
             "url": {
               "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}/mandates",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "members", "{{createdMemberId}}", "mandates"]
+              "path": [
+                "api",
+                "v1",
+                "members",
+                "{{createdMemberId}}",
+                "mandates"
+              ]
             },
             "body": {
               "mode": "raw",
@@ -502,7 +514,13 @@
             "url": {
               "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}/mandates",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "members", "{{createdMemberId}}", "mandates"]
+              "path": [
+                "api",
+                "v1",
+                "members",
+                "{{createdMemberId}}",
+                "mandates"
+              ]
             }
           }
         },

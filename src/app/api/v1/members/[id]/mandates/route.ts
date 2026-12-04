@@ -1,4 +1,5 @@
 import { protectedHandler } from "@backend/http/handler"
+
 import { createMandateSchema } from "@backend/modules/committee/committee.dto"
 import {
   createMandate,

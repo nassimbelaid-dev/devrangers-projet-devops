@@ -1,4 +1,5 @@
 import { protectedHandler } from "@backend/http/handler"
+
 import {
   createSeatSchema,
   seatsAsOfQuerySchema,

@@ -4,9 +4,9 @@ import type {
   CreateMemberInput,
   CreateSeatInput,
   ListMembersQuery,
+  MandateDto,
   MemberDetailDto,
   MemberDto,
-  MandateDto,
   Paginated,
   SeatDto,
   UpdateMandateInput,
@@ -16,9 +16,9 @@ import type {
 
 import { readDb, runInCommitteeTransaction } from "../../db/transaction"
 import { Errors } from "../../shared/errors"
-import { requireCapability } from "../auth/permissions"
-import { revalidateActor } from "../auth/auth.service"
 import { handleMandateDatesChanged } from "../../workflows/mandate-changes"
+import { revalidateActor } from "../auth/auth.service"
+import { requireCapability } from "../auth/permissions"
 import * as repository from "./committee.repository"
 
 /* -------------------------------- Helpers ----------------------------------- */
@@ -27,7 +27,8 @@ function mapPrismaUniqueError(error: unknown): never {
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = (error as { code: string }).code
     const message =
-      "message" in error && typeof (error as { message: unknown }).message === "string"
+      "message" in error &&
+      typeof (error as { message: unknown }).message === "string"
         ? (error as { message: string }).message
         : ""
 
@@ -304,8 +305,7 @@ export async function updateMandate(
   }
 
   // Vérifier cohérence des dates
-  const start =
-    input.startDate ?? existing.startDate.toISOString().slice(0, 10)
+  const start = input.startDate ?? existing.startDate.toISOString().slice(0, 10)
   const end = input.endDate ?? existing.endDate.toISOString().slice(0, 10)
   if (start > end) {
     throw Errors.validation(
