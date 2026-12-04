@@ -1,0 +1,732 @@
+{
+  "info": {
+    "_postman_id": "9f8b4a12-3c7d-4e91-b2a5-6d1e8f0c3a4b",
+    "name": "Comité scientifique — Gestion des membres, mandats et sièges",
+    "description": "Tests manuels et fonctionnels du module committee (/api/v1/members, /api/v1/mandates, /api/v1/seats).\n\nPréparation : lancer `pnpm dev` (port 3000), renseigner `password` avec SEED_DEMO_PASSWORD (valeur courante uniquement). Lancer avec le Collection Runner dans l'ordre des dossiers.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "origin", "value": "http://localhost:3000" },
+    { "key": "password", "value": "" },
+    { "key": "seatId", "value": "" },
+    { "key": "createdSeatId", "value": "" },
+    { "key": "createdMemberId", "value": "" },
+    { "key": "createdMandateId", "value": "" },
+    { "key": "renewedMandateId", "value": "" },
+    { "key": "seededMemberId", "value": "" },
+    { "key": "seededHistoricalMandateId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1 — Authentification ADMIN",
+      "item": [
+        {
+          "name": "1.1 Connexion ADMIN (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rôle ADMIN\", () => pm.expect(pm.response.json().data.user.role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"admin@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Sièges (Seats)",
+      "item": [
+        {
+          "name": "2.1 Liste des sièges actuels (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const seats = pm.response.json().data;",
+                  "pm.test(\"Liste non vide\", () => pm.expect(seats.length).to.be.above(0));",
+                  "pm.collectionVariables.set(\"seatId\", seats[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/seats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "seats"]
+            }
+          }
+        },
+        {
+          "name": "2.2 Occupation des sièges à une date passée (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tableau retourné\", () => pm.expect(pm.response.json().data).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/seats?asOf=2025-06-15",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "seats"],
+              "query": [{ "key": "asOf", "value": "2025-06-15" }]
+            }
+          }
+        },
+        {
+          "name": "2.3 Créer un nouveau siège (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const seat = pm.response.json().data;",
+                  "pm.expect(seat.label).to.eql(\"Siège Postman Test\");",
+                  "pm.collectionVariables.set(\"createdSeatId\", seat.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/seats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "seats"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"label\": \"Siège Postman Test\"}"
+            }
+          }
+        },
+        {
+          "name": "2.4 Refuser un libellé de siège en doublon (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Code CONFLICT\", () => pm.expect(pm.response.json().error.code).to.eql(\"CONFLICT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/seats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "seats"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"label\": \"Siège Postman Test\"}"
+            }
+          }
+        },
+        {
+          "name": "2.5 Renommer le siège créé (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.label).to.eql(\"Siège Postman Modifié\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/seats/{{createdSeatId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "seats", "{{createdSeatId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"label\": \"Siège Postman Modifié\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Membres et Mandats (CRUD & Intégrité)",
+      "item": [
+        {
+          "name": "3.1 Lister les membres avec pagination (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json().data;",
+                  "pm.expect(res.data).to.be.an(\"array\");",
+                  "pm.expect(res.page.total).to.be.above(0);",
+                  "if (res.data.length > 0) {",
+                  "  pm.collectionVariables.set(\"seededMemberId\", res.data[0].id);",
+                  "  if (res.data[0].currentMandate) {",
+                  "    pm.collectionVariables.set(\"seededHistoricalMandateId\", res.data[0].currentMandate.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members?page=1&pageSize=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.2 Filtrer les membres par fonction PRESIDENT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().data.data;",
+                  "pm.expect(rows.length).to.be.above(0);",
+                  "pm.expect(rows[0].currentMandate.function).to.eql(\"PRESIDENT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members?function=PRESIDENT",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"],
+              "query": [{ "key": "function", "value": "PRESIDENT" }]
+            }
+          }
+        },
+        {
+          "name": "3.3 Créer un membre avec son premier mandat (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const member = pm.response.json().data;",
+                  "pm.expect(member.fullName).to.eql(\"Dr. Nadia Benali\");",
+                  "pm.expect(member.mandates).to.have.lengthOf(1);",
+                  "pm.expect(member.account).to.eql(null);",
+                  "pm.collectionVariables.set(\"createdMemberId\", member.id);",
+                  "pm.collectionVariables.set(\"createdMandateId\", member.mandates[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Dr. Nadia Benali\",\n  \"email\": \"nadia.benali.postman@comite.test\",\n  \"phone\": \"+213 550 00 11 22\",\n  \"notes\": \"Membre créé via Postman\",\n  \"mandate\": {\n    \"seatId\": \"{{createdSeatId}}\",\n    \"function\": \"MEMBER\",\n    \"kind\": \"TITULAR\",\n    \"startDate\": \"2026-01-01\",\n    \"endDate\": \"2026-12-31\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "3.4 Refuser la création avec un email déjà utilisé (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"CONFLICT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Doublon Email\",\n  \"email\": \"nadia.benali.postman@comite.test\",\n  \"mandate\": {\n    \"seatId\": \"{{createdSeatId}}\",\n    \"function\": \"MEMBER\",\n    \"kind\": \"SUBSTITUTE\",\n    \"startDate\": \"2026-01-01\",\n    \"endDate\": \"2026-12-31\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "3.5 Refuser une période de mandat invalide fin < début (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Dates Invalides\",\n  \"email\": \"dates.invalides@comite.test\",\n  \"mandate\": {\n    \"seatId\": \"{{createdSeatId}}\",\n    \"function\": \"MEMBER\",\n    \"kind\": \"SUBSTITUTE\",\n    \"startDate\": \"2026-12-31\",\n    \"endDate\": \"2026-01-01\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "3.6 Consulter le détail du membre créé (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get(\"createdMemberId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members", "{{createdMemberId}}"]
+            }
+          }
+        },
+        {
+          "name": "3.7 Modifier l'annuaire du membre (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.notes).to.eql(\"Notes mises à jour\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members", "{{createdMemberId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"notes\": \"Notes mises à jour\"}"
+            }
+          }
+        },
+        {
+          "name": "3.8 Refuser un renouvellement de mandat qui chevauche (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"CONFLICT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}/mandates",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "members",
+                "{{createdMemberId}}",
+                "mandates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seatId\": \"{{createdSeatId}}\",\n  \"function\": \"MEMBER\",\n  \"kind\": \"TITULAR\",\n  \"startDate\": \"2026-12-31\",\n  \"endDate\": \"2027-12-31\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3.9 Renouveler le mandat sur période disjointe (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const m = pm.response.json().data;",
+                  "pm.expect(m.status).to.eql(\"upcoming\");",
+                  "pm.collectionVariables.set(\"renewedMandateId\", m.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}/mandates",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "members",
+                "{{createdMemberId}}",
+                "mandates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seatId\": \"{{createdSeatId}}\",\n  \"function\": \"MEMBER\",\n  \"kind\": \"TITULAR\",\n  \"startDate\": \"2027-01-01\",\n  \"endDate\": \"2027-12-31\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3.10 Consulter l'historique des mandats (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data).to.have.lengthOf(2);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}/mandates",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "members",
+                "{{createdMemberId}}",
+                "mandates"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.11 Modifier un mandat non historique (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.endDate).to.eql(\"2027-06-30\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/mandates/{{renewedMandateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "mandates", "{{renewedMandateId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"endDate\": \"2027-06-30\"}"
+            }
+          }
+        },
+        {
+          "name": "3.12 Refuser la suppression d'un membre du seed référencé (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"CONFLICT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members/{{seededMemberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members", "{{seededMemberId}}"]
+            }
+          }
+        },
+        {
+          "name": "3.13 Supprimer le membre créé non référencé (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members/{{createdMemberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members", "{{createdMemberId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 — Sécurité & Contrôle d'accès (RBAC)",
+      "item": [
+        {
+          "name": "4.1 Connexion MEMBER (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.user.role).to.eql(\"MEMBER\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"membre@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "4.2 Lecture autorisée pour MEMBER (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"]
+            }
+          }
+        },
+        {
+          "name": "4.3 Création de siège refusée pour MEMBER (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/seats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "seats"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"label\": \"Siège Interdit\"}"
+            }
+          }
+        },
+        {
+          "name": "4.4 Déconnexion (204)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-out"]
+            }
+          }
+        },
+        {
+          "name": "4.5 Accès sans session refusé (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHENTICATED\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
