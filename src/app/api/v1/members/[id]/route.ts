@@ -1,6 +1,7 @@
 import { protectedHandler } from "@backend/http/handler"
 import { updateMemberSchema } from "@backend/modules/committee/committee.dto"
 import {
+  deleteMember,
   getMember,
   updateMember,
 } from "@backend/modules/committee/committee.service"
@@ -22,5 +23,15 @@ export const PATCH = protectedHandler(
     const id = String(params.id)
     const member = await updateMember(actor, id, body)
     return { data: member }
+  }
+)
+
+/** DELETE /api/v1/members/{id} — Retrait d'un membre non référencé (ADMIN). */
+export const DELETE = protectedHandler(
+  { capability: "accounts.administer" },
+  async ({ actor, params }) => {
+    const id = String(params.id)
+    await deleteMember(actor, id)
+    return { status: 204 }
   }
 )
