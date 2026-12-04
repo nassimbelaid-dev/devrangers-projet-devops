@@ -13,15 +13,14 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 /** GET /api/v1/members — Liste paginée des membres. */
+/** GET /api/v1/members — Liste paginée des membres. */
 export const GET = protectedHandler({}, async ({ actor, request }) => {
   const url = new URL(request.url)
   const raw = Object.fromEntries(url.searchParams.entries())
-  const parsed = listMembersQuerySchema.safeParse(raw)
-  if (!parsed.success) {
-    throw Errors.validation("Paramètres de recherche invalides.")
-  }
+  const query = listMembersQuerySchema.parse(raw)
 
-  return await listMembers(actor, parsed.data)
+  const result = await listMembers(actor, query)
+  return { data: result }
 })
 
 /** POST /api/v1/members — Création d'un membre + premier mandat (ADMIN). */

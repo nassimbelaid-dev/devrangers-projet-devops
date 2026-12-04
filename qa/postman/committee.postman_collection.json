@@ -215,7 +215,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
-                  "const res = pm.response.json();",
+                  "const res = pm.response.json().data;",
                   "pm.expect(res.data).to.be.an(\"array\");",
                   "pm.expect(res.page.total).to.be.above(0);",
                   "if (res.data.length > 0) {",
@@ -250,7 +250,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
-                  "const rows = pm.response.json().data;",
+                  "const rows = pm.response.json().data.data;",
                   "pm.expect(rows.length).to.be.above(0);",
                   "pm.expect(rows[0].currentMandate.function).to.eql(\"PRESIDENT\");"
                 ]

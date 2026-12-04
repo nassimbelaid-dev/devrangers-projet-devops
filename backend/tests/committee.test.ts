@@ -363,11 +363,11 @@ describe("annuaire des membres, mandats et intégrité historique (MET-03 / MET-
       })
     )
     assert.equal(res.status, 200)
-    const body = await res.json()
-    assert.equal(body.page.number, 1)
-    assert.equal(body.page.size, 5)
-    assert.ok(body.data.length >= 1)
-    assert.equal(body.data[0].currentMandate.function, "PRESIDENT")
+    const { data: result } = await res.json()
+    assert.equal(result.page.number, 1)
+    assert.equal(result.page.size, 5)
+    assert.ok(result.data.length >= 1)
+    assert.equal(result.data[0].currentMandate.function, "PRESIDENT")
   })
 
   it("refuse la création avec période invalide (fin < début) ou email déjà utilisé", async () => {
