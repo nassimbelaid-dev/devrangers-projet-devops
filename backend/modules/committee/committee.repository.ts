@@ -421,3 +421,13 @@ export function updateSeat(tx: Tx, id: string, label: string) {
     select: { id: true, label: true },
   })
 }
+
+
+export async function deleteMemberWithMandates(tx: Tx, memberId: string) {
+  await tx.mandate.deleteMany({
+    where: { memberId },
+  })
+  await tx.member.delete({
+    where: { id: memberId },
+  })
+}
