@@ -10,7 +10,7 @@ export const committeeSeats: CommitteeSeat[] = [
   { id: "s6", label: "Siège 06" },
 ]
 
-/** Données 100 % fictives, jamais enregistrées sur serveur. */
+/** Fixtures des modules encore simulés et du seed PostgreSQL de démonstration. */
 export const initialMembers: CommitteeMemberRecord[] = [
   {
     id: "m1",

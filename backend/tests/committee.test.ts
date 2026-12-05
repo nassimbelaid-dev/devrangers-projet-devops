@@ -370,6 +370,42 @@ describe("annuaire des membres, mandats et intégrité historique (MET-03 / MET-
     assert.equal(result.data[0].currentMandate.function, "PRESIDENT")
   })
 
+  it("renvoie le mandat correspondant à l'ensemble des filtres, même s'il est terminé", async () => {
+    const admin = await signInAs("admin@comite.test")
+    const [seat] = await sql<{ id: string }>(
+      "SELECT id FROM seats WHERE label = 'Siège 06'"
+    )
+    const response = await b.listMembersRoute(
+      request(
+        `${MEMBERS}?q=fares.mezi&status=ended&kind=TITULAR&function=MEMBER&seatId=${seat.id}`,
+        { cookie: admin }
+      )
+    )
+    assert.equal(response.status, 200)
+    const { data: result } = await response.json()
+    assert.equal(result.page.total, 1)
+    assert.equal(result.data[0].fullName, "Fares Mezi")
+    assert.equal(result.data[0].currentMandate, null)
+    assert.equal(result.data[0].matchingMandate.status, "ended")
+    assert.equal(result.data[0].matchingMandate.seatId, seat.id)
+    assert.equal(result.data[0].matchingMandate.endDate, "2026-06-30")
+  })
+
+  it("distingue un identifiant mal formé (400) d'un UUID inconnu (404)", async () => {
+    const cookie = await signInAs("admin@comite.test")
+    const unknown = "b2ee36b9-e723-4cf6-8100-ee283625bc1c"
+    for (const [id, status] of [
+      ["m1", 400],
+      [unknown, 404],
+    ] as const) {
+      const response = await b.getMemberRoute(
+        request(`${MEMBERS}/${id}`, { cookie }),
+        routeParams(id)
+      )
+      assert.equal(response.status, status)
+    }
+  })
+
   it("refuse la création avec période invalide (fin < début) ou email déjà utilisé", async () => {
     const admin = await signInAs("admin@comite.test")
     const [seat] = await sql<{ id: string }>("SELECT id FROM seats LIMIT 1")

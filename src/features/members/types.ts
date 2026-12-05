@@ -8,7 +8,6 @@ export const MEMBER_ROLES = [
 
 export type MemberRole = (typeof MEMBER_ROLES)[number]
 export type MemberKind = "Titulaire" | "Suppléant"
-export type MandateStatus = "À venir" | "En cours" | "Terminé"
 
 export interface CommitteeSeat {
   id: string

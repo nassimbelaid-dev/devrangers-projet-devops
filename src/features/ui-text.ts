@@ -2023,6 +2023,158 @@ Object.assign(translations.ar, {
   "Bulletin mis à jour": "تحديث ورقة الاقتراع",
 })
 
+Object.assign(translations.en, {
+  "Aucun compte lié": "No linked account",
+  "Aucun mandat à cette date.": "No mandate on this date.",
+  "Aucun mandat enregistré.": "No recorded mandates.",
+  "Aucun siège enregistré.": "No seats recorded.",
+  "Ajouter un mandat": "Add mandate",
+  "Ajouter un siège": "Add seat",
+  "Chargement…": "Loading…",
+  "Choisir un siège": "Select a seat",
+  "Compte utilisateur lié": "Linked user account",
+  "Coordonnées du membre dans l’annuaire.": "Member contact details.",
+  "Coordonnées et premier mandat du membre.":
+    "Member contact details and first mandate.",
+  "Créez un siège avant d’ajouter un membre.":
+    "Create a seat before adding a member.",
+  "Fiche du membre": "Member record",
+  "Filtrer par fonction": "Filter by function",
+  "Filtrer par qualité": "Filter by capacity",
+  "Filtrer par siège": "Filter by seat",
+  "Historique des mandats": "Mandate history",
+  "Le libellé doit être unique dans le comité.":
+    "Seat labels must be unique within the committee.",
+  "Le service du comité est momentanément indisponible.":
+    "The committee service is temporarily unavailable.",
+  "Libellé du siège *": "Seat label *",
+  "Mandat ajouté.": "Mandate added.",
+  "Mandat modifié.": "Mandate updated.",
+  "Membre ajouté.": "Member added.",
+  "Membre modifié.": "Member updated.",
+  "Membre supprimé.": "Member deleted.",
+  "Modifier le mandat": "Edit mandate",
+  "Modifier le siège": "Edit seat",
+  "Nom ou adresse e-mail": "Name or email address",
+  "Occupation à la date du": "Occupancy on",
+  "Opération en cours…": "Operation in progress…",
+  "Premier mandat": "First mandate",
+  "Référence de l’erreur": "Error reference",
+  "Rôle d’accès": "Access role",
+  "Sans mandat en cours": "No current mandate",
+  "Siège créé.": "Seat created.",
+  "Siège modifié.": "Seat updated.",
+  "Sièges occupés": "Occupied seats",
+  "Sièges vacants": "Vacant seats",
+  "Statut du compte": "Account status",
+  "Tous les sièges": "All seats",
+  "Toutes les fonctions": "All functions",
+  "Toutes les qualités": "All capacities",
+  "Un siège peut accueillir un titulaire et un suppléant sur la même période.":
+    "A seat can have one primary member and one alternate during the same period.",
+  "Votre session a expiré. Reconnectez-vous pour poursuivre.":
+    "Your session has expired. Sign in again to continue.",
+  "{count} membre(s) affiché(s) sur {total}.":
+    "{count} member(s) shown out of {total}.",
+  "{name} et ses mandats seront supprimés si aucune donnée métier ni aucun compte ne les référence.":
+    "{name} and their mandates will be deleted if no records or account reference them.",
+  "Action non autorisée pour votre rôle.":
+    "Your role does not allow this action.",
+  "Cet email d'annuaire est déjà utilisé.":
+    "This directory email is already in use.",
+  "Ce libellé de siège est déjà utilisé.": "This seat label is already in use.",
+  "Ce mandat est référencé par des données historiques et ne peut plus être modifié.":
+    "This mandate is part of the historical record and can no longer be edited.",
+  "Ce membre est référencé par des réunions, actions ou propositions et ne peut pas être supprimé.":
+    "This member is linked to meetings, actions or proposals and cannot be deleted.",
+  "Chevauchement de mandat interdit.": "Mandate periods overlap.",
+  "Conflit d'unicité (email, siège ou mandat).":
+    "A duplicate email, seat or mandate conflicts with an existing record.",
+  "Données invalides.": "Invalid data.",
+  "Impossible de supprimer un membre rattaché à un compte utilisateur.":
+    "A member linked to a user account cannot be deleted.",
+  "La date de fin ne peut pas être antérieure à la date de début.":
+    "The end date must be on or after the start date.",
+  "Origine de la requête non autorisée.": "Request origin is not allowed.",
+  "Ressource introuvable.": "Resource not found.",
+  "Siège introuvable.": "Seat not found.",
+})
+
+Object.assign(translations.ar, {
+  "Aucun compte lié": "لا يوجد حساب مرتبط",
+  "Aucun mandat à cette date.": "لا توجد ولاية في هذا التاريخ.",
+  "Aucun mandat enregistré.": "لا توجد ولايات مسجلة.",
+  "Aucun siège enregistré.": "لا توجد مقاعد مسجلة.",
+  "Ajouter un mandat": "إضافة ولاية",
+  "Ajouter un siège": "إضافة مقعد",
+  "Chargement…": "جارٍ التحميل…",
+  "Choisir un siège": "اختر مقعدًا",
+  "Compte utilisateur lié": "حساب المستخدم المرتبط",
+  "Coordonnées du membre dans l’annuaire.": "بيانات الاتصال بالعضو في الدليل.",
+  "Coordonnées et premier mandat du membre.":
+    "بيانات الاتصال والولاية الأولى للعضو.",
+  "Créez un siège avant d’ajouter un membre.": "أنشئ مقعدًا قبل إضافة عضو.",
+  "Fiche du membre": "ملف العضو",
+  "Filtrer par fonction": "التصفية حسب الوظيفة",
+  "Filtrer par qualité": "التصفية حسب الصفة",
+  "Filtrer par siège": "التصفية حسب المقعد",
+  "Historique des mandats": "سجل الولايات",
+  "Le libellé doit être unique dans le comité.":
+    "يجب أن يكون اسم المقعد فريدًا في اللجنة.",
+  "Le service du comité est momentanément indisponible.":
+    "خدمة اللجنة غير متاحة مؤقتًا.",
+  "Libellé du siège *": "اسم المقعد *",
+  "Mandat ajouté.": "تمت إضافة الولاية.",
+  "Mandat modifié.": "تم تعديل الولاية.",
+  "Membre ajouté.": "تمت إضافة العضو.",
+  "Membre modifié.": "تم تعديل العضو.",
+  "Membre supprimé.": "تم حذف العضو.",
+  "Modifier le mandat": "تعديل الولاية",
+  "Modifier le siège": "تعديل المقعد",
+  "Nom ou adresse e-mail": "الاسم أو البريد الإلكتروني",
+  "Occupation à la date du": "الإشغال بتاريخ",
+  "Opération en cours…": "العملية قيد التنفيذ…",
+  "Premier mandat": "الولاية الأولى",
+  "Référence de l’erreur": "مرجع الخطأ",
+  "Rôle d’accès": "دور الوصول",
+  "Sans mandat en cours": "لا توجد ولاية سارية",
+  "Siège créé.": "تم إنشاء المقعد.",
+  "Siège modifié.": "تم تعديل المقعد.",
+  "Sièges occupés": "المقاعد المشغولة",
+  "Sièges vacants": "المقاعد الشاغرة",
+  "Statut du compte": "حالة الحساب",
+  "Tous les sièges": "كل المقاعد",
+  "Toutes les fonctions": "كل الوظائف",
+  "Toutes les qualités": "كل الصفات",
+  "Un siège peut accueillir un titulaire et un suppléant sur la même période.":
+    "يمكن أن يشغل المقعد عضو أصيل وعضو بديل خلال الفترة نفسها.",
+  "Votre session a expiré. Reconnectez-vous pour poursuivre.":
+    "انتهت جلستك. سجّل الدخول مجددًا للمتابعة.",
+  "{count} membre(s) affiché(s) sur {total}.":
+    "عرض {count} من أصل {total} عضوًا.",
+  "{name} et ses mandats seront supprimés si aucune donnée métier ni aucun compte ne les référence.":
+    "سيتم حذف {name} وولاياته إذا لم تكن مرتبطة بأي سجل أو حساب.",
+  "Action non autorisée pour votre rôle.": "دورك لا يسمح بهذا الإجراء.",
+  "Cet email d'annuaire est déjà utilisé.":
+    "عنوان البريد الإلكتروني هذا مستخدم مسبقًا في الدليل.",
+  "Ce libellé de siège est déjà utilisé.": "اسم المقعد هذا مستخدم مسبقًا.",
+  "Ce mandat est référencé par des données historiques et ne peut plus être modifié.":
+    "هذه الولاية مرتبطة بسجلات تاريخية ولم يعد تعديلها ممكنًا.",
+  "Ce membre est référencé par des réunions, actions ou propositions et ne peut pas être supprimé.":
+    "هذا العضو مرتبط باجتماعات أو إجراءات أو اقتراحات ولا يمكن حذفه.",
+  "Chevauchement de mandat interdit.": "فترات الولايات متداخلة.",
+  "Conflit d'unicité (email, siège ou mandat).":
+    "يوجد تعارض مع بريد إلكتروني أو مقعد أو ولاية موجودة.",
+  "Données invalides.": "بيانات غير صالحة.",
+  "Impossible de supprimer un membre rattaché à un compte utilisateur.":
+    "لا يمكن حذف عضو مرتبط بحساب مستخدم.",
+  "La date de fin ne peut pas être antérieure à la date de début.":
+    "يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء أو مساويًا له.",
+  "Origine de la requête non autorisée.": "مصدر الطلب غير مسموح به.",
+  "Ressource introuvable.": "المورد غير موجود.",
+  "Siège introuvable.": "المقعد غير موجود.",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

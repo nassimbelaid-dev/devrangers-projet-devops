@@ -192,31 +192,20 @@ export async function updateMember(
 export async function deleteMember(actor: Actor, id: string): Promise<void> {
   await requireAdmin(actor)
 
-  const existing = await repository.findMemberById(readDb, id)
-  if (!existing) {
-    throw Errors.notFound()
-  }
-
-  if (existing.account) {
-    throw Errors.conflict(
-      "Impossible de supprimer un membre rattaché à un compte utilisateur."
-    )
-  }
-
-  const referenced = await repository.isMemberReferenced(readDb, id)
-  if (referenced) {
-    throw Errors.conflict(
-      "Ce membre est référencé par des réunions, actions ou propositions et ne peut pas être supprimé."
-    )
-  }
-
   await runInCommitteeTransaction(async (tx) => {
     await revalidateActor(tx, actor)
+    const existing = await repository.findMemberById(tx, id)
+    if (!existing) throw Errors.notFound()
 
-    const stillReferenced = await repository.isMemberReferenced(tx, id)
-    if (stillReferenced) {
+    if (existing.account) {
       throw Errors.conflict(
-        "Ce membre est référencé par des données métier et ne peut pas être supprimé."
+        "Impossible de supprimer un membre rattaché à un compte utilisateur."
+      )
+    }
+    const referenced = await repository.isMemberReferenced(tx, id)
+    if (referenced) {
+      throw Errors.conflict(
+        "Ce membre est référencé par des réunions, actions ou propositions et ne peut pas être supprimé."
       )
     }
 
@@ -286,35 +275,32 @@ export async function updateMandate(
 ): Promise<MandateDto> {
   await requireAdmin(actor)
 
-  const existing = await repository.findMandateById(readDb, mandateId)
-  if (!existing) throw Errors.notFound()
-
-  // Protection historique (MET-04)
-  if (
-    existing.meetingParticipations.length > 0 ||
-    existing.ballotVotes.length > 0
-  ) {
-    throw Errors.conflict(
-      "Ce mandat est référencé par des données historiques et ne peut plus être modifié."
-    )
-  }
-
-  if (input.seatId) {
-    const seat = await repository.findSeatById(readDb, input.seatId)
-    if (!seat) throw Errors.validation("Siège introuvable.")
-  }
-
-  // Vérifier cohérence des dates
-  const start = input.startDate ?? existing.startDate.toISOString().slice(0, 10)
-  const end = input.endDate ?? existing.endDate.toISOString().slice(0, 10)
-  if (start > end) {
-    throw Errors.validation(
-      "La date de fin ne peut pas être antérieure à la date de début."
-    )
-  }
-
   const updated = await runInCommitteeTransaction(async (tx) => {
     await revalidateActor(tx, actor)
+    const existing = await repository.findMandateById(tx, mandateId)
+    if (!existing) throw Errors.notFound()
+
+    if (
+      existing.meetingParticipations.length > 0 ||
+      existing.ballotVotes.length > 0
+    ) {
+      throw Errors.conflict(
+        "Ce mandat est référencé par des données historiques et ne peut plus être modifié."
+      )
+    }
+
+    if (input.seatId && !(await repository.findSeatById(tx, input.seatId))) {
+      throw Errors.validation("Siège introuvable.")
+    }
+
+    const start =
+      input.startDate ?? existing.startDate.toISOString().slice(0, 10)
+    const end = input.endDate ?? existing.endDate.toISOString().slice(0, 10)
+    if (start > end) {
+      throw Errors.validation(
+        "La date de fin ne peut pas être antérieure à la date de début."
+      )
+    }
 
     let row
     try {
