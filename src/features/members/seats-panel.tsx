@@ -1,211 +1,236 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { useUiText } from "@/features/ui-text"
-import { ShieldCheck, ShieldX, Vote } from "lucide-react"
+import { Pencil, Plus, ShieldCheck, ShieldX } from "lucide-react"
 
-import type { CommitteeMemberRecord } from "./types"
+import type { SeatDto } from "@/lib/api/committee"
+
+import { createSeat, listSeats, updateSeat } from "@/lib/api/committee"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
-import { committeeSeats, initialMembers } from "./mock-data"
-import { mandateStatus, todayIso } from "./utils"
-
-const initialPresentIds = initialMembers
-  .filter((member) => member.id !== "m3")
-  .map((member) => member.id)
-
-function readPresence(storageKey: string) {
-  try {
-    const stored: unknown = JSON.parse(
-      window.localStorage.getItem(storageKey) ?? "null"
-    )
-    if (Array.isArray(stored)) {
-      return new Set(
-        stored.filter((id): id is string => typeof id === "string")
-      )
-    }
-  } catch {
-    // A local storage failure leaves the default simulation available.
-  }
-  return new Set(initialPresentIds)
-}
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { CommitteeDialog } from "./committee-dialog"
+import {
+  CommitteeError,
+  CommitteeLoading,
+  functionLabels,
+} from "./committee-display"
+import { useCommitteeQuery } from "./use-committee-query"
+import { formatDate, todayIso } from "./utils"
 
 export function SeatsPanel({
-  members,
-  accountId,
+  canManage,
+  revision,
+  onMember,
+  onSaved,
 }: {
-  members: CommitteeMemberRecord[]
-  accountId: string
+  canManage: boolean
+  revision: number
+  onMember: (id: string) => void
+  onSaved: (message: string) => void
 }) {
   const t = useUiText()
-  const storageKey = `comite-scientifique:seat-simulation:v1:${accountId}`
-  const [presentIds, setPresentIds] = useState(() => readPresence(storageKey))
-  const [storageFailed, setStorageFailed] = useState(false)
-  const today = todayIso()
-
-  function togglePresence(id: string, present: boolean) {
-    const next = new Set(presentIds)
-    if (present) next.add(id)
-    else next.delete(id)
-    setPresentIds(next)
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify([...next]))
-      setStorageFailed(false)
-    } catch {
-      setStorageFailed(true)
-    }
-  }
-
-  const seatRows = committeeSeats.map((seat) => {
-    const active = members.filter(
-      (member) =>
-        member.seatId === seat.id && mandateStatus(member, today) === "En cours"
-    )
-    const titular = active.find((member) => member.kind === "Titulaire")
-    const substitute = active.find((member) => member.kind === "Suppléant")
-    // Priorité absolue au titulaire : jamais deux représentants pour un même siège.
-    const eligible =
-      titular && presentIds.has(titular.id)
-        ? titular
-        : substitute && presentIds.has(substitute.id)
-          ? substitute
-          : null
-    return { seat, titular, substitute, eligible }
-  })
-  const covered = seatRows.filter((row) => row.eligible).length
+  const [asOf, setAsOf] = useState(todayIso)
+  const [form, setForm] = useState<{ seat?: SeatDto } | null>(null)
+  const load = useCallback(
+    (signal: AbortSignal) => listSeats(asOf || undefined, signal),
+    [asOf]
+  )
+  const query = useCommitteeQuery(load, revision)
+  const seats = query.status === "ready" ? query.data : []
+  const occupied = seats.filter(
+    (seat) => seat.titular || seat.substitute
+  ).length
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="flex items-center gap-3 p-5">
-            <ShieldCheck className="size-8 text-muted-foreground" />
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {t("Sièges représentés")}
-              </p>
-              <p className="text-2xl font-semibold">
-                {covered} / {committeeSeats.length}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-5">
-            <Vote className="size-8 text-muted-foreground" />
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {t("Représentants éligibles (simulation)")}
-              </p>
-              <p className="text-2xl font-semibold">{covered}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-        <strong className="font-medium text-foreground">
-          {t("Simulation uniquement :")}
-        </strong>{" "}
-        {t(
-          "Les présences simulées sont enregistrées sur ce navigateur. Le titulaire présent est prioritaire sur le suppléant. Pour une réunion, utilisez sa feuille de présence."
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="seats-as-of">{t("Occupation à la date du")}</Label>
+          <Input
+            id="seats-as-of"
+            type="date"
+            value={asOf}
+            onChange={(event) => setAsOf(event.target.value)}
+          />
+        </div>
+        {canManage && (
+          <Button onClick={() => setForm({})}>
+            <Plus className="me-2 size-4" />
+            {t("Ajouter un siège")}
+          </Button>
         )}
       </div>
-      {storageFailed && (
-        <p role="status" className="text-sm text-destructive">
-          {t("Impossible d’enregistrer les présences simulées.")}
-        </p>
+      {query.status === "loading" && <CommitteeLoading />}
+      {query.status === "error" && (
+        <CommitteeError error={query.error} retry={query.retry} />
       )}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {seatRows.map(({ seat, titular, substitute, eligible }) => (
-          <Card key={seat.id}>
-            <CardContent className="space-y-4 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold">{seat.label}</h3>
-                {eligible ? (
-                  <Badge>{t("Représenté")}</Badge>
-                ) : (
-                  <Badge variant="destructive">{t("Non représenté")}</Badge>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <PresenceRow
-                  label={t("Titulaire")}
-                  member={titular}
-                  present={Boolean(titular && presentIds.has(titular.id))}
-                  onChange={togglePresence}
-                />
-                <PresenceRow
-                  label={t("Suppléant")}
-                  member={substitute}
-                  present={Boolean(substitute && presentIds.has(substitute.id))}
-                  onChange={togglePresence}
-                />
-              </div>
-
-              <div className="flex items-center gap-2 rounded-md bg-muted/60 px-3 py-2 text-sm">
-                {eligible ? (
-                  <ShieldCheck className="size-4 shrink-0" />
-                ) : (
-                  <ShieldX className="size-4 shrink-0" />
-                )}
-                <span>
-                  {eligible ? (
-                    <>
-                      {t("Représentant éligible :")}{" "}
-                      <strong>{eligible.name}</strong> ({t(eligible.kind)})
-                    </>
-                  ) : titular || substitute ? (
-                    t("Aucun représentant éligible pour ce siège")
-                  ) : (
-                    t("Aucun mandat en cours pour ce siège.")
-                  )}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {query.status === "ready" && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Card>
+              <CardContent className="flex items-center gap-3 p-5">
+                <ShieldCheck className="size-8 text-muted-foreground" />
+                <div>
+                  <p className="text-sm text-muted-foreground">
+                    {t("Sièges occupés")}
+                  </p>
+                  <p className="text-2xl font-semibold">{occupied}</p>
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="flex items-center gap-3 p-5">
+                <ShieldX className="size-8 text-muted-foreground" />
+                <div>
+                  <p className="text-sm text-muted-foreground">
+                    {t("Sièges vacants")}
+                  </p>
+                  <p className="text-2xl font-semibold">
+                    {seats.length - occupied}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          {seats.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t("Aucun siège enregistré.")}
+            </p>
+          )}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {seats.map((seat) => (
+              <Card key={seat.id}>
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-semibold">{seat.label}</h2>
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        variant={
+                          seat.titular || seat.substitute
+                            ? "default"
+                            : "secondary"
+                        }
+                      >
+                        {t(
+                          seat.titular || seat.substitute ? "Occupé" : "Vacant"
+                        )}
+                      </Badge>
+                      {canManage && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={t("Modifier {name}", {
+                            name: seat.label,
+                          })}
+                          onClick={() => setForm({ seat })}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <Occupant
+                    label={t("Titulaire")}
+                    occupant={seat.titular}
+                    onMember={onMember}
+                  />
+                  <Occupant
+                    label={t("Suppléant")}
+                    occupant={seat.substitute}
+                    onMember={onMember}
+                  />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+      {canManage && form && (
+        <SeatForm
+          seat={form.seat}
+          onClose={() => setForm(null)}
+          onSaved={onSaved}
+        />
+      )}
     </div>
   )
 }
 
-function PresenceRow({
+function Occupant({
   label,
-  member,
-  present,
-  onChange,
+  occupant,
+  onMember,
 }: {
   label: string
-  member: CommitteeMemberRecord | undefined
-  present: boolean
-  onChange: (memberId: string, present: boolean) => void
+  occupant: SeatDto["titular"]
+  onMember: (id: string) => void
 }) {
   const t = useUiText()
   return (
-    <div className="flex min-h-14 items-center justify-between gap-3 rounded-md border px-3 py-2">
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="truncate text-sm font-medium">
-          {member?.name ?? t("Non désigné")}
-        </p>
-      </div>
-      {member ? (
-        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs">
-          <Checkbox
-            checked={present}
-            onCheckedChange={(checked) => onChange(member.id, checked === true)}
-            aria-label={t("Présence de {name}", { name: member.name })}
-          />
-          {t("Présent")}
-        </label>
+    <div className="space-y-1 rounded-lg border p-3 text-sm">
+      <p className="text-muted-foreground">{label}</p>
+      {occupant ? (
+        <>
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto whitespace-normal p-0 text-start"
+            onClick={() => onMember(occupant.memberId)}
+          >
+            {occupant.memberName}
+          </Button>
+          <p>{t(functionLabels[occupant.function])}</p>
+          <p className="text-xs text-muted-foreground">
+            {formatDate(occupant.startDate)} — {formatDate(occupant.endDate)}
+          </p>
+        </>
       ) : (
-        <Badge variant="outline">{t("Vacant")}</Badge>
+        <p>{t("Aucun mandat à cette date.")}</p>
       )}
     </div>
+  )
+}
+
+function SeatForm({
+  seat,
+  onClose,
+  onSaved,
+}: {
+  seat?: SeatDto
+  onClose: () => void
+  onSaved: (message: string) => void
+}) {
+  const t = useUiText()
+  const [label, setLabel] = useState(seat?.label ?? "")
+  return (
+    <CommitteeDialog
+      title={t(seat ? "Modifier le siège" : "Ajouter un siège")}
+      description={t("Le libellé doit être unique dans le comité.")}
+      submitLabel={t("Enregistrer")}
+      onClose={onClose}
+      onSubmit={async () => {
+        const input = { label: label.trim() }
+        if (seat) await updateSeat(seat.id, input)
+        else await createSeat(input)
+        onSaved(t(seat ? "Siège modifié." : "Siège créé."))
+      }}
+    >
+      <div className="space-y-2">
+        <Label htmlFor="seat-label">{t("Libellé du siège *")}</Label>
+        <Input
+          id="seat-label"
+          required
+          pattern=".*\S.*"
+          maxLength={100}
+          value={label}
+          onChange={(event) => setLabel(event.target.value)}
+        />
+      </div>
+    </CommitteeDialog>
   )
 }

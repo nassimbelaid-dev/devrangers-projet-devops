@@ -13,8 +13,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 /** GET /api/v1/members — Liste paginée des membres. */
-/** GET /api/v1/members — Liste paginée des membres. */
-export const GET = protectedHandler({}, async ({ actor, request }) => {
+const handleGET = protectedHandler({}, async ({ actor, request }) => {
   const url = new URL(request.url)
   const raw = Object.fromEntries(url.searchParams.entries())
   const query = listMembersQuerySchema.parse(raw)
@@ -24,10 +23,18 @@ export const GET = protectedHandler({}, async ({ actor, request }) => {
 })
 
 /** POST /api/v1/members — Création d'un membre + premier mandat (ADMIN). */
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { body: createMemberSchema, capability: "accounts.administer" },
   async ({ actor, body }) => {
     const member = await createMember(actor, body)
     return { status: 201, data: member }
   }
 )
+
+export function GET(request: Request) {
+  return handleGET(request)
+}
+
+export function POST(request: Request) {
+  return handlePOST(request)
+}

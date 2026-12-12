@@ -1,14 +1,4 @@
-import type { CommitteeMemberRecord, MandateStatus } from "./types"
-
-/** Les dates ISO au format YYYY-MM-DD se comparent correctement par ordre lexicographique. */
-export function mandateStatus(
-  member: CommitteeMemberRecord,
-  today: string
-): MandateStatus {
-  if (member.mandateStart > today) return "À venir"
-  if (member.mandateEnd < today) return "Terminé"
-  return "En cours"
-}
+import type { CommitteeMemberRecord } from "./types"
 
 export function formatDate(date: string) {
   if (!date) return "—"

@@ -13,7 +13,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 /** GET /api/v1/seats — Liste des sièges (+ occupation à une date). */
-export const GET = protectedHandler({}, async ({ actor, request }) => {
+const handleGET = protectedHandler({}, async ({ actor, request }) => {
   const url = new URL(request.url)
   const raw = Object.fromEntries(url.searchParams.entries())
   const query = seatsAsOfQuerySchema.parse(raw)
@@ -23,10 +23,18 @@ export const GET = protectedHandler({}, async ({ actor, request }) => {
 })
 
 /** POST /api/v1/seats — Création d'un siège (ADMIN). */
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { body: createSeatSchema, capability: "accounts.administer" },
   async ({ actor, body }) => {
     const seat = await createSeat(actor, body)
     return { status: 201, data: seat }
   }
 )
+
+export function GET(request: Request) {
+  return handleGET(request)
+}
+
+export function POST(request: Request) {
+  return handlePOST(request)
+}

@@ -1,8 +1,11 @@
 "use client"
 
+import { useCallback } from "react"
 import { useUiText } from "@/features/ui-text"
 
-import type { CommitteeMemberRecord } from "./types"
+import type { MandateDto, MemberDto } from "@/lib/api/committee"
+
+import { getMember } from "@/lib/api/committee"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,36 +18,37 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { committeeSeats } from "./mock-data"
-import { formatDate, mandateStatus, todayIso } from "./utils"
-
-type MemberDetailsProps = {
-  member: CommitteeMemberRecord
-  members: CommitteeMemberRecord[]
-  onClose: () => void
-  onEdit: (member: CommitteeMemberRecord) => void
-  canEdit?: boolean
-}
+import {
+  CommitteeError,
+  CommitteeLoading,
+  StatusBadge,
+  functionLabels,
+  kindLabels,
+} from "./committee-display"
+import { useCommitteeQuery } from "./use-committee-query"
+import { formatDate } from "./utils"
 
 export function MemberDetails({
-  member,
-  members,
+  id,
+  revision,
+  tab,
   onClose,
   onEdit,
-  canEdit = true,
-}: MemberDetailsProps) {
+  onMandate,
+}: {
+  id: string
+  revision: number
+  tab: "identity" | "mandate"
+  onClose: () => void
+  onEdit?: (member: MemberDto) => void
+  onMandate?: (mandate?: MandateDto) => void
+}) {
   const t = useUiText()
-  const seatName =
-    committeeSeats.find((seat) => seat.id === member.seatId)?.label ?? "—"
-  const colleague = members.find(
-    (other) =>
-      other.id !== member.id &&
-      other.seatId === member.seatId &&
-      other.kind !== member.kind &&
-      other.mandateStart <= member.mandateEnd &&
-      member.mandateStart <= other.mandateEnd
-  )
-  const status = mandateStatus(member, todayIso())
+  const load = useCallback((signal: AbortSignal) => getMember(id, signal), [id])
+  const query = useCommitteeQuery(load, revision)
+  const member = query.status === "ready" ? query.data : null
+  const mandate = member?.currentMandate
+  const account = member?.account
 
   return (
     <Dialog
@@ -53,66 +57,110 @@ export function MemberDetails({
         if (!open) onClose()
       }}
     >
-      <DialogContent className="max-h-[85dvh] overflow-y-auto w-[calc(100vw-2rem)] sm:max-w-lg">
+      <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{member.name}</DialogTitle>
+          <DialogTitle>{member?.fullName ?? t("Fiche du membre")}</DialogTitle>
           <DialogDescription>
             {t("Informations sur le membre et son mandat.")}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary">{t(member.role)}</Badge>
-          <Badge variant="outline">{t(member.kind)}</Badge>
-          <Badge variant={status === "En cours" ? "default" : "secondary"}>
-            {t(status)}
-          </Badge>
-        </div>
-        <Tabs defaultValue="identity">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="identity">{t("Coordonnées")}</TabsTrigger>
-            <TabsTrigger value="mandate">{t("Mandat et siège")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="identity" className="space-y-3 pt-4 text-sm">
-            <Info label={t("Nom complet")} value={member.name} />
-            <Info label={t("Adresse e-mail")} value={member.email} />
-            <Info
-              label={t("Téléphone")}
-              value={member.phone || t("Non renseigné")}
-            />
-            <Info label={t("Fonction")} value={t(member.role)} />
-            <Info
-              label={t("Observations")}
-              value={member.notes || t("Aucune")}
-            />
-          </TabsContent>
-          <TabsContent value="mandate" className="space-y-3 pt-4 text-sm">
-            <Info label={t("Siège")} value={seatName} />
-            <Info label={t("Qualité")} value={t(member.kind)} />
-            <Info
-              label={t("Début du mandat")}
-              value={formatDate(member.mandateStart)}
-            />
-            <Info
-              label={t("Fin du mandat")}
-              value={formatDate(member.mandateEnd)}
-            />
-            <Info
-              label={t(
-                member.kind === "Titulaire"
-                  ? "Suppléant associé"
-                  : "Titulaire associé"
-              )}
-              value={
-                colleague?.name ?? t("Aucun membre associé sur cette période")
-              }
-            />
-          </TabsContent>
-        </Tabs>
+        {query.status === "loading" && <CommitteeLoading />}
+        {query.status === "error" && (
+          <CommitteeError error={query.error} retry={query.retry} />
+        )}
+        {member && (
+          <>
+            {mandate && (
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary">
+                  {t(functionLabels[mandate.function])}
+                </Badge>
+                <Badge variant="outline">{t(kindLabels[mandate.kind])}</Badge>
+                <StatusBadge status={mandate.status} />
+              </div>
+            )}
+            <Tabs defaultValue={tab}>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="identity">{t("Coordonnées")}</TabsTrigger>
+                <TabsTrigger value="mandate">
+                  {t("Historique des mandats")}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="identity" className="space-y-3 pt-4 text-sm">
+                <Info label={t("Nom complet")} value={member.fullName} />
+                <Info label={t("Adresse e-mail")} value={member.email} />
+                <Info
+                  label={t("Téléphone")}
+                  value={member.phone || t("Non renseigné")}
+                />
+                <Info
+                  label={t("Observations")}
+                  value={member.notes || t("Aucune")}
+                />
+                <Info
+                  label={t("Compte utilisateur lié")}
+                  value={account?.email ?? t("Aucun compte lié")}
+                />
+                {account && (
+                  <>
+                    <Info
+                      label={t("Rôle d’accès")}
+                      value={t(functionLabels[account.role])}
+                    />
+                    <Info
+                      label={t("Statut du compte")}
+                      value={t(account.isActive ? "Actif" : "Inactif")}
+                    />
+                  </>
+                )}
+              </TabsContent>
+              <TabsContent value="mandate" className="space-y-3 pt-4 text-sm">
+                {onMandate && (
+                  <Button size="sm" onClick={() => onMandate()}>
+                    {t("Ajouter un mandat")}
+                  </Button>
+                )}
+                {member.mandates.length === 0 && (
+                  <p className="text-muted-foreground">
+                    {t("Aucun mandat enregistré.")}
+                  </p>
+                )}
+                {member.mandates.map((item) => (
+                  <div
+                    key={item.id}
+                    className="space-y-2 rounded-lg border p-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium">{item.seatLabel}</span>
+                      <StatusBadge status={item.status} />
+                    </div>
+                    <p>
+                      {t(functionLabels[item.function])} ·{" "}
+                      {t(kindLabels[item.kind])}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {formatDate(item.startDate)} — {formatDate(item.endDate)}
+                    </p>
+                    {onMandate && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onMandate(item)}
+                      >
+                        {t("Modifier le mandat")}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </TabsContent>
+            </Tabs>
+          </>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             {t("Fermer")}
           </Button>
-          {canEdit && (
+          {member && onEdit && (
             <Button onClick={() => onEdit(member)}>
               {t("Modifier le membre")}
             </Button>

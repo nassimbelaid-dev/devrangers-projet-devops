@@ -648,25 +648,25 @@ export function DashboardOverview({ lang }: DashboardProps) {
         </span>
       </header>
 
-      <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-sky-600 px-6 py-7 text-white sm:px-8 sm:py-8">
+      <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50 px-6 py-7 text-slate-900 sm:px-8 sm:py-8 dark:from-slate-900 dark:to-slate-800 dark:text-slate-100">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-14 -top-28 -z-10 h-72 w-72 rounded-full border-[45px] border-white/10"
+          className="pointer-events-none absolute -right-14 -top-28 -z-10 h-72 w-72 rounded-full border-[45px] border-indigo-200/30 dark:border-white/5"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-36 right-32 -z-10 h-64 w-64 rounded-full bg-white/5"
+          className="pointer-events-none absolute -bottom-36 right-32 -z-10 h-64 w-64 rounded-full bg-indigo-200/20 dark:bg-white/5"
         />
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white/95">
+            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-100 px-3 py-1 text-xs font-medium text-indigo-800 dark:bg-slate-800 dark:text-indigo-200">
               <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
               {t("Espace du comité scientifique")}
             </div>
             <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
               {t("Pilotez les activités du comité en un seul endroit.")}
             </h2>
-            <p className="max-w-xl text-sm leading-6 text-indigo-50">
+            <p className="max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
               {t(
                 "Consultez les réunions à venir, suivez les décisions et gardez un œil sur les actions prioritaires."
               )}
@@ -674,7 +674,7 @@ export function DashboardOverview({ lang }: DashboardProps) {
           </div>
           <Link
             href={`/${lang}/meetings`}
-            className="inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-50"
+            className="inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-100 dark:bg-slate-700 dark:text-indigo-200 dark:hover:bg-slate-600"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             {t("Gérer les réunions")}

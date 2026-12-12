@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 
@@ -142,37 +143,139 @@ test("réunions : ouverture du formulaire de création", async ({ page }) => {
   )
 })
 
-test("sièges : la simulation conserve le représentant après rechargement", async ({
+test("sièges : occupation PostgreSQL aux bornes inclusives et consultation en lecture seule", async ({
   page,
 }) => {
-  await page.clock.setFixedTime(new Date("2026-05-20T12:00:00Z"))
   await page.goto("/fr/members")
-  const openSeats = () =>
-    page.getByRole("button", { name: "Sièges et suppléances" }).click()
+  await expect(
+    page.getByRole("button", { name: "Ajouter un membre" })
+  ).toHaveCount(0)
+  await page.getByRole("button", { name: "Sièges et suppléances" }).click()
+  await expect(
+    page.getByRole("button", { name: "Ajouter un siège" })
+  ).toHaveCount(0)
   const seat = page.locator('[data-slot="card"]').filter({
     has: page.getByRole("heading", { name: "Siège 06" }),
   })
-  const presence = seat.getByRole("checkbox", {
-    name: "Présence de Fares Mezi",
-  })
-  await openSeats()
-  await expect(presence).toBeChecked()
-  await presence.click()
-  await expect(seat.getByText("Non représenté", { exact: true })).toBeVisible()
-  await page.reload()
-  await openSeats()
-  await expect(presence).not.toBeChecked()
-  await presence.click()
-  await page.reload()
-  await openSeats()
-  await expect(presence).toBeChecked()
-  await expect(seat.getByText("Représenté", { exact: true })).toBeVisible()
-
-  await page.clock.setFixedTime(new Date("2026-11-27T12:00:00Z"))
-  await page.reload()
-  await openSeats()
+  const date = page.getByLabel("Occupation à la date du")
+  await date.fill("2026-06-30")
+  await expect(seat.getByText("Occupé", { exact: true })).toBeVisible()
+  await seat.getByRole("button", { name: "Fares Mezi" }).click()
+  const dialog = page.getByRole("dialog")
   await expect(
-    seat.getByText("Aucun mandat en cours pour ce siège.")
+    dialog.getByRole("heading", { name: "Fares Mezi" })
+  ).toBeVisible()
+  await dialog.getByRole("tab", { name: "Historique des mandats" }).click()
+  await expect(dialog.getByText("01/09/2023 — 30/06/2026")).toBeVisible()
+  await dialog.getByRole("button", { name: "Fermer", exact: true }).click()
+  await date.fill("2026-07-01")
+  await expect(seat.getByText("Vacant", { exact: true })).toBeVisible()
+})
+
+test("comité : le cycle siège, membre et mandat persiste entre deux sessions", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000)
+  await signIn(page, "admin", "fr", "/members")
+  const suffix = randomUUID().slice(0, 8)
+  const seatLabel = `Recette ${suffix}`
+  const email = `recette-${suffix}@example.test`
+  const memberName = `Membre ${suffix}`
+  const seatsTab = page.getByRole("button", { name: "Sièges et suppléances" })
+  const dialog = page.getByRole("dialog")
+  const seatCard = (label: string) =>
+    page.locator('[data-slot="card"]').filter({
+      has: page.getByRole("heading", { name: label, exact: true }),
+    })
+  const select = async (field: string, value: string) => {
+    await page.locator(field).click()
+    await page.getByRole("option", { name: value, exact: true }).click()
+  }
+  const submit = (name: string) =>
+    dialog.getByRole("button", { name, exact: true }).click()
+
+  await seatsTab.click()
+  await page.getByRole("button", { name: "Ajouter un siège" }).click()
+  await dialog.getByLabel("Libellé du siège *").fill(seatLabel)
+  await submit("Enregistrer")
+  await expect(
+    seatCard(seatLabel).getByText("Vacant", { exact: true })
+  ).toBeVisible()
+  await seatCard(seatLabel)
+    .getByRole("button", { name: `Modifier ${seatLabel}` })
+    .click()
+  const renamedSeat = seatLabel + " bis"
+  await dialog.getByLabel("Libellé du siège *").fill(renamedSeat)
+  await submit("Enregistrer")
+  await expect(seatCard(renamedSeat)).toBeVisible()
+
+  await page.getByRole("button", { name: "Annuaire des membres" }).click()
+  await page.getByRole("button", { name: "Ajouter un membre" }).click()
+  await dialog.getByLabel("Nom complet *").fill(memberName)
+  await dialog.getByLabel("Adresse e-mail *").fill(email)
+  await select("#mandate-seat", renamedSeat)
+  await dialog.getByLabel("Début du mandat *").fill("2032-01-01")
+  await dialog.getByLabel("Fin du mandat *").fill("2032-01-31")
+  await submit("Ajouter le membre")
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole("textbox", { name: "Rechercher un membre" }).fill(email)
+  const row = page.getByRole("row").filter({ hasText: email })
+  await expect(row.getByText("À venir", { exact: true })).toBeVisible()
+  await row.getByRole("button", { name: `Modifier ${memberName}` }).click()
+  const editedName = memberName + " modifié"
+  await dialog.getByLabel("Nom complet *").fill(editedName)
+  await submit("Enregistrer")
+  await row.getByRole("button", { name: `Voir ${editedName}` }).click()
+  await dialog.getByRole("tab", { name: "Historique des mandats" }).click()
+  await submit("Ajouter un mandat")
+  await select("#mandate-seat", renamedSeat)
+  await select("#mandate-kind", "Suppléant")
+  await dialog.getByLabel("Début du mandat *").fill("2032-01-31")
+  await dialog.getByLabel("Fin du mandat *").fill("2032-02-28")
+  await submit("Enregistrer")
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Chevauchement de mandat interdit."
+  )
+  await dialog.getByLabel("Début du mandat *").fill("2032-02-01")
+  await submit("Enregistrer")
+  const substitute = dialog
+    .locator("div.rounded-lg")
+    .filter({ hasText: "Suppléant" })
+  await expect(substitute.getByText("01/02/2032 — 28/02/2032")).toBeVisible()
+  await substitute.getByRole("button", { name: "Modifier le mandat" }).click()
+  await dialog.getByLabel("Fin du mandat *").fill("2032-02-29")
+  await submit("Enregistrer")
+  await expect(substitute.getByText("01/02/2032 — 29/02/2032")).toBeVisible()
+
+  const other = await browser.newContext({ baseURL })
+  try {
+    const reader = await other.newPage()
+    await signIn(reader, "membre", "fr", "/members")
+    await reader.getByRole("button", { name: "Sièges et suppléances" }).click()
+    await reader.getByLabel("Occupation à la date du").fill("2032-02-29")
+    const persistedSeat = reader.locator('[data-slot="card"]').filter({
+      has: reader.getByRole("heading", { name: renamedSeat, exact: true }),
+    })
+    await expect(
+      persistedSeat.getByRole("button", { name: editedName })
+    ).toBeVisible()
+    await expect(
+      persistedSeat.getByText("Vacant", { exact: true })
+    ).toHaveCount(0)
+  } finally {
+    await other.close()
+  }
+
+  await submit("Fermer")
+  await row.getByRole("button", { name: `Supprimer ${editedName}` }).click()
+  await submit("Supprimer")
+  await expect(row).toHaveCount(0)
+  await page.reload()
+  await page.getByRole("textbox", { name: "Rechercher un membre" }).fill(email)
+  await expect(
+    page.getByText("Aucun membre ne correspond à ces critères.")
   ).toBeVisible()
 })
 

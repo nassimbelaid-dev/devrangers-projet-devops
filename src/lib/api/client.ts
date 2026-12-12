@@ -33,6 +33,7 @@ export async function apiRequest<T>(
   const headers = new Headers(options.headers)
   headers.set("Accept", "application/json")
   if (json !== undefined) headers.set("Content-Type", "application/json")
+  const timeout = AbortSignal.timeout(15_000)
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, {
@@ -42,7 +43,9 @@ export async function apiRequest<T>(
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      signal: options.signal ?? AbortSignal.timeout(15_000),
+      signal: options.signal
+        ? AbortSignal.any([options.signal, timeout])
+        : timeout,
     })
   } catch {
     throw new ApiError(0, {

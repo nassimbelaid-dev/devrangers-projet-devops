@@ -87,8 +87,10 @@ export async function findMembers(
     ]
   }
 
-  // Filtre via le mandat courant (approximatif pour la liste)
-  if (params.function || params.kind || params.seatId || params.status) {
+  const hasMandateFilters = Boolean(
+    params.function || params.kind || params.seatId || params.status
+  )
+  if (hasMandateFilters) {
     const mandateFilter: Prisma.MandateWhereInput = {}
     if (params.function) mandateFilter.function = params.function
     if (params.kind) mandateFilter.kind = params.kind
@@ -135,6 +137,15 @@ export async function findMembers(
         mandates.find((m) => m.status === "active") ??
         mandates.find((m) => m.status === "upcoming") ??
         null
+      const matchingMandate = hasMandateFilters
+        ? mandates.find(
+            (m) =>
+              (!params.function || m.function === params.function) &&
+              (!params.kind || m.kind === params.kind) &&
+              (!params.seatId || m.seatId === params.seatId) &&
+              (!params.status || m.status === params.status)
+          )
+        : undefined
       return {
         id: member.id,
         fullName: member.fullName,
@@ -142,6 +153,7 @@ export async function findMembers(
         phone: member.phone,
         notes: member.notes,
         currentMandate: current,
+        matchingMandate,
         mandatesCount: mandates.length,
       }
     }),

@@ -1,6 +1,10 @@
 import { z } from "zod"
 
-import type { MandateFunction, MandateKind } from "@/generated/prisma/client"
+import type {
+  AccountRole,
+  MandateFunction,
+  MandateKind,
+} from "@/generated/prisma/client"
 
 /* -------------------------------- Constantes -------------------------------- */
 
@@ -30,6 +34,8 @@ const civilDate = z
       date.getUTCDate() === d
     )
   }, "date_invalide")
+
+export const committeeIdSchema = z.string().uuid()
 
 /* -------------------------------- Entrées ----------------------------------- */
 
@@ -169,12 +175,18 @@ export type MemberDto = {
   phone: string | null
   notes: string | null
   currentMandate: MandateDto | null
+  matchingMandate?: MandateDto
   mandatesCount: number
 }
 
 export type MemberDetailDto = MemberDto & {
   mandates: MandateDto[]
-  account: { id: string; email: string; role: string; isActive: boolean } | null
+  account: {
+    id: string
+    email: string
+    role: AccountRole
+    isActive: boolean
+  } | null
 }
 
 export type SeatDto = {

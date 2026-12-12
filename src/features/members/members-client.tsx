@@ -1,7 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useCallback, useDeferredValue, useEffect, useState } from "react"
 import { useUiText } from "@/features/ui-text"
+import { toast } from "sonner"
 import {
   CalendarClock,
   Eye,
@@ -14,25 +15,29 @@ import {
   Users,
 } from "lucide-react"
 
+import type {
+  ListMembersQuery,
+  MandateDto,
+  MemberDto,
+  SeatDto,
+} from "@/lib/api/committee"
 import type { LucideIcon } from "lucide-react"
-import type { CommitteeMemberRecord, MandateStatus, MemberRole } from "./types"
-import { MEMBER_ROLES } from "./types"
 
+import {
+  createMandate,
+  createMember,
+  deleteMember,
+  listMembers,
+  listSeats,
+  updateMandate,
+  updateMember,
+} from "@/lib/api/committee"
 import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
-import { useDemoCollection } from "@/lib/demo-store"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -49,123 +54,79 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { CommitteeDialog } from "./committee-dialog"
+import {
+  CommitteeError,
+  CommitteeLoading,
+  StatusBadge,
+  functionLabels,
+  kindLabels,
+  statusLabels,
+} from "./committee-display"
+import { MandateForm } from "./mandate-form"
 import { MemberDetails } from "./member-details"
 import { MemberForm } from "./member-form"
-import { committeeSeats } from "./mock-data"
 import { SeatsPanel } from "./seats-panel"
-import {
-  formatDate,
-  mandateStatus,
-  todayIso,
-  validateMemberSeat,
-} from "./utils"
+import { useCommitteeQuery } from "./use-committee-query"
+import { formatDate, todayIso } from "./utils"
 
-type RoleFilter = "Tous les rôles" | MemberRole
-type StatusFilter = "Tous les mandats" | MandateStatus
-type PageView = "members" | "seats"
+type MemberFilters = Pick<
+  ListMembersQuery,
+  "function" | "kind" | "seatId" | "status"
+>
+type Overlay =
+  | { kind: "details"; id: string; tab: "identity" | "mandate" }
+  | { kind: "create" }
+  | { kind: "edit" | "delete"; member: MemberDto }
+  | { kind: "mandate"; id: string; initial?: MandateDto }
+
+const loadCurrentSeats = (signal: AbortSignal) => listSeats(undefined, signal)
+const loadMemberCount = (signal: AbortSignal) =>
+  listMembers({ pageSize: 1 }, signal)
+const NO_SEATS: SeatDto[] = []
 
 export function MembersClient() {
   const t = useUiText()
   const { user } = useAuth()
-  const canManageMembers = hasPermission(user, "members", "manageMembers")
-  function StatusBadge({ status }: { status: MandateStatus }) {
-    if (status === "En cours") return <Badge>{t(status)}</Badge>
-    if (status === "À venir")
-      return <Badge variant="outline">{t(status)}</Badge>
-    return <Badge variant="secondary">{t(status)}</Badge>
-  }
-  const [members, setMembers] = useDemoCollection("members")
-  const [search, setSearch] = useState("")
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>("Tous les rôles")
-  const [statusFilter, setStatusFilter] =
-    useState<StatusFilter>("Tous les mandats")
-  const [view, setView] = useState<PageView>("members")
-  const [formOpen, setFormOpen] = useState(false)
-  const [editingMember, setEditingMember] =
-    useState<CommitteeMemberRecord | null>(null)
-  const [formVersion, setFormVersion] = useState(0)
-  const [detailId, setDetailId] = useState<string | null>(null)
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const canManage = hasPermission(user, "members", "manageMembers")
+  const [view, setView] = useState<"members" | "seats">("members")
+  const [overlay, setOverlay] = useState<Overlay | null>(null)
+  const [revision, setRevision] = useState(0)
+  const totals = useCommitteeQuery(loadMemberCount, revision)
+  const occupancy = useCommitteeQuery(loadCurrentSeats, revision)
+  const seats = occupancy.status === "ready" ? occupancy.data : NO_SEATS
 
   const today = todayIso()
-  const selected = members.find((member) => member.id === detailId) ?? null
-  const toDelete = members.find((member) => member.id === deleteId) ?? null
+  const expiryDay = new Date(Date.parse(today) + 90 * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  const occupants = seats
+    .flatMap(({ titular, substitute }) => [titular, substitute])
+    .filter((occupant) => occupant !== null)
+  const active = occupancy.status === "ready" ? occupants.length : null
+  const substitutes =
+    occupancy.status === "ready"
+      ? seats.filter((seat) => seat.substitute).length
+      : null
+  const expiring =
+    occupancy.status === "ready"
+      ? occupants.filter((mandate) => mandate.endDate <= expiryDay).length
+      : null
 
-  const filteredMembers = useMemo(
-    () =>
-      members
-        .filter((member) => {
-          const needle = search.trim().toLocaleLowerCase("fr")
-          const haystack =
-            `${member.name} ${member.email} ${member.role} ${member.phone}`.toLocaleLowerCase(
-              "fr"
-            )
-          return (
-            (!needle || haystack.includes(needle)) &&
-            (roleFilter === "Tous les rôles" || member.role === roleFilter) &&
-            (statusFilter === "Tous les mandats" ||
-              mandateStatus(member, today) === statusFilter)
-          )
-        })
-        .sort((a, b) => a.name.localeCompare(b.name, "fr")),
-    [members, roleFilter, search, statusFilter, today]
-  )
-
-  const active = members.filter(
-    (member) => mandateStatus(member, today) === "En cours"
-  )
-  const substitutes = active.filter(
-    (member) => member.kind === "Suppléant"
-  ).length
-  const expiring = active.filter((member) => {
-    const remaining =
-      new Date(`${member.mandateEnd}T12:00:00Z`).getTime() -
-      new Date(`${today}T12:00:00Z`).getTime()
-    return remaining >= 0 && remaining <= 90 * 24 * 60 * 60 * 1000
-  }).length
-
-  function openCreate() {
-    if (!canManageMembers) return
-    setDetailId(null)
-    setEditingMember(null)
-    setFormVersion((value) => value + 1)
-    setFormOpen(true)
+  function saved(message: string) {
+    setRevision((current) => current + 1)
+    toast.success(message)
   }
 
-  function openEdit(member: CommitteeMemberRecord) {
-    if (!canManageMembers) return
-    setDetailId(null)
-    setEditingMember(member)
-    setFormVersion((value) => value + 1)
-    setFormOpen(true)
+  function showMember(id: string, tab: "identity" | "mandate" = "identity") {
+    setOverlay({ kind: "details", id, tab })
   }
 
-  function saveMember(member: CommitteeMemberRecord): string | null {
-    if (!canManageMembers) return t("Accès non autorisé")
-    const conflict = validateMemberSeat(member, members)
-    if (conflict) return conflict
-    const duplicatedEmail = members.some(
-      (other) =>
-        other.id !== member.id &&
-        other.email.toLowerCase() === member.email.toLowerCase()
-    )
-    if (duplicatedEmail)
-      return t("Cette adresse e-mail est déjà utilisée par un autre membre.")
-    const issue = setMembers((current) =>
-      current.some((item) => item.id === member.id)
-        ? current.map((item) => (item.id === member.id ? member : item))
-        : [...current, member]
-    )
-    return issue ? t(issue) : null
+  function showEdit(member: MemberDto) {
+    setOverlay({ kind: "edit", member })
   }
 
-  function confirmDelete() {
-    if (!canManageMembers) return
-    if (!deleteId) return
-    setMembers((current) => current.filter((member) => member.id !== deleteId))
-    setDeleteId(null)
-    setDetailId(null)
-  }
+  const close = () => setOverlay(null)
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -180,22 +141,37 @@ export function MembersClient() {
             )}
           </p>
         </div>
-        {canManageMembers && (
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 size-4" /> {t("Ajouter un membre")}
+        {canManage && (
+          <Button
+            disabled={seats.length === 0}
+            onClick={() => setOverlay({ kind: "create" })}
+          >
+            <Plus className="me-2 size-4" />
+            {t("Ajouter un membre")}
           </Button>
         )}
       </div>
 
+      {canManage && occupancy.status === "ready" && seats.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t("Créez un siège avant d’ajouter un membre.")}
+        </p>
+      )}
+      {totals.status === "error" && (
+        <CommitteeError error={totals.error} retry={totals.retry} />
+      )}
+      {occupancy.status === "error" && (
+        <CommitteeError error={occupancy.error} retry={occupancy.retry} />
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title={t("Total des membres")}
-          value={members.length}
+          value={totals.status === "ready" ? totals.data.page.total : null}
           icon={Users}
         />
         <StatCard
           title={t("Mandats en cours")}
-          value={active.length}
+          value={active}
           icon={UserCheck}
         />
         <StatCard
@@ -212,12 +188,14 @@ export function MembersClient() {
 
       <div className="flex flex-wrap gap-2">
         <Button
+          aria-pressed={view === "members"}
           variant={view === "members" ? "default" : "outline"}
           onClick={() => setView("members")}
         >
           {t("Annuaire des membres")}
         </Button>
         <Button
+          aria-pressed={view === "seats"}
           variant={view === "seats" ? "default" : "outline"}
           onClick={() => setView("seats")}
         >
@@ -225,232 +203,374 @@ export function MembersClient() {
         </Button>
       </div>
 
-      {view === "members" ? (
-        <Card>
-          <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold">{t("Annuaire du comité")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("{count} membre(s) affiché(s)", {
-                  count: filteredMembers.length,
-                })}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative sm:w-64">
-                <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
-                <Input
-                  className="pl-9"
-                  aria-label={t("Rechercher un membre")}
-                  placeholder={t("Nom, e-mail, fonction...")}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <Select
-                value={roleFilter}
-                onValueChange={(value) => setRoleFilter(value as RoleFilter)}
-              >
-                <SelectTrigger
-                  className="sm:w-48"
-                  aria-label={t("Filtrer par rôle")}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Tous les rôles">
-                    {t("Tous les rôles")}
-                  </SelectItem>
-                  {MEMBER_ROLES.map((role) => (
-                    <SelectItem value={role} key={role}>
-                      {t(role)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select
-                value={statusFilter}
-                onValueChange={(value) =>
-                  setStatusFilter(value as StatusFilter)
-                }
-              >
-                <SelectTrigger
-                  className="sm:w-44"
-                  aria-label={t("Filtrer par mandat")}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(
-                    [
-                      "Tous les mandats",
-                      "En cours",
-                      "À venir",
-                      "Terminé",
-                    ] as const
-                  ).map((status) => (
-                    <SelectItem value={status} key={status}>
-                      {t(status)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("Membre")}</TableHead>
-                  <TableHead>{t("Fonction")}</TableHead>
-                  <TableHead>{t("Siège / qualité")}</TableHead>
-                  <TableHead>{t("Mandat")}</TableHead>
-                  <TableHead>{t("Statut")}</TableHead>
-                  <TableHead className="text-right">{t("Actions")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredMembers.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={6}
-                      className="py-12 text-center text-muted-foreground"
-                    >
-                      {t("Aucun membre ne correspond à ces critères.")}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredMembers.map((member) => {
-                    const seatLabel =
-                      committeeSeats.find((seat) => seat.id === member.seatId)
-                        ?.label ?? "—"
-                    return (
-                      <TableRow key={member.id}>
-                        <TableCell>
-                          <p className="font-medium">{member.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {member.email}
-                          </p>
-                        </TableCell>
-                        <TableCell>{member.role}</TableCell>
-                        <TableCell>
-                          <p>{seatLabel}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {member.kind}
-                          </p>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-xs">
-                          {formatDate(member.mandateStart)} —{" "}
-                          {formatDate(member.mandateEnd)}
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge status={mandateStatus(member, today)} />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              aria-label={t("Voir {name}", {
-                                name: member.name,
-                              })}
-                              title={t("Voir la fiche")}
-                              onClick={() => setDetailId(member.id)}
-                            >
-                              <Eye className="size-4" />
-                            </Button>
-                            {canManageMembers && (
-                              <>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  aria-label={t("Modifier {name}", {
-                                    name: member.name,
-                                  })}
-                                  title={t("Modifier")}
-                                  onClick={() => openEdit(member)}
-                                >
-                                  <Pencil className="size-4" />
-                                </Button>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  aria-label={t("Supprimer {name}", {
-                                    name: member.name,
-                                  })}
-                                  title={t("Supprimer")}
-                                  onClick={() => setDeleteId(member.id)}
-                                >
-                                  <Trash2 className="size-4" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
-      ) : (
+      <div hidden={view !== "members"}>
+        <MemberDirectory
+          seats={seats}
+          revision={revision}
+          onView={showMember}
+          onEdit={canManage ? showEdit : undefined}
+          onDelete={
+            canManage
+              ? (member) => setOverlay({ kind: "delete", member })
+              : undefined
+          }
+        />
+      </div>
+      {view === "seats" && (
         <SeatsPanel
-          members={members}
-          accountId={user?.id ?? "guest"}
-          key={user?.id}
+          canManage={canManage}
+          revision={revision}
+          onMember={showMember}
+          onSaved={saved}
         />
       )}
 
-      {canManageMembers && formOpen && (
-        <MemberForm
-          key={formVersion}
-          open={formOpen}
-          initialMember={editingMember}
-          onOpenChange={setFormOpen}
-          onSave={saveMember}
-        />
-      )}
-      {selected && (
+      {overlay?.kind === "details" && (
         <MemberDetails
-          member={selected}
-          members={members}
-          onClose={() => setDetailId(null)}
-          onEdit={openEdit}
-          canEdit={canManageMembers}
+          id={overlay.id}
+          revision={revision}
+          tab={overlay.tab}
+          onClose={close}
+          onEdit={canManage ? showEdit : undefined}
+          onMandate={
+            canManage && seats.length > 0
+              ? (initial) =>
+                  setOverlay({ kind: "mandate", id: overlay.id, initial })
+              : undefined
+          }
         />
       )}
-
-      {canManageMembers && (
-        <Dialog
-          open={Boolean(toDelete)}
-          onOpenChange={(open) => {
-            if (!open) setDeleteId(null)
+      {canManage && overlay?.kind === "create" && (
+        <MemberForm
+          seats={seats}
+          onClose={close}
+          onSave={async (input) => {
+            await createMember(input)
+            saved(t("Membre ajouté."))
           }}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{t("Supprimer ce membre ?")}</DialogTitle>
-              <DialogDescription>
-                {t(
-                  "{name} sera retiré de l'annuaire, à condition de ne pas être référencé par une réunion, un scrutin ou une action.",
-                  { name: toDelete?.name ?? "" }
-                )}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setDeleteId(null)}>
-                {t("Annuler")}
-              </Button>
-              <Button variant="destructive" onClick={confirmDelete}>
-                {t("Supprimer")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        />
+      )}
+      {canManage && overlay?.kind === "edit" && (
+        <MemberForm
+          member={overlay.member}
+          onClose={close}
+          onSave={async (input) => {
+            await updateMember(overlay.member.id, input)
+            saved(t("Membre modifié."))
+          }}
+        />
+      )}
+      {canManage && overlay?.kind === "delete" && (
+        <CommitteeDialog
+          title={t("Supprimer ce membre ?")}
+          description={t(
+            "{name} et ses mandats seront supprimés si aucune donnée métier ni aucun compte ne les référence.",
+            { name: overlay.member.fullName }
+          )}
+          submitLabel={t("Supprimer")}
+          destructive
+          onClose={close}
+          onSubmit={async () => {
+            await deleteMember(overlay.member.id)
+            saved(t("Membre supprimé."))
+          }}
+        />
+      )}
+      {canManage && overlay?.kind === "mandate" && (
+        <MandateForm
+          seats={seats}
+          initial={overlay.initial}
+          onClose={() => showMember(overlay.id, "mandate")}
+          onSave={async (input) => {
+            if (overlay.initial) await updateMandate(overlay.initial.id, input)
+            else await createMandate(overlay.id, input)
+            saved(t(overlay.initial ? "Mandat modifié." : "Mandat ajouté."))
+          }}
+        />
       )}
     </div>
+  )
+}
+
+function MemberDirectory({
+  seats,
+  revision,
+  onView,
+  onEdit,
+  onDelete,
+}: {
+  seats: SeatDto[]
+  revision: number
+  onView: (id: string) => void
+  onEdit?: (member: MemberDto) => void
+  onDelete?: (member: MemberDto) => void
+}) {
+  const t = useUiText()
+  const [search, setSearch] = useState("")
+  const [filters, setFilters] = useState<MemberFilters>({})
+  const [page, setPage] = useState(1)
+  const q = useDeferredValue(search.trim())
+  const load = useCallback(
+    (signal: AbortSignal) => listMembers({ ...filters, q, page }, signal),
+    [filters, q, page]
+  )
+  const query = useCommitteeQuery(load, revision)
+  const result = query.status === "ready" ? query.data : null
+  const lastPage = result
+    ? Math.max(1, Math.ceil(result.page.total / result.page.size))
+    : null
+
+  useEffect(() => {
+    if (lastPage !== null && page > lastPage) setPage(lastPage)
+  }, [lastPage, page])
+
+  function filter(key: keyof MemberFilters, value: string) {
+    setFilters((current) => ({ ...current, [key]: value || undefined }))
+    setPage(1)
+  }
+
+  return (
+    <Card>
+      <div className="space-y-3 p-4">
+        <div>
+          <h2 className="font-semibold">{t("Annuaire du comité")}</h2>
+          {result && (
+            <p className="text-sm text-muted-foreground">
+              {t("{count} membre(s) affiché(s) sur {total}.", {
+                count: result.data.length,
+                total: result.page.total,
+              })}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              className="ps-9"
+              aria-label={t("Rechercher un membre")}
+              placeholder={t("Nom ou adresse e-mail")}
+              maxLength={100}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(1)
+              }}
+            />
+          </div>
+          <FilterSelect
+            label={t("Filtrer par fonction")}
+            all={t("Toutes les fonctions")}
+            options={Object.entries(functionLabels).map(([key, label]) => [
+              key,
+              t(label),
+            ])}
+            value={filters.function}
+            onChange={(value) => filter("function", value)}
+          />
+          <FilterSelect
+            label={t("Filtrer par mandat")}
+            all={t("Tous les mandats")}
+            options={Object.entries(statusLabels).map(([key, label]) => [
+              key,
+              t(label),
+            ])}
+            value={filters.status}
+            onChange={(value) => filter("status", value)}
+          />
+          <FilterSelect
+            label={t("Filtrer par qualité")}
+            all={t("Toutes les qualités")}
+            options={Object.entries(kindLabels).map(([key, label]) => [
+              key,
+              t(label),
+            ])}
+            value={filters.kind}
+            onChange={(value) => filter("kind", value)}
+          />
+          <FilterSelect
+            label={t("Filtrer par siège")}
+            all={t("Tous les sièges")}
+            options={seats.map((seat) => [seat.id, seat.label])}
+            value={filters.seatId}
+            onChange={(value) => filter("seatId", value)}
+          />
+        </div>
+      </div>
+      {query.status === "loading" && <CommitteeLoading />}
+      {query.status === "error" && (
+        <div className="px-4 pb-4">
+          <CommitteeError error={query.error} retry={query.retry} />
+        </div>
+      )}
+      {result && (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("Membre")}</TableHead>
+                <TableHead>{t("Fonction")}</TableHead>
+                <TableHead>{t("Siège / qualité")}</TableHead>
+                <TableHead>{t("Mandat")}</TableHead>
+                <TableHead>{t("Statut")}</TableHead>
+                <TableHead className="text-end">{t("Actions")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {result.data.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={6}
+                    className="py-12 text-center text-muted-foreground"
+                  >
+                    {t("Aucun membre ne correspond à ces critères.")}
+                  </TableCell>
+                </TableRow>
+              )}
+              {result.data.map((member) => {
+                const mandate = member.matchingMandate ?? member.currentMandate
+                return (
+                  <TableRow key={member.id}>
+                    <TableCell>
+                      <p className="font-medium">{member.fullName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {member.email}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      {mandate ? t(functionLabels[mandate.function]) : "—"}
+                    </TableCell>
+                    <TableCell>
+                      {mandate ? (
+                        <>
+                          <p>{mandate.seatLabel}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {t(kindLabels[mandate.kind])}
+                          </p>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">
+                      {mandate
+                        ? [
+                            formatDate(mandate.startDate),
+                            formatDate(mandate.endDate),
+                          ].join(" — ")
+                        : "—"}
+                    </TableCell>
+                    <TableCell>
+                      {mandate ? (
+                        <StatusBadge status={mandate.status} />
+                      ) : (
+                        <Badge variant="secondary">
+                          {t("Sans mandat en cours")}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={t("Voir {name}", {
+                            name: member.fullName,
+                          })}
+                          onClick={() => onView(member.id)}
+                        >
+                          <Eye className="size-4" />
+                        </Button>
+                        {onEdit && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={t("Modifier {name}", {
+                              name: member.fullName,
+                            })}
+                            onClick={() => onEdit(member)}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                        )}
+                        {onDelete && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={t("Supprimer {name}", {
+                              name: member.fullName,
+                            })}
+                            onClick={() => onDelete(member)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+          {lastPage !== null && lastPage > 1 && (
+            <div className="flex flex-wrap items-center justify-end gap-3 p-4 text-sm">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                {t("Précédent")}
+              </Button>
+              <span>
+                {t("Page {page} sur {total}", { page, total: lastPage })}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page >= lastPage}
+                onClick={() => setPage(page + 1)}
+              >
+                {t("Suivant")}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </Card>
+  )
+}
+
+function FilterSelect({
+  label,
+  all,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  all: string
+  options: [string, string][]
+  value?: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <Select
+      value={value ?? "all"}
+      onValueChange={(value) => onChange(value === "all" ? "" : value)}
+    >
+      <SelectTrigger aria-label={label} className="w-full sm:w-auto">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{all}</SelectItem>
+        {options.map(([key, label]) => (
+          <SelectItem key={key} value={key}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -460,7 +580,7 @@ function StatCard({
   icon: Icon,
 }: {
   title: string
-  value: number
+  value: number | null
   icon: LucideIcon
 }) {
   return (
@@ -469,7 +589,7 @@ function StatCard({
         <Icon className="size-8 shrink-0 text-muted-foreground" />
         <div>
           <p className="text-sm text-muted-foreground">{title}</p>
-          <p className="text-2xl font-semibold">{value}</p>
+          <p className="text-2xl font-semibold">{value ?? "—"}</p>
         </div>
       </CardContent>
     </Card>
