@@ -7,11 +7,14 @@ const BASE_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 } as const
 
+export type PageMetadata = { number: number; size: number; total: number }
+
 type ResponseOptions = {
   status?: number
   requestId: string
   setCookies?: readonly string[]
   headers?: Readonly<Record<string, string>>
+  page?: PageMetadata
 }
 
 function buildHeaders(options: ResponseOptions, json: boolean) {
@@ -28,7 +31,8 @@ function buildHeaders(options: ResponseOptions, json: boolean) {
 
 /** Réponse de succès : `{ "data": ... }`. */
 export function jsonResponse(data: unknown, options: ResponseOptions) {
-  return new Response(JSON.stringify({ data }), {
+  const body = options.page ? { data, page: options.page } : { data }
+  return new Response(JSON.stringify(body), {
     status: options.status ?? 200,
     headers: buildHeaders(options, true),
   })

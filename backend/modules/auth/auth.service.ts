@@ -76,12 +76,13 @@ export async function signIn(
   const { token, tokenHash } = generateSessionToken()
   const expiresAt = computeSessionExpiry()
 
-  // Sous verrou : revérifier compte, état et hash avant de créer la session.
+  // Sous verrou : revérifier compte, état et identifiants avant de créer la session.
   const created = await runInCommitteeTransaction(async (tx) => {
     const fresh = await repository.findAccountForSessionCreation(tx, account.id)
     if (
       !fresh ||
       !fresh.isActive ||
+      fresh.email !== input.email ||
       fresh.passwordHash !== account.passwordHash
     ) {
       return null
