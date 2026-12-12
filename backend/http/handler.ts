@@ -1,6 +1,7 @@
 import type { ZodType, ZodTypeDef } from "zod"
 import type { Actor } from "../modules/auth/auth.dto"
 import type { Capability } from "../modules/auth/permissions"
+import type { PageMetadata } from "./response"
 
 import { getEnv } from "../config/env"
 import { requireActor } from "../modules/auth/auth.service"
@@ -22,6 +23,7 @@ export type HandlerResult = {
   /** 200 par défaut si `data` est présent, 204 sinon. */
   status?: number
   data?: unknown
+  page?: PageMetadata
   setCookies?: readonly string[]
 }
 
@@ -160,6 +162,7 @@ function build<TBody, TContext extends BaseContext<TBody>>({
         status: result.status ?? 200,
         requestId,
         setCookies: result.setCookies,
+        page: result.page,
       })
     } catch (error) {
       // Session invalide présentée par le navigateur : on efface le cookie devenu inutile.
