@@ -1,6 +1,8 @@
 import type {
+  AgendaNoticeDto,
   AgendaProposalDto,
   CreateAgendaProposalInput,
+  ListAgendaProposalsQuery,
   ReviewAgendaProposalInput,
   UpdateAgendaProposalInput,
 } from "@backend/modules/agenda/agenda.dto"
@@ -19,14 +21,24 @@ const proposalPath = (id: string) =>
 
 export function listMeetingProposals(
   meetingId: string,
-  page: number,
+  { page, status, q }: Pick<ListAgendaProposalsQuery, "page" | "status" | "q">,
   signal?: AbortSignal
 ) {
   const params = new URLSearchParams({ meetingId, page: String(page) })
+  if (status) params.set("status", status)
+  if (q) params.set("q", q)
   return apiPageRequest<AgendaProposalDto>(`/agenda-proposals?${params}`, {
     signal,
   })
 }
+
+export const getMeetingProposal = (id: string, signal?: AbortSignal) =>
+  apiRequest<AgendaProposalDto>(proposalPath(id), { signal })
+
+export const listAgendaNotices = (page: number, signal?: AbortSignal) =>
+  apiPageRequest<AgendaNoticeDto>(`/agenda-proposals/inbox?page=${page}`, {
+    signal,
+  })
 
 export const getOfficialMeetingAgenda = (
   meetingId: string,

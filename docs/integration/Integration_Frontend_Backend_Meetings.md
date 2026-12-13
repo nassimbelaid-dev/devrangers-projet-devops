@@ -1,5 +1,7 @@
 # Intégration frontend-backend des réunions
 
+L’entrée **Ordres du jour** et les avis de propositions sont désormais documentés dans [l’intégration Agenda](Integration_Frontend_Backend_Agenda.md). Le tableau de bord et les autres modules suivent leur périmètre décrit ci-dessous.
+
 ## A. Analyse initiale
 
 Le frontend enregistrait les réunions, invitations, présences, changements d’état et événements d’audit dans le store de démonstration du navigateur. Les filtres, le calendrier, les propositions, les scrutins, les actions et les PV utilisaient des identifiants courts tels que `r2`. Le backend fournissait déjà dix opérations sur les réunions, des opérations d’agenda, des DTO Zod, une autorisation par capacité, des transactions Prisma et des écritures persistantes dans les notifications et l’audit. Il n’exposait aucune lecture des notifications reçues. Les réunions et mandats du seed avaient déjà des UUID stables.
@@ -44,7 +46,7 @@ La liste utilise des bornes de dates inclusives et une recherche par titre, lieu
 | Replanification après convocation | Changement de date, heures, salle ou composition. Union des anciens et nouveaux participants, comptes actifs (MET-26) | Titre et description seuls suivent le contrat V1 et n’envoient pas d’avis. Le prototype était plus large |
 | Annulation et conservation historique | Changement d’état. Avis ciblé sur les comptes actifs ayant réellement reçu une convocation, y compris si leur participation a depuis été retirée (spécification Réunions, écritures et historique, et matrice §4.2) | Une notification de simple révision ne vaut pas convocation. Le lien d’un ancien invité reste soumis à la visibilité actuelle |
 | Proposition et lecture de l’ordre du jour | Les invités avec `agenda.readProposals` lisent aussi les propositions des collègues. Les autres lecteurs voient l’agenda validé | La fiche API masquait auparavant ces propositions aux membres. Correction alignée sur la matrice |
-| Auteur peut modifier ou retirer. Président valide, rejette avec motif et ordonne | Réunion planifiée, contrôle d’auteur et de rôle sur le serveur, contrôle de la permutation intégrale | Le bouton prototype « Réexaminer » n’a pas de transition V1 pour un point déjà traité. L’auteur peut reproposer un point rejeté. Réexamen direct par la présidence à arbitrer |
+| Auteur peut modifier ou retirer. Président valide, rejette avec motif et ordonne | Réunion planifiée, contrôle d’auteur et de rôle sur le serveur, contrôle de la permutation intégrale | L’édition d’un point rejeté conserve son statut. La resoumission et le réexamen direct restent à arbitrer |
 | Le président démarre seulement avec un participant et un point approuvé | Contrôles serveur 409, verrou de réunion, horodatage et audit | Les actions de préparation restent gelées après démarrage |
 | Trois valeurs de présence et saisie groupée | `null` non renseigné, `true` présent et `false` absent. Modification réservée à la présidence et au secrétariat pendant la séance | L’API renvoie les états effectifs après écriture |
 | Le titulaire présent représente son siège. Un suppléant présent le représente en son absence | Calcul serveur à partir des mandats de participation valables à la date, un représentant par siège | Le client affiche le résultat officiel, y compris en consultation historique |
@@ -107,7 +109,7 @@ Aucun fichier supprimé. Les mutations locales n’alimentent plus les écrans R
 1. Ouvrir **Réunions** pour consulter la liste ou le calendrier, rechercher par titre, lieu ou description et filtrer par statut. L’URL inclut l’UUID lorsque la fiche est ouverte.
 2. Avec le secrétariat, remplir **Nouvelle réunion**, puis **Participants**. Choisir les titulaires et suppléants du jour. Une modification de date et de composition est envoyée dans le même PATCH. Le formulaire utilise PUT lorsque seule la composition a changé.
 3. Ouvrir la fiche et **Envoyer les convocations**. Les participants disposant d’un compte actif retrouvent l’avis dans **Notifications → Convocations et avis des réunions**.
-4. Ouvrir **Ordre du jour → Ouvrir l’ordre du jour** pour préparer la séance. Le président valide, rejette et réordonne. Les propositions rejetées peuvent être corrigées par leur auteur.
+4. Ouvrir **Ordre du jour → Ouvrir l’ordre du jour** pour préparer la séance. Le président valide, rejette et réordonne. Les propositions rejetées peuvent être corrigées par leur auteur et conservent leur statut.
 5. Avec la présidence, démarrer, puis renseigner les présences seul ou avec le secrétariat. Les cartes identifient les représentants des sièges. La clôture est bloquée tant qu’un scrutin réel est ouvert.
 6. Les réponses de mutation rafraîchissent la fiche et invalident la liste, le calendrier ou l’agenda concerné. Le tableau de bord et les avis relisent leurs projections à l’ouverture. Les données métier proviennent de PostgreSQL entre sessions. Les écrans prévoient chargement, état vide, retour d’erreur, confirmation et désactivation des commandes pendant l’envoi.
 
@@ -197,10 +199,10 @@ Utiliser une base de recette, deux sessions de navigateur distinctes si deux rô
   - Étapes — Nadia ouvre la fiche et **Ordre du jour**, propose `Travaux QA`, description `Évaluation des livrables`. Sara ouvre le même lien. L’archiviste essaie le lien avant clôture
   - Résultat à vérifier — Sara voit le point proposé et l’auteur, sans commande de modification. L’archiviste reçoit 404. SQL donne `PROPOSED` rattaché à l’UUID
 
-- [ ] **MEETING-09 Rejet et nouvelle soumission**
+- [ ] **MEETING-09 Rejet et modification du contenu**
   - Préparation et rôle — Point du 08, président puis Nadia
   - Étapes — En présidence, cliquer **Rejeter**, saisir `Ajouter un calendrier`. Avec Nadia, lire le motif, modifier la description en `Livrables et calendrier de février`
-  - Résultat à vérifier — Le rejet est enregistré avec motif. La correction de l’auteur remet le point à l’état proposé
+  - Résultat à vérifier — Le rejet et son motif sont enregistrés. La correction de l’auteur conserve le statut rejeté
 
 - [ ] **MEETING-10 Retrait, validation et permutation**
   - Préparation et rôle — Fiche 03, Nadia puis président

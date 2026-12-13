@@ -21,6 +21,7 @@ import {
   deleteAgendaProposalRecord,
   findActiveAccountIdByMemberId,
   findActivePresidentAccountIds,
+  findAgendaNotices,
   findApprovedProposalIdsForMeeting,
   findMeetingForAgendaLock,
   findNextApprovedSortOrder,
@@ -28,7 +29,6 @@ import {
   findProposalForMutation,
   findVisibleAgendaProposalById,
   findVisibleAgendaProposals,
-  findVisibleMeeting,
   insertAgendaAuditEvent,
   insertAgendaNotifications,
   insertAgendaProposal,
@@ -73,12 +73,13 @@ export async function getOfficialAgenda(
 ): Promise<AgendaProposalDto[]> {
   requireCapability(actor, "agenda.readValidated")
 
-  const meeting = await findVisibleMeeting(prisma, actor, meetingId)
-  if (!meeting) {
-    throw Errors.notFound("Réunion introuvable")
-  }
-
-  return findOfficialAgendaByMeeting(prisma, meetingId)
+  return prisma.$transaction(
+    async (tx) => {
+      await assertMeetingAccessibleInTx(tx, actor, meetingId)
+      return findOfficialAgendaByMeeting(tx, meetingId)
+    },
+    { isolationLevel: "RepeatableRead" }
+  )
 }
 
 export async function listAgendaProposals(
@@ -87,21 +88,21 @@ export async function listAgendaProposals(
 ) {
   requireCapability(actor, "agenda.readValidated")
 
-  const meeting = await findVisibleMeeting(prisma, actor, query.meetingId)
-  if (!meeting) {
-    throw Errors.notFound("Réunion introuvable")
-  }
-
   const canReadAllProposals = hasCapability(actor.role, "agenda.readProposals")
 
-  const { total, rows } = await findVisibleAgendaProposals(prisma, {
-    meetingId: query.meetingId,
-    canReadAllProposals,
-    status: query.status,
-    q: query.q,
-    page: query.page,
-    pageSize: query.pageSize,
-  })
+  const { total, rows } = await prisma.$transaction(
+    async (tx) => {
+      await assertMeetingAccessibleInTx(tx, actor, query.meetingId)
+      return findVisibleAgendaProposals(tx, {
+        ...query,
+        canReadAllProposals,
+        authorMemberId: hasCapability(actor.role, "agenda.propose")
+          ? actor.member?.id
+          : undefined,
+      })
+    },
+    { isolationLevel: "RepeatableRead" }
+  )
 
   return {
     data: rows,
@@ -111,6 +112,16 @@ export async function listAgendaProposals(
       total,
     },
   }
+}
+
+export function listAgendaNotices(actor: Actor, page: number) {
+  requireCapability(actor, "notifications.self")
+  return prisma.$transaction(
+    (tx) => findAgendaNotices(tx, actor.accountId, page),
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  )
 }
 
 export async function getAgendaProposal(

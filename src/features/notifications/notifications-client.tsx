@@ -32,10 +32,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useUiText } from "../ui-text"
-import { MeetingNotices } from "./meeting-notices"
 import { NotificationDetails } from "./notification-details"
 import { NotificationIcon } from "./notification-icon"
 import { NotificationSimulator } from "./notification-simulator"
+import { PersonalNotices } from "./personal-notices"
 import {
   categoryLabels,
   createDemoNotification,
@@ -191,7 +191,8 @@ export function NotificationsClient() {
         </Button>
       </header>
 
-      <MeetingNotices locale={locale} />
+      <PersonalNotices locale={locale} scope="meetings" />
+      <PersonalNotices locale={locale} scope="agenda" />
 
       <section
         aria-label={t("Résumé des notifications")}

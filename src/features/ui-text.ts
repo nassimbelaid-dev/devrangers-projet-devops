@@ -2406,6 +2406,54 @@ Object.assign(translations.ar, {
     "لا توجد ولاية سارية في تاريخ الاجتماع للأعضاء التاليين {names}.",
 })
 
+Object.assign(translations.en, {
+  "Avis d’ordre du jour": "Agenda notices",
+  "Aucun avis d’ordre du jour.": "No agenda notices.",
+  "Voir la proposition": "View proposal",
+  "Choisir une réunion": "Select a meeting",
+  "Réunions précédentes": "Previous meetings",
+  "Réunions suivantes": "Next meetings",
+  "Aucune réunion accessible.": "No accessible meetings.",
+  "Ce lien d’ordre du jour est invalide.": "This agenda link is invalid.",
+  "Le retrait est bloqué par une référence métier.":
+    "This proposal is referenced and cannot be withdrawn.",
+  "Le dépôt de pièces jointes nécessite le service de fichiers.":
+    "Uploading attachments requires the file service.",
+  "Le téléchargement nécessite le service de fichiers.":
+    "Downloading attachments requires the file service.",
+  "La modification du contenu conserve le statut rejeté.":
+    "Editing the content leaves the proposal rejected.",
+  "Le titre est obligatoire.": "A title is required.",
+  "Réunion introuvable": "Meeting not found",
+  "Point d'ordre du jour introuvable": "Agenda item not found",
+  "Cette proposition a déjà fait l'objet d'une décision":
+    "This proposal has already been reviewed.",
+})
+
+Object.assign(translations.ar, {
+  "Avis d’ordre du jour": "إشعارات جدول الأعمال",
+  "Aucun avis d’ordre du jour.": "لا توجد إشعارات لجدول الأعمال.",
+  "Voir la proposition": "عرض المقترح",
+  "Choisir une réunion": "اختر اجتماعًا",
+  "Réunions précédentes": "الاجتماعات السابقة",
+  "Réunions suivantes": "الاجتماعات التالية",
+  "Aucune réunion accessible.": "لا توجد اجتماعات متاحة.",
+  "Ce lien d’ordre du jour est invalide.": "رابط جدول الأعمال غير صالح.",
+  "Le retrait est bloqué par une référence métier.":
+    "لا يمكن سحب المقترح لارتباطه ببيانات أخرى.",
+  "Le dépôt de pièces jointes nécessite le service de fichiers.":
+    "يتطلب رفع المرفقات خدمة الملفات.",
+  "Le téléchargement nécessite le service de fichiers.":
+    "يتطلب تنزيل المرفقات خدمة الملفات.",
+  "La modification du contenu conserve le statut rejeté.":
+    "يبقى المقترح مرفوضًا بعد تعديل محتواه.",
+  "Le titre est obligatoire.": "العنوان مطلوب.",
+  "Réunion introuvable": "الاجتماع غير موجود",
+  "Point d'ordre du jour introuvable": "بند جدول الأعمال غير موجود",
+  "Cette proposition a déjà fait l'objet d'une décision":
+    "تمت مراجعة هذا المقترح من قبل.",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

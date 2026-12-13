@@ -4,6 +4,7 @@ import { useCallback, useState } from "react"
 import Link from "next/link"
 import { useUiText } from "@/features/ui-text"
 
+import { listAgendaNotices } from "@/lib/api/meeting-agenda"
 import { listMeetingNotices } from "@/lib/api/meetings"
 
 import { useApiQuery } from "@/hooks/use-api-query"
@@ -11,18 +12,34 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ApiFeedback } from "@/components/auth/api-feedback"
 
-export function MeetingNotices({ locale }: { locale: string }) {
+export function PersonalNotices({
+  locale,
+  scope,
+}: {
+  locale: string
+  scope: "meetings" | "agenda"
+}) {
   const t = useUiText()
   const [page, setPage] = useState(1)
+  const isAgenda = scope === "agenda"
   const load = useCallback(
-    (signal: AbortSignal) => listMeetingNotices(page, signal),
-    [page]
+    (signal: AbortSignal) =>
+      isAgenda
+        ? listAgendaNotices(page, signal)
+        : listMeetingNotices(page, signal),
+    [isAgenda, page]
   )
   const query = useApiQuery(load)
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Convocations et avis des réunions")}</CardTitle>
+        <CardTitle>
+          {t(
+            isAgenda
+              ? "Avis d’ordre du jour"
+              : "Convocations et avis des réunions"
+          )}
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {query.status === "loading" && (
@@ -37,7 +54,11 @@ export function MeetingNotices({ locale }: { locale: string }) {
           <>
             {!query.data.data.length && (
               <p className="text-sm text-muted-foreground">
-                {t("Aucun avis de réunion.")}
+                {t(
+                  isAgenda
+                    ? "Aucun avis d’ordre du jour."
+                    : "Aucun avis de réunion."
+                )}
               </p>
             )}
             {query.data.data.map((notice) => (
@@ -57,9 +78,15 @@ export function MeetingNotices({ locale }: { locale: string }) {
                 {notice.targetId && (
                   <Link
                     className="text-primary underline"
-                    href={`/${locale}/meetings?meeting=${notice.targetId}`}
+                    href={
+                      isAgenda
+                        ? `/${locale}/agenda?proposal=${notice.targetId}`
+                        : `/${locale}/meetings?meeting=${notice.targetId}`
+                    }
                   >
-                    {t("Détails de la réunion")}
+                    {t(
+                      isAgenda ? "Voir la proposition" : "Détails de la réunion"
+                    )}
                   </Link>
                 )}
               </article>

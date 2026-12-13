@@ -4,7 +4,10 @@ import test from "node:test"
 import { ApiError } from "../src/lib/api/client"
 import {
   createMeetingProposal,
+  editMeetingProposal,
+  getMeetingProposal,
   getOfficialMeetingAgenda,
+  listAgendaNotices,
   listMeetingProposals,
   reorderMeetingAgenda,
   reviewMeetingProposal,
@@ -133,9 +136,16 @@ test("agenda contextualisé : les requêtes gardent les UUID de la réunion et d
   const calls = t.mock.method(globalThis, "fetch", async () =>
     Response.json({ data: [], page: { number: 1, size: 25, total: 0 } })
   )
-  await listMeetingProposals("meeting", 1)
+  await listMeetingProposals("meeting", {
+    page: 2,
+    status: "REJECTED",
+    q: "Sujet & bilan",
+  })
   await getOfficialMeetingAgenda("meeting")
+  await getMeetingProposal("proposal")
+  await listAgendaNotices(1)
   await createMeetingProposal("meeting", { title: "Sujet" })
+  await editMeetingProposal("proposal", { title: "Texte corrigé" })
   await reviewMeetingProposal("proposal", {
     decision: "REJECTED",
     reviewNote: "Motif",
@@ -148,9 +158,12 @@ test("agenda contextualisé : les requêtes gardent les UUID de la réunion et d
   assert.deepEqual(
     calls.mock.calls.map((call) => (call.arguments as unknown as [string])[0]),
     [
-      "/api/v1/agenda-proposals?meetingId=meeting&page=1",
+      "/api/v1/agenda-proposals?meetingId=meeting&page=2&status=REJECTED&q=Sujet+%26+bilan",
       "/api/v1/meetings/meeting/agenda",
+      "/api/v1/agenda-proposals/proposal",
+      "/api/v1/agenda-proposals/inbox?page=1",
       "/api/v1/meetings/meeting/agenda-proposals",
+      "/api/v1/agenda-proposals/proposal",
       "/api/v1/agenda-proposals/proposal/review",
       "/api/v1/meetings/meeting/agenda/order",
       "/api/v1/agenda-proposals/proposal",
