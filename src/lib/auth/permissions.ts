@@ -73,7 +73,6 @@ const actions: Record<string, Partial<Record<Permission, Capability>>> = {
   users: {
     create: "accounts.administer",
     edit: "accounts.administer",
-    delete: "accounts.administer",
     manageUsers: "accounts.administer",
     manageRoles: "accounts.administer",
   },
@@ -139,5 +138,13 @@ const roleLabels: Record<DemoRole, string> = {
   archivist: "Responsable des archives",
   member: "Membre du comité",
 }
+
+export const sessionRoles = {
+  ADMIN: "admin",
+  PRESIDENT: "president",
+  SECRETARY: "secretary",
+  ARCHIVIST: "archivist",
+  MEMBER: "member",
+} as const
 
 export const getRoleLabel = (role: DemoRole) => roleLabels[role]

@@ -13,7 +13,11 @@ import { getSessionUser } from "@/lib/api/auth"
 import { ApiError } from "@/lib/api/client"
 import { hasPermission, moduleForPath } from "@/lib/auth/permissions"
 import { signInPath } from "@/lib/auth/redirect"
-import { setSessionUser, useAuth } from "@/lib/auth/session"
+import {
+  setSessionUser,
+  subscribeSessionCheck,
+  useAuth,
+} from "@/lib/auth/session"
 import { clearLegacyAuth } from "@/lib/demo-account-store"
 
 import { Button } from "@/components/ui/button"
@@ -42,6 +46,7 @@ export function AuthGuard({
     setReady(true)
     let disposed = false
     let pending = false
+    let checkAgain = false
     async function verify() {
       if (disposed || pending || document.visibilityState === "hidden") return
       pending = true
@@ -72,8 +77,16 @@ export function AuthGuard({
         setUnavailable(true)
       } finally {
         pending = false
+        if (checkAgain) {
+          checkAgain = false
+          void verify()
+        }
       }
     }
+    const unsubscribe = subscribeSessionCheck(() => {
+      if (pending) checkAgain = true
+      else void verify()
+    })
     check.current = verify
     window.addEventListener("focus", verify)
     window.addEventListener("pageshow", verify)
@@ -82,6 +95,7 @@ export function AuthGuard({
     return () => {
       disposed = true
       check.current = () => {}
+      unsubscribe()
       window.removeEventListener("focus", verify)
       window.removeEventListener("pageshow", verify)
       document.removeEventListener("visibilitychange", verify)

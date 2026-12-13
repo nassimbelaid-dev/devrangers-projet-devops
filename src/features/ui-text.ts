@@ -2175,6 +2175,131 @@ Object.assign(translations.ar, {
   "Siège introuvable.": "المقعد غير موجود.",
 })
 
+Object.assign(translations.en, {
+  Administration: "Administration",
+  Prénom: "First name",
+  Nom: "Last name",
+  Rôle: "Role",
+  "Comptes et rôles": "Accounts and roles",
+  "Comptes ({count})": "Accounts ({count})",
+  "Gérez les comptes, leurs rôles et leur accès au comité.":
+    "Manage accounts, their roles and access to the committee.",
+  Actif: "Active",
+  Désactivé: "Disabled",
+  Activer: "Activate",
+  Désactiver: "Deactivate",
+  "Activer {email}": "Activate {email}",
+  "Désactiver {email}": "Deactivate {email}",
+  "Aucun compte à afficher.": "No accounts to display.",
+  "Modifier le compte": "Edit account",
+  "Ajouter un compte": "Add account",
+  "Désactiver le compte ?": "Deactivate this account?",
+  "Réactiver le compte ?": "Reactivate this account?",
+  "Les sessions de ce compte seront révoquées.":
+    "This account’s sessions will be revoked.",
+  "Le compte pourra ouvrir une nouvelle session.":
+    "The account will be able to sign in again.",
+  "Compte créé.": "Account created.",
+  "Compte modifié.": "Account updated.",
+  "Compte désactivé.": "Account deactivated.",
+  "Compte réactivé.": "Account reactivated.",
+  "Renseignez le prénom et le nom.": "Enter the first and last name.",
+  "Ce rôle exige un membre associé.": "This role requires a linked member.",
+  "Mot de passe initial": "Initial password",
+  "Au moins 8 caractères hors espaces périphériques.":
+    "At least 8 characters after removing leading and trailing spaces.",
+  "Le mot de passe doit avoir au moins 8 caractères hors espaces périphériques et au plus 1 024 octets.":
+    "The password must have at least 8 characters after trimming and be at most 1,024 bytes.",
+  "Aucune modification à enregistrer.": "No changes to save.",
+  "Cette modification révoquera vos sessions. Vous devrez vous reconnecter.":
+    "This change will revoke your sessions. You will need to sign in again.",
+  "Membre associé (facultatif)": "Linked member (optional)",
+  "Aucun membre associé": "No linked member",
+  "Choisir un membre": "Select a member",
+  "Vos informations complémentaires sont disponibles à chaque connexion.":
+    "Your additional information is available whenever you sign in.",
+  "Enseignant-chercheur": "Lecturer and researcher",
+  "Nom du département": "Department name",
+  "Le service est momentanément indisponible.":
+    "The service is temporarily unavailable.",
+  "Réessayez dans {seconds} s.": "Try again in {seconds} seconds.",
+  "Cet e-mail est déjà utilisé.": "This email is already in use.",
+  "Ce membre est déjà rattaché à un compte.":
+    "This member is already linked to an account.",
+  "Au moins un administrateur actif doit subsister.":
+    "At least one administrator must remain active.",
+  "Compte introuvable.": "Account not found.",
+  "Membre introuvable.": "Member not found.",
+  "Service momentanément saturé.": "The service is temporarily busy.",
+  "Réponse inattendue du service.": "Unexpected service response.",
+  "Corps JSON mal formé.": "Invalid JSON body.",
+  "Corps de requête trop volumineux.": "The request body is too large.",
+  "Content-Type attendu : application/json.":
+    "Expected Content-Type: application/json.",
+})
+
+Object.assign(translations.ar, {
+  Administration: "الإدارة",
+  Administrateur: "مسؤول",
+  Prénom: "الاسم الأول",
+  Nom: "اسم العائلة",
+  Rôle: "الدور",
+  "Numéro de téléphone": "رقم الهاتف",
+  "Comptes et rôles": "الحسابات والأدوار",
+  "Comptes ({count})": "الحسابات ({count})",
+  "Gérez les comptes, leurs rôles et leur accès au comité.":
+    "أدر الحسابات وأدوارها ووصولها إلى اللجنة.",
+  Actif: "نشط",
+  Désactivé: "معطّل",
+  Activer: "تفعيل",
+  Désactiver: "تعطيل",
+  "Activer {email}": "تفعيل {email}",
+  "Désactiver {email}": "تعطيل {email}",
+  "Aucun compte à afficher.": "لا توجد حسابات لعرضها.",
+  "Modifier le compte": "تعديل الحساب",
+  "Ajouter un compte": "إضافة حساب",
+  "Désactiver le compte ?": "هل تريد تعطيل الحساب؟",
+  "Réactiver le compte ?": "هل تريد إعادة تفعيل الحساب؟",
+  "Les sessions de ce compte seront révoquées.": "سيتم إلغاء جلسات هذا الحساب.",
+  "Le compte pourra ouvrir une nouvelle session.":
+    "سيتمكن الحساب من تسجيل الدخول مجددًا.",
+  "Compte créé.": "تم إنشاء الحساب.",
+  "Compte modifié.": "تم تعديل الحساب.",
+  "Compte désactivé.": "تم تعطيل الحساب.",
+  "Compte réactivé.": "تمت إعادة تفعيل الحساب.",
+  "Renseignez le prénom et le nom.": "أدخل الاسم الأول واسم العائلة.",
+  "Ce rôle exige un membre associé.": "يتطلب هذا الدور عضوًا مرتبطًا.",
+  "Mot de passe initial": "كلمة المرور الأولية",
+  "Au moins 8 caractères hors espaces périphériques.":
+    "ثمانية أحرف على الأقل بعد استبعاد المسافات في البداية والنهاية.",
+  "Le mot de passe doit avoir au moins 8 caractères hors espaces périphériques et au plus 1 024 octets.":
+    "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل بعد إزالة المسافات الطرفية وألا تتجاوز 1024 بايت.",
+  "Aucune modification à enregistrer.": "لا توجد تغييرات للحفظ.",
+  "Cette modification révoquera vos sessions. Vous devrez vous reconnecter.":
+    "سيؤدي هذا التغيير إلى إلغاء جلساتك. ستحتاج إلى تسجيل الدخول مجددًا.",
+  "Membre associé (facultatif)": "العضو المرتبط (اختياري)",
+  "Aucun membre associé": "لا يوجد عضو مرتبط",
+  "Choisir un membre": "اختر عضوًا",
+  "Vos informations complémentaires sont disponibles à chaque connexion.":
+    "تتوفر معلوماتك الإضافية عند كل تسجيل دخول.",
+  "Enseignant-chercheur": "أستاذ باحث",
+  "Nom du département": "اسم القسم",
+  "Le service est momentanément indisponible.": "الخدمة غير متاحة مؤقتًا.",
+  "Réessayez dans {seconds} s.": "حاول مرة أخرى بعد {seconds} ثانية.",
+  "Cet e-mail est déjà utilisé.": "هذا البريد الإلكتروني مستخدم بالفعل.",
+  "Ce membre est déjà rattaché à un compte.": "هذا العضو مرتبط بحساب بالفعل.",
+  "Au moins un administrateur actif doit subsister.":
+    "يجب أن يبقى مسؤول واحد على الأقل نشطًا.",
+  "Compte introuvable.": "الحساب غير موجود.",
+  "Membre introuvable.": "العضو غير موجود.",
+  "Service momentanément saturé.": "الخدمة مشغولة مؤقتًا.",
+  "Réponse inattendue du service.": "استجابة غير متوقعة من الخدمة.",
+  "Corps JSON mal formé.": "محتوى JSON غير صالح.",
+  "Corps de requête trop volumineux.": "محتوى الطلب كبير جدًا.",
+  "Content-Type attendu : application/json.":
+    "نوع المحتوى المتوقع هو application/json.",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

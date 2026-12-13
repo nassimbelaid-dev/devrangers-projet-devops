@@ -29,7 +29,7 @@ export function CommitteeShell({
   return (
     <div className="committee-ui" data-module={module}>
       <div className="committee-ui__content">
-        {module !== "members" && <CommitteeFeedback />}
+        {module !== "members" && module !== "profile" && <CommitteeFeedback />}
         {children}
       </div>
     </div>

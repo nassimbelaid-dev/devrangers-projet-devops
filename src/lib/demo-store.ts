@@ -28,11 +28,7 @@ import type { DemoState, WorkflowAction } from "./demo-business"
 
 import { hasPermission } from "@/lib/auth/permissions"
 import { getCurrentUser, useAuth } from "@/lib/auth/session"
-import {
-  demoAccountId,
-  getDemoAccounts,
-  syncDemoAccountSeats,
-} from "@/lib/demo-account-store"
+import { demoAccountId, getDemoAccounts } from "@/lib/demo-account-store"
 
 import { auditBusinessChange } from "./demo-audit"
 import {
@@ -374,16 +370,6 @@ export function mutateDemoCollection<K extends keyof DemoState>(
         ] as DemoState[K])
       : updated
   const result = applyDemoChange(current, key, proposed, recipients)
-  if (
-    !result.error &&
-    key === "members" &&
-    !syncDemoAccountSeats(updated as DemoState["members"])
-  ) {
-    feedback =
-      "Les correspondances entre les comptes et les membres n'ont pas pu être synchronisées."
-    notify()
-    return feedback
-  }
   feedback = result.error ?? ""
   if (!Object.is(current, result.state) || result.error) {
     const before = current

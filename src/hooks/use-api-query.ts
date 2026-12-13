@@ -8,7 +8,7 @@ type QueryResult<T> =
   | { status: "error"; error: unknown }
   | { status: "ready"; data: T }
 
-export function useCommitteeQuery<T>(load: Loader<T>, revision: number) {
+export function useApiQuery<T>(load: Loader<T>, revision = 0) {
   const [attempt, setAttempt] = useState(0)
   const [response, setResponse] = useState<{
     load: Loader<T>

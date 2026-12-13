@@ -8,6 +8,7 @@ import type { SeatDto } from "@/lib/api/committee"
 
 import { createSeat, listSeats, updateSeat } from "@/lib/api/committee"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -19,7 +20,6 @@ import {
   CommitteeLoading,
   functionLabels,
 } from "./committee-display"
-import { useCommitteeQuery } from "./use-committee-query"
 import { formatDate, todayIso } from "./utils"
 
 export function SeatsPanel({
@@ -40,7 +40,7 @@ export function SeatsPanel({
     (signal: AbortSignal) => listSeats(asOf || undefined, signal),
     [asOf]
   )
-  const query = useCommitteeQuery(load, revision)
+  const query = useApiQuery(load, revision)
   const seats = query.status === "ready" ? query.data : []
   const occupied = seats.filter(
     (seat) => seat.titular || seat.substitute

@@ -7,6 +7,7 @@ import type { MandateDto, MemberDto } from "@/lib/api/committee"
 
 import { getMember } from "@/lib/api/committee"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,7 +26,6 @@ import {
   functionLabels,
   kindLabels,
 } from "./committee-display"
-import { useCommitteeQuery } from "./use-committee-query"
 import { formatDate } from "./utils"
 
 export function MemberDetails({
@@ -45,7 +45,7 @@ export function MemberDetails({
 }) {
   const t = useUiText()
   const load = useCallback((signal: AbortSignal) => getMember(id, signal), [id])
-  const query = useCommitteeQuery(load, revision)
+  const query = useApiQuery(load, revision)
   const member = query.status === "ready" ? query.data : null
   const mandate = member?.currentMandate
   const account = member?.account

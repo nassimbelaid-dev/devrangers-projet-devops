@@ -84,7 +84,7 @@ for (const [name, route] of pages) {
 }
 
 // Ces tests portent sur les contrôles existants, sans réécriture des modules.
-test("profil : identité réelle et préférences conservées après rechargement", async ({
+test("profil : identité réelle et informations persistées après rechargement", async ({
   page,
 }) => {
   await page.goto(`/${lang}/profile`)
@@ -94,14 +94,24 @@ test("profil : identité réelle et préférences conservées après rechargemen
     "secretaire@comite.test"
   )
   await expect(page.locator("#profile-email")).toHaveAttribute("readonly", "")
-  await page.locator("#profile-phone").fill("0550000000")
+  const input = page.locator("#profile-phone")
+  await expect(input).toBeEnabled()
+  const phone =
+    (await input.inputValue()) === "0550000000" ? "0550000001" : "0550000000"
+  await input.fill(phone)
+  const patch = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/me/profile") &&
+      response.request().method() === "PATCH"
+  )
   await page.getByRole("button", { name: /Enregistrer/i }).click()
+  expect((await patch).status()).toBe(200)
   await expect(
     page.getByText(/informations ont été enregistrées/i)
   ).toBeVisible()
   await page.reload()
   await expect(page.locator("#profile-first-name")).toHaveValue("Lina")
-  await expect(page.locator("#profile-phone")).toHaveValue("0550000000")
+  await expect(input).toHaveValue(phone)
 })
 
 test("notifications : compteur navbar lié au centre", async ({ page }) => {

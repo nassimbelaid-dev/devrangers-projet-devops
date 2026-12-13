@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useState } from "react"
 import { useUiText } from "@/features/ui-text"
 import {
   BriefcaseBusiness,
@@ -13,157 +13,101 @@ import {
   UserRound,
 } from "lucide-react"
 
+import type { PatchProfileInput, ProfileDto } from "@/lib/api/profile"
+import type { AuthUser } from "@/lib/auth/permissions"
 import type { FormEvent } from "react"
 
+import { getProfile, updateProfile } from "@/lib/api/profile"
 import { getRoleLabel } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
-import { demoAccounts } from "@/lib/demo-accounts"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 
-const STORAGE_KEY = "devrangers:profil:v2"
-
-type Profile = {
-  firstName: string
-  lastName: string
-  email: string
-  phone: string
-  position: string
-  department: string
-  bio: string
+const emptyProfile: ProfileDto = {
+  phone: null,
+  position: null,
+  department: null,
+  bio: null,
 }
+const fields = ["phone", "position", "department", "bio"] as const
+type ProfileField = (typeof fields)[number]
+type Draft = Record<ProfileField, string>
 
-const emptyProfile: Profile = {
-  firstName: "",
-  lastName: "",
-  email: "",
-  phone: "",
-  position: "",
-  department: "Département d’informatique",
-  bio: "",
-}
-
-const profileKeys = ["phone", "position", "department", "bio"] as const
-
-type LocalProfileKey = (typeof profileKeys)[number]
-
-function parseProfile(value: string | null): Profile | null {
-  if (!value) return null
-  try {
-    const json: unknown = JSON.parse(value)
-    if (!json || typeof json !== "object" || Array.isArray(json)) return null
-    const record = json as Record<string, unknown>
-    const sanitized = { ...emptyProfile }
-    for (const key of profileKeys) {
-      if (typeof record[key] === "string")
-        sanitized[key] = (record[key] as string).slice(0, 500)
-    }
-    return sanitized
-  } catch {
-    return null
+function toDraft(profile: ProfileDto): Draft {
+  return {
+    phone: profile.phone ?? "",
+    position: profile.position ?? "",
+    department: profile.department ?? "",
+    bio: profile.bio ?? "",
   }
 }
 
 export function ProfileClient() {
-  const t = useUiText()
   const { user } = useAuth()
-  const accountProfile = useMemo<Profile>(
-    () => ({
-      ...emptyProfile,
-      firstName: user?.firstName ?? "",
-      lastName: user?.lastName ?? "",
-      email: user?.email ?? "",
-    }),
-    [user?.firstName, user?.lastName, user?.email]
-  )
-  const storageKey = `${STORAGE_KEY}:${user?.id ?? "guest"}`
-  const legacyId = demoAccounts.find(
-    (account) => account.seedAccountId === user?.id
-  )?.id
-  const legacyKey = legacyId ? STORAGE_KEY + ":" + legacyId : null
-  const [profile, setProfile] = useState<Profile>(accountProfile)
-  const [savedProfile, setSavedProfile] = useState<Profile>(accountProfile)
+  return user ? <PersonalProfile key={user.id} user={user} /> : null
+}
+
+function PersonalProfile({ user }: { user: AuthUser }) {
+  const t = useUiText()
+  const query = useApiQuery(getProfile)
+  const [persisted, setPersisted] = useState<ProfileDto>()
+  const [draft, setDraft] = useState<Draft>()
   const [feedback, setFeedback] = useState("")
-  const [loaded, setLoaded] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const saved = persisted ?? (query.status === "ready" ? query.data : undefined)
+  const baseline = toDraft(saved ?? emptyProfile)
+  const profile = draft ?? baseline
+  const dirty = Boolean(
+    saved && fields.some((key) => profile[key] !== baseline[key])
+  )
+  const displayName =
+    `${user.firstName} ${user.lastName}`.trim() || t("Votre profil")
+  const initials =
+    [user.firstName, user.lastName]
+      .map((name) => name.trim().charAt(0))
+      .join("")
+      .toLocaleUpperCase() || "CS"
 
-  useEffect(() => {
-    try {
-      const local = parseProfile(
-        window.localStorage.getItem(storageKey) ??
-          (legacyKey ? window.localStorage.getItem(legacyKey) : null)
-      )
-
-      if (local) {
-        const merged = {
-          ...local,
-          firstName: accountProfile.firstName,
-          lastName: accountProfile.lastName,
-          email: accountProfile.email,
-        }
-        setProfile(merged)
-        setSavedProfile(merged)
-      } else {
-        setProfile(accountProfile)
-        setSavedProfile(accountProfile)
-      }
-    } catch {
-      setFeedback("Le stockage local n’est pas disponible dans ce navigateur.")
-    }
-
-    setLoaded(true)
-  }, [storageKey, legacyKey, accountProfile])
-
-  const displayName = useMemo(() => {
-    const full = `${profile.firstName.trim()} ${profile.lastName.trim()}`.trim()
-    return full || t("Votre profil")
-  }, [profile.firstName, profile.lastName, t])
-
-  const initials = useMemo(() => {
-    const chars = [
-      profile.firstName.trim().charAt(0),
-      profile.lastName.trim().charAt(0),
-    ]
-    return chars.filter(Boolean).join("").toLocaleUpperCase("fr") || "CS"
-  }, [profile.firstName, profile.lastName])
-
-  const dirty = profileKeys.some((key) => profile[key] !== savedProfile[key])
-
-  function update(key: LocalProfileKey, value: string) {
-    setProfile((prev) => ({ ...prev, [key]: value }))
+  function update(key: ProfileField, value: string) {
+    setDraft((current) => ({ ...(current ?? baseline), [key]: value }))
     setFeedback("")
+  }
+
+  async function persist(changes: PatchProfileInput, success: string) {
+    if (!saved || pending) return
+    setPending(true)
+    setFeedback("")
+    setError(undefined)
+    try {
+      const result = await updateProfile(changes)
+      setPersisted(result)
+      setDraft(undefined)
+      setFeedback(success)
+    } catch (error) {
+      setError(error)
+    } finally {
+      setPending(false)
+    }
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const preferences = Object.fromEntries(
-      profileKeys.map((key) => [key, profile[key].trim()])
-    )
-    const cleaned = { ...accountProfile, ...preferences }
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(preferences))
-      if (legacyKey) window.localStorage.removeItem(legacyKey)
-      setProfile(cleaned)
-      setSavedProfile(cleaned)
-      setFeedback("Vos informations ont été enregistrées.")
-    } catch {
-      setFeedback("Impossible d’enregistrer le profil dans ce navigateur.")
+    const changes: PatchProfileInput = {}
+    for (const key of fields) {
+      if (profile[key] === baseline[key]) continue
+      const value = profile[key].trim() ? profile[key] : null
+      if (value !== saved?.[key]) changes[key] = value
     }
-  }
-
-  function reset() {
-    try {
-      window.localStorage.removeItem(storageKey)
-      if (legacyKey) window.localStorage.removeItem(legacyKey)
-      setProfile(accountProfile)
-      setSavedProfile(accountProfile)
-      setFeedback("Le profil a été réinitialisé.")
-    } catch {
-      setFeedback("Impossible de réinitialiser le profil dans ce navigateur.")
-    }
+    if (Object.keys(changes).length)
+      void persist(changes, "Vos informations ont été enregistrées.")
+    else setDraft(undefined)
   }
 
   return (
@@ -195,12 +139,12 @@ export function ProfileClient() {
                 {displayName}
               </h2>
               <p className="break-words text-sm text-muted-foreground">
-                {user && t(getRoleLabel(user.role))}
+                {t(getRoleLabel(user.role))}
               </p>
             </div>
-            {user?.member && (
+            {user.member && (
               <p className="text-sm text-muted-foreground">
-                {t("Membre associé")} ? {user.member.fullName}
+                {t("Membre associé")} · {user.member.fullName}
               </p>
             )}
             <div className="space-y-4 border-t border-border/60 pt-5 text-sm">
@@ -210,7 +154,7 @@ export function ProfileClient() {
                   aria-hidden="true"
                 />
                 <span className="break-all text-muted-foreground">
-                  {profile.email || t("E-mail non renseigné")}
+                  {user.email || t("E-mail non renseigné")}
                 </span>
               </div>
               <div className="flex min-w-0 items-start gap-3">
@@ -219,7 +163,7 @@ export function ProfileClient() {
                   aria-hidden="true"
                 />
                 <span className="break-words text-muted-foreground">
-                  {profile.phone || t("Téléphone non renseigné")}
+                  {saved?.phone || t("Téléphone non renseigné")}
                 </span>
               </div>
               <div className="flex min-w-0 items-start gap-3">
@@ -228,7 +172,7 @@ export function ProfileClient() {
                   aria-hidden="true"
                 />
                 <span className="break-words text-muted-foreground">
-                  {profile.department || t("Département non renseigné")}
+                  {saved?.department || t("Département non renseigné")}
                 </span>
               </div>
             </div>
@@ -248,95 +192,110 @@ export function ProfileClient() {
             </CardTitle>
             <p className="text-sm text-muted-foreground">
               {t(
-                "Les informations complémentaires sont enregistrées dans ce navigateur."
+                "Vos informations complémentaires sont disponibles à chaque connexion."
               )}
             </p>
           </CardHeader>
           <CardContent className="px-5 pb-7 sm:px-8 sm:pb-8">
-            <form className="space-y-7" onSubmit={save}>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="profile-first-name">{t("Prénom")}</Label>
-                  <Input
-                    id="profile-first-name"
-                    autoComplete="given-name"
-                    maxLength={80}
-                    value={profile.firstName}
-                    readOnly
-                    placeholder={t("Votre prénom")}
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="profile-last-name">{t("Nom")}</Label>
-                  <Input
-                    id="profile-last-name"
-                    autoComplete="family-name"
-                    maxLength={80}
-                    value={profile.lastName}
-                    readOnly
-                    placeholder={t("Votre nom")}
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="profile-email">{t("Adresse e-mail")}</Label>
-                  <Input
-                    id="profile-email"
-                    type="email"
-                    autoComplete="email"
-                    maxLength={150}
-                    value={profile.email}
-                    readOnly
-                    placeholder="prenom.nom@exemple.dz"
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="profile-phone">{t("Téléphone")}</Label>
-                  <Input
-                    id="profile-phone"
-                    type="tel"
-                    autoComplete="tel"
-                    maxLength={30}
-                    value={profile.phone}
-                    onChange={(e) => update("phone", e.target.value)}
-                    placeholder={t("Numéro de téléphone")}
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="profile-position">
-                    {t("Fonction ou poste")}
-                  </Label>
-                  <Input
-                    id="profile-position"
-                    maxLength={100}
-                    value={profile.position}
-                    onChange={(e) => update("position", e.target.value)}
-                    placeholder="Ex. Enseignant-chercheur"
-                  />
-                </div>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor="profile-department">{t("Département")}</Label>
-                  <Input
-                    id="profile-department"
-                    maxLength={150}
-                    value={profile.department}
-                    onChange={(e) => update("department", e.target.value)}
-                    placeholder={t("Département d'informatique")}
-                  />
-                </div>
+            {query.status === "loading" && (
+              <p role="status" className="mb-4 text-sm text-muted-foreground">
+                {t("Chargement…")}
+              </p>
+            )}
+            {query.status === "error" && (
+              <div className="mb-4">
+                <ApiFeedback error={query.error} retry={query.retry} />
               </div>
+            )}
+            <form className="space-y-7" onSubmit={save} aria-busy={pending}>
+              <fieldset
+                disabled={!saved || pending}
+                className="min-w-0 space-y-7"
+              >
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="profile-first-name">{t("Prénom")}</Label>
+                    <Input
+                      id="profile-first-name"
+                      autoComplete="given-name"
+                      value={user.firstName}
+                      readOnly
+                      placeholder={t("Votre prénom")}
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="profile-last-name">{t("Nom")}</Label>
+                    <Input
+                      id="profile-last-name"
+                      autoComplete="family-name"
+                      value={user.lastName}
+                      readOnly
+                      placeholder={t("Votre nom")}
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="profile-email">{t("Adresse e-mail")}</Label>
+                    <Input
+                      id="profile-email"
+                      type="email"
+                      autoComplete="email"
+                      value={user.email}
+                      readOnly
+                      placeholder="prenom.nom@exemple.dz"
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="profile-phone">{t("Téléphone")}</Label>
+                    <Input
+                      id="profile-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      maxLength={30}
+                      value={profile.phone}
+                      onChange={(e) => update("phone", e.target.value)}
+                      placeholder={t("Numéro de téléphone")}
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="profile-position">
+                      {t("Fonction ou poste")}
+                    </Label>
+                    <Input
+                      id="profile-position"
+                      maxLength={100}
+                      value={profile.position}
+                      onChange={(e) => update("position", e.target.value)}
+                      placeholder={t("Enseignant-chercheur")}
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <Label htmlFor="profile-department">
+                      {t("Département")}
+                    </Label>
+                    <Input
+                      id="profile-department"
+                      maxLength={150}
+                      value={profile.department}
+                      onChange={(e) => update("department", e.target.value)}
+                      placeholder={t("Nom du département")}
+                    />
+                  </div>
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="profile-bio">{t("Présentation")}</Label>
-                <Textarea
-                  id="profile-bio"
-                  rows={4}
-                  maxLength={500}
-                  value={profile.bio}
-                  onChange={(e) => update("bio", e.target.value)}
-                  placeholder={t("Quelques informations complémentaires…")}
-                  className="resize-y"
-                />
-              </div>
+                <div className="space-y-2">
+                  <Label htmlFor="profile-bio">{t("Présentation")}</Label>
+                  <Textarea
+                    id="profile-bio"
+                    rows={4}
+                    maxLength={500}
+                    value={profile.bio}
+                    onChange={(e) => update("bio", e.target.value)}
+                    placeholder={t("Quelques informations complémentaires…")}
+                    className="resize-y"
+                  />
+                </div>
+              </fieldset>
+              {error !== undefined && <ApiFeedback error={error} />}
 
               <div className="flex flex-col gap-3 border-t border-border/60 pt-6 sm:flex-row sm:items-center sm:justify-between">
                 <p
@@ -354,7 +313,7 @@ export function ProfileClient() {
                     </>
                   ) : dirty ? (
                     t("Modifications non enregistrées")
-                  ) : loaded ? (
+                  ) : saved ? (
                     t("Informations à jour")
                   ) : (
                     ""
@@ -364,7 +323,13 @@ export function ProfileClient() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={reset}
+                    disabled={!saved || pending}
+                    onClick={() =>
+                      void persist(
+                        emptyProfile,
+                        "Le profil a été réinitialisé."
+                      )
+                    }
                     className="gap-2"
                   >
                     <RotateCcw className="size-4" aria-hidden="true" />
@@ -372,10 +337,11 @@ export function ProfileClient() {
                   </Button>
                   <Button
                     type="submit"
+                    disabled={!dirty || pending}
                     className="gap-2 bg-indigo-600 text-white hover:bg-indigo-700"
                   >
                     <Save className="size-4" aria-hidden="true" />
-                    {t("Enregistrer")}
+                    {t(pending ? "Opération en cours…" : "Enregistrer")}
                   </Button>
                 </div>
               </div>
