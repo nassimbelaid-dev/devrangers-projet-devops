@@ -115,17 +115,17 @@ test("profil : identité réelle et informations persistées après rechargement
 })
 
 test("notifications : compteur navbar lié au centre", async ({ page }) => {
-  await page.goto(`/${lang}/meetings?meeting=r2`)
-  page.once("dialog", (confirmation) => confirmation.accept())
-  await page.getByRole("button", { name: "Envoyer les convocations" }).click()
-  await expect(
-    page.getByRole("button", { name: "Renvoyer les convocations" })
-  ).toBeVisible()
   await page.goto(`/${lang}/notifications`)
+  await page.getByRole("button", { name: "Créer une notification" }).click()
+  await page.getByRole("button", { name: "Ajouter l'exemple" }).click()
   const bell = page
     .locator('button[aria-label^="Notifications,"]:visible')
     .first()
   await expect(bell).toBeVisible()
+  await expect(bell).toHaveAttribute(
+    "aria-label",
+    /Notifications, [1-9]\d* non lue/
+  )
   await bell.click()
   const popup = page.getByRole("dialog")
   const markRead = popup.getByRole("button", { name: "Tout marquer comme lu" })
@@ -341,8 +341,31 @@ test("audit : contrôle direct pour les cinq rôles et les deux qualités de mem
   ).toBeVisible()
 })
 
-test("annulation avec confirmation, audit et persistance", async ({ page }) => {
-  await page.goto("/fr/meetings?meeting=r2")
+test("annulation avec confirmation, convocation et persistance", async ({
+  page,
+}) => {
+  const origin = new URL(page.url()).origin
+  const seatsResponse = await page.request.get("/api/v1/seats?asOf=2027-01-15")
+  expect(seatsResponse.ok()).toBeTruthy()
+  const { data: seats } = await seatsResponse.json()
+  const seat = seats.find(
+    (item: { label: string }) => item.label === "Siège 03"
+  )
+  const title = `Annulation QA ${randomUUID().slice(0, 8)}`
+  const created = await page.request.post("/api/v1/meetings", {
+    headers: { Origin: origin },
+    data: {
+      title,
+      meetingDate: "2027-01-15",
+      startTime: "14:00",
+      endTime: "15:00",
+      location: "Salle QA",
+      memberIds: [seat.substitute.memberId],
+    },
+  })
+  expect(created.status()).toBe(201)
+  const { data: entity } = await created.json()
+  await page.goto(`/fr/meetings?meeting=${entity.id}`)
   const meeting = page.getByRole("dialog")
   await expect(meeting).toBeVisible()
   page.once("dialog", (confirmation) => confirmation.dismiss())
@@ -365,20 +388,115 @@ test("annulation avec confirmation, audit et persistance", async ({ page }) => {
   ).toHaveCount(0)
   await page.reload()
   await expect(
-    page.getByRole("dialog").getByText("Annulée", { exact: true })
+    meeting
+      .getByRole("tabpanel", { name: "Informations" })
+      .getByText("Annulée", { exact: true })
   ).toBeVisible()
   await signIn(page, "sara", "fr", "/notifications")
-  await expect(page.getByText("Réunion annulée", { exact: true })).toBeVisible()
-  await signIn(page, "admin", "fr", "/audit")
   await expect(
-    page.getByRole("heading", { name: "Journal d’audit" })
-  ).toBeVisible()
-  await page.locator("#audit-query").fill("r2")
-  await expect(
-    page.getByRole("row").filter({ hasText: "Annuler" })
+    page.getByText(`Réunion annulée : ${title}`, { exact: true })
   ).toBeVisible()
   await page.reload()
   await expect(
-    page.getByRole("row").filter({ hasText: "Annuler" })
+    page.getByText(`Réunion annulée : ${title}`, { exact: true })
   ).toBeVisible()
+})
+
+test("réunions : planification, agenda réel, représentation et clôture", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const title = `Cycle réunion QA ${randomUUID().slice(0, 8)}`
+  await page.goto("/fr/meetings")
+  await page.getByRole("button", { name: "Nouvelle réunion" }).click()
+  await page.locator("#meeting-title").fill(title)
+  await page.locator("#meeting-date").fill("2027-02-10")
+  await page.locator("#meeting-location").fill("Salle QA")
+  await page.getByRole("tab", { name: /Participants/ }).click()
+  await page.getByRole("checkbox", { name: /Nadia Bouzid/ }).check()
+  await page.getByRole("checkbox", { name: /Sara Bensaïd/ }).check()
+  const create = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/meetings") &&
+      response.request().method() === "POST"
+  )
+  await page.getByRole("button", { name: "Créer la réunion" }).click()
+  const created = await create
+  expect(created.status()).toBe(201)
+  const { data: meeting } = await created.json()
+  const route = `/meetings?meeting=${meeting.id}`
+  const agendaRoute = `/agenda?meeting=${meeting.id}`
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("heading", { name: title })).toBeVisible()
+  await dialog
+    .getByRole("button", { name: "Fermer", exact: true })
+    .last()
+    .click()
+  await page
+    .getByRole("textbox", { name: "Rechercher une réunion" })
+    .fill(title)
+  const row = page.getByRole("row").filter({ hasText: title })
+  await expect(row.getByText("Planifiée", { exact: true })).toBeVisible()
+  await row.getByRole("button", { name: `Voir ${title}` }).click()
+  await dialog.getByRole("tab", { name: /Ordre du jour/ }).click()
+  await dialog.getByRole("link", { name: "Ouvrir l’ordre du jour" }).click()
+  await page.getByRole("button", { name: "Proposer un point" }).click()
+  await page.locator("#meeting-agenda-title").fill("Proposition QA")
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Enregistrer" })
+    .click()
+  await expect(
+    page.getByRole("heading", { name: "Proposition QA", exact: true })
+  ).toBeVisible()
+  await signIn(page, "sara", "fr", agendaRoute)
+  await expect(
+    page.getByRole("heading", { name: "Proposition QA", exact: true })
+  ).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Valider", exact: true })
+  ).toHaveCount(0)
+  await signIn(page, "president", "fr", route)
+  page.once("dialog", (confirmation) => confirmation.accept())
+  await dialog.getByRole("button", { name: "Démarrer la réunion" }).click()
+  await expect(dialog.getByRole("alert")).toContainText(
+    "point d'ordre du jour approuvé"
+  )
+  await page.goto(`/fr${agendaRoute}`)
+  await page.getByRole("button", { name: "Valider", exact: true }).click()
+  await expect(
+    page
+      .getByRole("heading", { name: "1. Proposition QA", exact: true })
+      .first()
+  ).toBeVisible()
+  await page.goto(`/fr${route}`)
+  page.once("dialog", (confirmation) => confirmation.accept())
+  await dialog.getByRole("button", { name: "Démarrer la réunion" }).click()
+  await expect(
+    dialog.getByRole("button", { name: "Clôturer la réunion" })
+  ).toBeVisible()
+  await dialog.getByRole("tab", { name: /Participants/ }).click()
+  await dialog.getByRole("button", { name: "Marquer tous présents" }).click()
+  const titular = dialog
+    .locator("div.rounded-lg.border.p-3")
+    .filter({ hasText: "Nadia Bouzid" })
+  const alternate = dialog
+    .locator("div.rounded-lg.border.p-3")
+    .filter({ hasText: "Sara Bensaïd" })
+  await expect(titular.getByText("Représente le siège")).toBeVisible()
+  await expect(alternate.getByText("Représente le siège")).toHaveCount(0)
+  await titular.getByRole("button", { name: "Absent", exact: true }).click()
+  await expect(alternate.getByText("Représente le siège")).toBeVisible()
+  page.once("dialog", (confirmation) => confirmation.accept())
+  await dialog.getByRole("button", { name: "Clôturer la réunion" }).click()
+  await expect(dialog.locator('[aria-current="step"]')).toContainText(
+    "Clôturée"
+  )
+  await expect(
+    dialog.getByRole("button", { name: "Marquer tous présents" })
+  ).toHaveCount(0)
+  await page.reload()
+  await expect(dialog.locator('[aria-current="step"]')).toContainText(
+    "Clôturée"
+  )
 })

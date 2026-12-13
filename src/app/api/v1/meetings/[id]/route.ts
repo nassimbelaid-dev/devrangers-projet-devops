@@ -9,7 +9,7 @@ import {
   updateMeeting,
 } from "@backend/modules/meetings/meetings.service"
 
-export const GET = protectedHandler({}, async ({ params, actor }) => {
+const handleGET = protectedHandler({}, async ({ params, actor }) => {
   const id = meetingIdSchema.parse(params.id)
   const meeting = await getMeeting(actor, id)
   return {
@@ -18,7 +18,7 @@ export const GET = protectedHandler({}, async ({ params, actor }) => {
   }
 })
 
-export const PATCH = protectedHandler(
+const handlePATCH = protectedHandler(
   { capability: "meetings.manage", body: updateMeetingSchema },
   async ({ params, actor, body }) => {
     const id = meetingIdSchema.parse(params.id)
@@ -29,3 +29,17 @@ export const PATCH = protectedHandler(
     }
   }
 )
+
+export function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handleGET(request, context)
+}
+
+export function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePATCH(request, context)
+}

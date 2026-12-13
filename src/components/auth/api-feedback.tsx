@@ -11,9 +11,11 @@ import { Button } from "@/components/ui/button"
 export function ApiFeedback({
   error,
   retry,
+  message: localizedMessage,
 }: {
   error: unknown
   retry?: () => void
+  message?: string
 }) {
   const t = useUiText()
   const apiError = error instanceof ApiError ? error : null
@@ -33,7 +35,7 @@ export function ApiFeedback({
       role="alert"
       className="space-y-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive"
     >
-      <p>{t(message)}</p>
+      <p>{localizedMessage ?? t(message)}</p>
       {retryAfter > 0 && Number.isSafeInteger(retryAfter) && (
         <p>{t("Réessayez dans {seconds} s.", { seconds: retryAfter })}</p>
       )}

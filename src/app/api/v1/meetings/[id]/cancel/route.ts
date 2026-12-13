@@ -3,7 +3,7 @@ import { protectedHandler } from "@backend/http/handler"
 import { meetingIdSchema } from "@backend/modules/meetings/meetings.dto"
 import { cancelMeeting } from "@backend/modules/meetings/meetings.service"
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { capability: "meetings.manage" },
   async ({ params, actor }) => {
     const id = meetingIdSchema.parse(params.id)
@@ -14,3 +14,10 @@ export const POST = protectedHandler(
     }
   }
 )
+
+export function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePOST(request, context)
+}

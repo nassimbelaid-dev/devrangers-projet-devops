@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma"
 
 import { runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
+import { revalidateActor } from "../auth/auth.service"
 import { hasCapability, requireCapability } from "../auth/permissions"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
 import {
@@ -144,6 +145,7 @@ export async function createAgendaProposal(
   const authorMemberId = requireLinkedMemberId(actor)
 
   return runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     await assertMeetingAccessibleInTx(tx, actor, meetingId)
 
     const meeting = await findMeetingForAgendaLock(tx, meetingId)
@@ -205,6 +207,7 @@ export async function updateAgendaProposal(
   const actorMemberId = requireLinkedMemberId(actor)
 
   return runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     const proposal = await findProposalForMutation(tx, proposalId)
     if (!proposal) {
       throw Errors.notFound("Point d'ordre du jour introuvable")
@@ -260,6 +263,7 @@ export async function reviewAgendaProposal(
   const reviewerMemberId = requireLinkedMemberId(actor)
 
   return runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     const proposal = await findProposalForMutation(tx, proposalId)
     if (!proposal) {
       throw Errors.notFound("Point d'ordre du jour introuvable")
@@ -351,6 +355,7 @@ export async function reorderOfficialAgenda(
   requireLinkedMemberId(actor)
 
   return runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     await assertMeetingAccessibleInTx(tx, actor, meetingId)
 
     const meeting = await findMeetingForAgendaLock(tx, meetingId)
@@ -404,6 +409,7 @@ export async function deleteAgendaProposal(
   const actorMemberId = requireLinkedMemberId(actor)
 
   await runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     const proposal = await findProposalForMutation(tx, proposalId)
     if (!proposal) {
       throw Errors.notFound("Point d'ordre du jour introuvable")

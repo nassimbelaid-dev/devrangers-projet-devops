@@ -37,11 +37,11 @@ const MeetingErrors = {
       "Aucun participant ne dispose d'un compte utilisateur actif à convoquer."
     ),
 
-  mandateNotApplicable: (memberIds: readonly string[]) =>
+  mandateNotApplicable: (memberNames: readonly string[]) =>
     new AppError(
       422,
       "MANDATE_NOT_APPLICABLE",
-      `Aucun mandat valide à la date de la réunion pour : ${memberIds.join(", ")}.`
+      `Aucun mandat valide à la date de la réunion pour : ${memberNames.join(", ")}.`
     ),
 }
 
@@ -61,7 +61,7 @@ async function resolveParticipantsMandates(
 
   const existingMembers = await tx.member.findMany({
     where: { id: { in: [...memberIds] } },
-    select: { id: true },
+    select: { id: true, fullName: true },
   })
   if (existingMembers.length !== memberIds.length) {
     throw Errors.validation("Un ou plusieurs membres sont introuvables.")
@@ -80,7 +80,12 @@ async function resolveParticipantsMandates(
   }
 
   if (invalidMembers.length > 0) {
-    throw MeetingErrors.mandateNotApplicable(invalidMembers)
+    const invalidIds = new Set(invalidMembers)
+    throw MeetingErrors.mandateNotApplicable(
+      existingMembers
+        .filter(({ id }) => invalidIds.has(id))
+        .map(({ fullName }) => fullName)
+    )
   }
 
   return resolved
@@ -108,14 +113,18 @@ export async function listMeetings(
   actor: Actor,
   query: ListMeetingsQuery
 ): Promise<Paginated<MeetingSummaryDto>> {
-  const { total, rows } = await repository.findVisibleMeetings(readDb, actor, {
-    from: query.from,
-    to: query.to,
-    status: query.status,
-    q: query.q,
-    page: query.page,
-    pageSize: query.pageSize,
-  })
+  const { total, rows } = await readDb.$transaction(
+    (tx) =>
+      repository.findVisibleMeetings(tx, actor, {
+        from: query.from,
+        to: query.to,
+        status: query.status,
+        q: query.q,
+        page: query.page,
+        pageSize: query.pageSize,
+      }),
+    { isolationLevel: "RepeatableRead" }
+  )
 
   return {
     data: rows,
@@ -131,11 +140,22 @@ export async function getMeeting(
   actor: Actor,
   id: string
 ): Promise<MeetingDetailDto> {
-  const detail = await repository.findVisibleMeetingDetail(readDb, actor, id)
+  const detail = await readDb.$transaction(
+    (tx) => repository.findVisibleMeetingDetail(tx, actor, id),
+    { isolationLevel: "RepeatableRead" }
+  )
   if (!detail) {
     throw Errors.notFound()
   }
   return detail
+}
+
+export function listMeetingNotices(actor: Actor, page: number) {
+  requireCapability(actor, "notifications.self")
+  return readDb.$transaction(
+    (tx) => repository.findMeetingNotices(tx, actor.accountId, page),
+    { isolationLevel: "RepeatableRead" }
+  )
 }
 
 /* -------------------------------- Planification & Édition ------------------- */
@@ -288,7 +308,7 @@ export async function updateMeeting(
         preview: `Nouvelle planification le ${nextDate} de ${nextStart} à ${nextEnd} (${nextLocation}).`,
         detail: `La réunion "${nextTitle}" a été mise à jour : ${nextDate}, ${nextStart} - ${nextEnd}, lieu : ${nextLocation}.`,
         context: `${nextDate} · ${nextStart}-${nextEnd}`,
-        dedupePrefix: `meeting:${id}:updated:${new Date().toISOString()}`,
+        dedupePrefix: `meeting:${id}:updated:${crypto.randomUUID()}`,
         meetingId: id,
       })
     }
@@ -369,7 +389,7 @@ export async function replaceParticipants(
         preview: `La liste des participants de la réunion du ${meetingDate} a été mise à jour.`,
         detail: `La composition des participants pour "${existing.title}" (${meetingDate}, ${start}-${end}) a été modifiée.`,
         context: `${meetingDate} · ${start}-${end}`,
-        dedupePrefix: `meeting:${id}:participants:${new Date().toISOString()}`,
+        dedupePrefix: `meeting:${id}:participants:${crypto.randomUUID()}`,
         meetingId: id,
       })
     }
@@ -434,7 +454,7 @@ export async function sendInvitations(
       preview: `Vous êtes convoqué(e) le ${meetingDate} de ${start} à ${end} (${existing.location}).`,
       detail: `Convocation officielle à la réunion "${existing.title}" prévue le ${meetingDate} de ${start} à ${end}, salle : ${existing.location}.`,
       context: `${meetingDate} · ${start}-${end}`,
-      dedupePrefix: `meeting:${id}:convocation:${now.toISOString()}`,
+      dedupePrefix: `meeting:${id}:convocation:${crypto.randomUUID()}`,
       meetingId: id,
     })
 
@@ -499,6 +519,11 @@ export async function updateAttendance(
         effectiveChanges,
         now
       )
+      const removed = await repository.removeIneligibleOpenVotes(
+        tx,
+        id,
+        existing.meetingDate
+      )
 
       await repository.insertAuditEvent(tx, {
         actorAccountId: freshActor.accountId,
@@ -506,6 +531,7 @@ export async function updateAttendance(
         entityId: id,
         details: {
           updatedCount: effectiveChanges.length,
+          invalidatedVotesCount: removed.count,
         },
       })
     }

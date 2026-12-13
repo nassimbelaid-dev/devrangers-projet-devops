@@ -2300,6 +2300,112 @@ Object.assign(translations.ar, {
     "نوع المحتوى المتوقع هو application/json.",
 })
 
+Object.assign(translations.en, {
+  "Seules les réunions planifiées peuvent être modifiées.":
+    "Only scheduled meetings can be edited.",
+  "Choisissez la date de la réunion pour afficher les membres éligibles.":
+    "Select the meeting date to see eligible members.",
+  "Mandat hors période": "Mandate outside the meeting date",
+  "Réunion planifiée.": "Meeting scheduled.",
+  "Réunion modifiée.": "Meeting updated.",
+  "Présences enregistrées.": "Attendance saved.",
+  "Le démarrage exige au moins un participant et un point validé.":
+    "At least one participant and one approved item are required to start.",
+  "Représente le siège": "Represents the seat",
+  "La rédaction et la signature du PV de cette réunion nécessitent le module PV connecté.":
+    "Drafting and signing minutes for this meeting require the connected minutes module.",
+  "Détails de la réunion": "Meeting details",
+  "Ordre du jour mis à jour.": "Agenda updated.",
+  "Convocations et avis des réunions": "Meeting invitations and notices",
+  "Aucun avis de réunion.": "No meeting notices.",
+  "Boîte de réception de démonstration": "Demo inbox",
+  "Journal de démonstration. Les événements des réunions réelles sont enregistrés côté serveur.":
+    "Demo log. Real meeting events are recorded on the server.",
+  "Agenda de démonstration": "Demo agenda",
+  "Ouvrir les réunions": "Open meetings",
+  "Le lien concerne une réunion de démonstration sans équivalent dans la base.":
+    "This link points to a demo meeting with no matching database record.",
+  "Aucun participant ne dispose d'un compte utilisateur actif à convoquer.":
+    "None of the participants has an active account to invite.",
+  "Impossible de démarrer une réunion sans participant.":
+    "A meeting cannot start without a participant.",
+  "Impossible de démarrer une réunion sans au moins un point d'ordre du jour approuvé.":
+    "A meeting cannot start without an approved agenda item.",
+  "Impossible de clôturer la séance tant qu'un scrutin lié est encore ouvert.":
+    "The meeting cannot be closed while a related ballot is open.",
+  "Un ou plusieurs participants n'appartiennent pas à cette réunion.":
+    "One or more participants do not belong to this meeting.",
+  "Un ou plusieurs membres sont introuvables.":
+    "One or more members could not be found.",
+  "Les présences ne peuvent être renseignées que pendant une séance IN_PROGRESS.":
+    "Attendance can be recorded only while the meeting is in progress.",
+  "La liste des participants est figée après la sortie du statut PLANNED.":
+    "The participant list is locked once the meeting leaves its scheduled state.",
+  "Les convocations ne peuvent être envoyées que pour une réunion PLANNED.":
+    "Invitations can be sent only for a scheduled meeting.",
+  "Seule une réunion au statut PLANNED peut être annulée.":
+    "Only scheduled meetings can be cancelled.",
+  "Seule une réunion au statut PLANNED peut être démarrée.":
+    "Only scheduled meetings can be started.",
+  "Seule une réunion au statut IN_PROGRESS peut être clôturée.":
+    "Only an in-progress meeting can be closed.",
+  "Aucun mandat valide à la date de la réunion pour {names}.":
+    "No valid mandate on the meeting date for {names}.",
+})
+
+Object.assign(translations.ar, {
+  "Seules les réunions planifiées peuvent être modifiées.":
+    "يمكن تعديل الاجتماعات المجدولة فقط.",
+  "Choisissez la date de la réunion pour afficher les membres éligibles.":
+    "اختر تاريخ الاجتماع لعرض الأعضاء المؤهلين.",
+  "Mandat hors période": "الولاية خارج فترة الاجتماع",
+  "Réunion planifiée.": "تمت جدولة الاجتماع.",
+  "Réunion modifiée.": "تم تعديل الاجتماع.",
+  "Présences enregistrées.": "تم تسجيل الحضور.",
+  "Le démarrage exige au moins un participant et un point validé.":
+    "يتطلب البدء مشاركًا واحدًا وبندًا معتمدًا واحدًا على الأقل.",
+  "Représente le siège": "يمثل المقعد",
+  "La rédaction et la signature du PV de cette réunion nécessitent le module PV connecté.":
+    "تتطلب صياغة محضر هذا الاجتماع وتوقيعه ربط وحدة المحاضر.",
+  "Détails de la réunion": "تفاصيل الاجتماع",
+  "Ordre du jour mis à jour.": "تم تحديث جدول الأعمال.",
+  "Convocations et avis des réunions": "دعوات الاجتماعات وإشعاراتها",
+  "Aucun avis de réunion.": "لا توجد إشعارات اجتماعات.",
+  "Boîte de réception de démonstration": "صندوق الوارد التجريبي",
+  "Journal de démonstration. Les événements des réunions réelles sont enregistrés côté serveur.":
+    "سجل تجريبي. تُسجل أحداث الاجتماعات الفعلية على الخادم.",
+  "Agenda de démonstration": "جدول الأعمال التجريبي",
+  "Ouvrir les réunions": "فتح الاجتماعات",
+  "Le lien concerne une réunion de démonstration sans équivalent dans la base.":
+    "يشير الرابط إلى اجتماع تجريبي لا سجل مطابق له في قاعدة البيانات.",
+  "Aucun participant ne dispose d'un compte utilisateur actif à convoquer.":
+    "لا يملك أي مشارك حسابًا نشطًا يمكن دعوته.",
+  "Impossible de démarrer une réunion sans participant.":
+    "لا يمكن بدء اجتماع دون مشاركين.",
+  "Impossible de démarrer une réunion sans au moins un point d'ordre du jour approuvé.":
+    "لا يمكن بدء اجتماع دون بند معتمد في جدول الأعمال.",
+  "Impossible de clôturer la séance tant qu'un scrutin lié est encore ouvert.":
+    "لا يمكن إغلاق الاجتماع ما دام اقتراع مرتبط به مفتوحًا.",
+  "Un ou plusieurs participants n'appartiennent pas à cette réunion.":
+    "مشارك واحد أو أكثر لا ينتمي إلى هذا الاجتماع.",
+  "Un ou plusieurs membres sont introuvables.":
+    "تعذّر العثور على عضو واحد أو أكثر.",
+  "Les présences ne peuvent être renseignées que pendant une séance IN_PROGRESS.":
+    "يمكن تسجيل الحضور فقط أثناء انعقاد الاجتماع.",
+  "La liste des participants est figée après la sortie du statut PLANNED.":
+    "تُقفل قائمة المشاركين بعد مغادرة حالة الجدولة.",
+  "Les convocations ne peuvent être envoyées que pour une réunion PLANNED.":
+    "يمكن إرسال الدعوات فقط لاجتماع مجدول.",
+  "Seule une réunion au statut PLANNED peut être annulée.":
+    "يمكن إلغاء الاجتماعات المجدولة فقط.",
+  "Seule une réunion au statut PLANNED peut être démarrée.":
+    "يمكن بدء الاجتماعات المجدولة فقط.",
+  "Seule une réunion au statut IN_PROGRESS peut être clôturée.":
+    "يمكن إغلاق اجتماع جارٍ فقط.",
+  "Aucun mandat valide à la date de la réunion pour {names}.":
+    "لا توجد ولاية سارية في تاريخ الاجتماع للأعضاء التاليين {names}.",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

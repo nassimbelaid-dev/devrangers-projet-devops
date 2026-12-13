@@ -1,4 +1,5 @@
 import { AgendaClient } from "@/features/agenda/agenda-client"
+import { MeetingAgenda } from "@/features/meetings/meeting-agenda"
 
 import type { Metadata } from "next"
 
@@ -10,10 +11,17 @@ export const metadata: Metadata = {
     "Propositions et validation des points à inscrire à l'ordre du jour",
 }
 
-export default function AgendaPage() {
+export default async function AgendaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ meeting?: string }>
+}) {
+  const { meeting } = await searchParams
+  const livesInPostgres =
+    meeting && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(meeting)
   return (
-    <CommitteeShell module="agenda">
-      <AgendaClient />
+    <CommitteeShell module="agenda" demoFeedback={!livesInPostgres}>
+      {livesInPostgres ? <MeetingAgenda id={meeting} /> : <AgendaClient />}
     </CommitteeShell>
   )
 }

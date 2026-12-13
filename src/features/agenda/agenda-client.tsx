@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { useSearchParams } from "next/navigation"
+import Link from "next/link"
+import { useParams, useSearchParams } from "next/navigation"
 import { useUiText } from "@/features/ui-text"
 import {
   ArrowDown,
@@ -55,6 +56,7 @@ import {
 
 export function AgendaClient() {
   const searchParams = useSearchParams()
+  const { lang } = useParams<{ lang: string }>()
   const t = useUiText()
   const { user } = useAuth()
   const tabs: { id: AgendaTab; title: string }[] = [
@@ -329,6 +331,12 @@ export function AgendaClient() {
           </Button>
         )}
       </header>
+      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+        <span>{t("Agenda de démonstration")}</span>
+        <Button size="sm" variant="outline" asChild>
+          <Link href={`/${lang}/meetings`}>{t("Ouvrir les réunions")}</Link>
+        </Button>
+      </div>
 
       {feedback && (
         <p role="alert" className="text-sm text-destructive">

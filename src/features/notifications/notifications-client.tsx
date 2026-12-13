@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useUiText } from "../ui-text"
+import { MeetingNotices } from "./meeting-notices"
 import { NotificationDetails } from "./notification-details"
 import { NotificationIcon } from "./notification-icon"
 import { NotificationSimulator } from "./notification-simulator"
@@ -190,6 +191,8 @@ export function NotificationsClient() {
         </Button>
       </header>
 
+      <MeetingNotices locale={locale} />
+
       <section
         aria-label={t("Résumé des notifications")}
         className="grid grid-cols-3 divide-x border-y py-7"
@@ -206,7 +209,7 @@ export function NotificationsClient() {
               id="inbox-title"
               className="text-lg font-semibold tracking-tight"
             >
-              {t("Boîte de réception")}
+              {t("Boîte de réception de démonstration")}
             </h2>
             <p className="text-sm text-muted-foreground">
               {t("Consultez et classez les dernières notifications.")}

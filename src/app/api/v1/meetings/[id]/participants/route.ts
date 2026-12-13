@@ -6,7 +6,7 @@ import {
 } from "@backend/modules/meetings/meetings.dto"
 import { replaceParticipants } from "@backend/modules/meetings/meetings.service"
 
-export const PUT = protectedHandler(
+const handlePUT = protectedHandler(
   { capability: "meetings.manage", body: replaceParticipantsSchema },
   async ({ params, actor, body }) => {
     const id = meetingIdSchema.parse(params.id)
@@ -17,3 +17,10 @@ export const PUT = protectedHandler(
     }
   }
 )
+
+export function PUT(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePUT(request, context)
+}

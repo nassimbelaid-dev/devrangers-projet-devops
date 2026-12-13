@@ -6,7 +6,14 @@ import type {
 } from "@/generated/prisma/client"
 import type { DbClient, Tx } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
-import type { MeetingDetailDto, MeetingSummaryDto } from "./meetings.dto"
+import type {
+  MeetingDetailDto,
+  MeetingNoticeDto,
+  MeetingSummaryDto,
+  Paginated,
+} from "./meetings.dto"
+
+import { hasCapability } from "../auth/permissions"
 
 /* -------------------------------- Helpers Date/Heure ------------------------ */
 
@@ -72,6 +79,7 @@ const meetingSummarySelect = {
   invitationsSentAt: true,
   startedAt: true,
   closedAt: true,
+  _count: { select: { participants: true } },
 } as const
 
 type MeetingSummaryRow = {
@@ -86,6 +94,7 @@ type MeetingSummaryRow = {
   invitationsSentAt: Date | null
   startedAt: Date | null
   closedAt: Date | null
+  _count: { participants: number }
 }
 
 export function toMeetingSummaryDto(row: MeetingSummaryRow): MeetingSummaryDto {
@@ -101,10 +110,50 @@ export function toMeetingSummaryDto(row: MeetingSummaryRow): MeetingSummaryDto {
     invitationsSentAt: toIsoOrNull(row.invitationsSentAt),
     startedAt: toIsoOrNull(row.startedAt),
     closedAt: toIsoOrNull(row.closedAt),
+    participantsCount: row._count.participants,
   }
 }
 
 /* -------------------------------- Lectures ---------------------------------- */
+
+export async function findMeetingNotices(
+  db: DbClient,
+  accountId: string,
+  page: number
+): Promise<Paginated<MeetingNoticeDto>> {
+  const size = 25
+  const where: Prisma.NotificationWhereInput = {
+    recipientAccountId: accountId,
+    targetType: "MEETING",
+    kind: { in: ["CONVOCATION", "REUNION_MODIFIEE", "REUNION_ANNULEE"] },
+    archivedAt: null,
+    deletedAt: null,
+  }
+  const total = await db.notification.count({ where })
+  const rows =
+    page > Math.ceil(total / size)
+      ? []
+      : await db.notification.findMany({
+          where,
+          select: {
+            id: true,
+            targetId: true,
+            title: true,
+            detail: true,
+            createdAt: true,
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * size,
+          take: size,
+        })
+  return {
+    data: rows.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    page: { number: page, size, total },
+  }
+}
 
 export async function findVisibleMeetings(
   db: DbClient,
@@ -139,27 +188,89 @@ export async function findVisibleMeetings(
       OR: [
         { title: { contains: params.q, mode: "insensitive" } },
         { location: { contains: params.q, mode: "insensitive" } },
+        { description: { contains: params.q, mode: "insensitive" } },
       ],
     })
   }
 
   const where: Prisma.MeetingWhereInput = { AND: filters }
 
-  const [total, rows] = await Promise.all([
-    db.meeting.count({ where }),
-    db.meeting.findMany({
-      where,
-      select: meetingSummarySelect,
-      orderBy: [{ meetingDate: "asc" }, { startTime: "asc" }, { id: "asc" }],
-      skip: (params.page - 1) * params.pageSize,
-      take: params.pageSize,
-    }),
-  ])
+  const total = await db.meeting.count({ where })
+  if (params.page > Math.ceil(total / params.pageSize))
+    return { total, rows: [] }
+  const rows = await db.meeting.findMany({
+    where,
+    select: meetingSummarySelect,
+    orderBy: [{ meetingDate: "asc" }, { startTime: "asc" }, { id: "asc" }],
+    skip: (params.page - 1) * params.pageSize,
+    take: params.pageSize,
+  })
 
   return {
     total,
     rows: rows.map(toMeetingSummaryDto),
   }
+}
+
+const participantSelect = {
+  id: true,
+  memberId: true,
+  mandateId: true,
+  attendance: true,
+  attendanceRecordedAt: true,
+  member: { select: { fullName: true } },
+  mandate: {
+    select: {
+      kind: true,
+      function: true,
+      seatId: true,
+      seat: { select: { label: true } },
+      startDate: true,
+      endDate: true,
+    },
+  },
+} as const
+
+type ParticipantRow = Prisma.MeetingParticipantGetPayload<{
+  select: typeof participantSelect
+}>
+
+function representatives(participants: ParticipantRow[], date: Date) {
+  const bySeat = new Map<string, ParticipantRow>()
+  for (const participant of participants) {
+    const { mandate, attendance } = participant
+    if (
+      attendance !== true ||
+      date < mandate.startDate ||
+      date > mandate.endDate
+    )
+      continue
+    if (mandate.kind === "TITULAR" || !bySeat.has(mandate.seatId)) {
+      bySeat.set(mandate.seatId, participant)
+    }
+  }
+  return bySeat
+}
+
+export async function removeIneligibleOpenVotes(
+  tx: Tx,
+  meetingId: string,
+  date: Date
+) {
+  const participants = await tx.meetingParticipant.findMany({
+    where: { meetingId },
+    select: participantSelect,
+  })
+  const validIds = [...representatives(participants, date).values()].map(
+    ({ id }) => id
+  )
+  return tx.ballotVote.deleteMany({
+    where: {
+      meetingId,
+      ballot: { state: "OPEN" },
+      ...(validIds.length ? { participationId: { notIn: validIds } } : {}),
+    },
+  })
 }
 
 export async function findVisibleMeetingDetail(
@@ -168,10 +279,7 @@ export async function findVisibleMeetingDetail(
   id: string
 ): Promise<MeetingDetailDto | null> {
   const visibilityWhere = buildVisibilityWhere(actor)
-  const canReadAllProposals =
-    actor.role === "PRESIDENT" ||
-    actor.role === "SECRETARY" ||
-    actor.role === "MEMBER"
+  const canReadAllProposals = hasCapability(actor.role, "agenda.readProposals")
 
   const row = await db.meeting.findFirst({
     where: {
@@ -180,27 +288,11 @@ export async function findVisibleMeetingDetail(
     select: {
       ...meetingSummarySelect,
       participants: {
-        select: {
-          id: true,
-          memberId: true,
-          mandateId: true,
-          attendance: true,
-          attendanceRecordedAt: true,
-          member: { select: { fullName: true } },
-        },
+        select: participantSelect,
         orderBy: [{ member: { fullName: "asc" } }, { id: "asc" }],
       },
       agendaProposals: {
-        where: canReadAllProposals
-          ? actor.role === "MEMBER" && actor.member?.id
-            ? {
-                OR: [
-                  { status: "APPROVED" },
-                  { authorMemberId: actor.member.id },
-                ],
-              }
-            : undefined
-          : { status: "APPROVED" },
+        where: canReadAllProposals ? undefined : { status: "APPROVED" },
         select: {
           id: true,
           title: true,
@@ -208,6 +300,7 @@ export async function findVisibleMeetingDetail(
           status: true,
           sortOrder: true,
           authorMemberId: true,
+          author: { select: { fullName: true } },
         },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       },
@@ -215,6 +308,8 @@ export async function findVisibleMeetingDetail(
   })
 
   if (!row) return null
+  const representedSeats = representatives(row.participants, row.meetingDate)
+  const openBallotsCount = await countOpenBallotsForMeeting(db, id)
 
   return {
     ...toMeetingSummaryDto(row),
@@ -225,6 +320,13 @@ export async function findVisibleMeetingDetail(
       mandateId: p.mandateId,
       attendance: p.attendance,
       attendanceRecordedAt: toIsoOrNull(p.attendanceRecordedAt),
+      mandate: {
+        kind: p.mandate.kind,
+        function: p.mandate.function,
+        seatId: p.mandate.seatId,
+        seatLabel: p.mandate.seat.label,
+      },
+      representsSeat: representedSeats.get(p.mandate.seatId)?.id === p.id,
     })),
     agenda: row.agendaProposals.map((item) => ({
       id: item.id,
@@ -233,7 +335,9 @@ export async function findVisibleMeetingDetail(
       status: item.status as AgendaStatus,
       sortOrder: item.sortOrder,
       authorMemberId: item.authorMemberId,
+      authorName: item.author.fullName,
     })),
+    openBallotsCount,
   }
 }
 
@@ -387,7 +491,7 @@ export async function updateParticipantsAttendance(
   }
 }
 
-export function countOpenBallotsForMeeting(tx: Tx, meetingId: string) {
+export function countOpenBallotsForMeeting(tx: DbClient, meetingId: string) {
   return tx.ballot.count({
     where: {
       meetingId,
@@ -455,7 +559,7 @@ export async function findPreviouslyNotifiedActiveAccounts(
     where: {
       targetType: "MEETING",
       targetId: meetingId,
-      kind: { in: ["CONVOCATION", "REUNION_MODIFIEE"] },
+      kind: "CONVOCATION",
       recipient: { isActive: true },
     },
     select: {

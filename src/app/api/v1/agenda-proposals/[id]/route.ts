@@ -10,7 +10,7 @@ import {
   updateAgendaProposal,
 } from "@backend/modules/agenda/agenda.service"
 
-export const GET = protectedHandler(
+const handleGET = protectedHandler(
   { capability: "agenda.readValidated" },
   async ({ params, actor }) => {
     const proposalId = proposalIdSchema.parse(params.id)
@@ -22,7 +22,7 @@ export const GET = protectedHandler(
   }
 )
 
-export const PATCH = protectedHandler(
+const handlePATCH = protectedHandler(
   { capability: "agenda.propose", body: updateAgendaProposalSchema },
   async ({ params, actor, body }) => {
     const proposalId = proposalIdSchema.parse(params.id)
@@ -34,7 +34,7 @@ export const PATCH = protectedHandler(
   }
 )
 
-export const DELETE = protectedHandler(
+const handleDELETE = protectedHandler(
   { capability: "agenda.propose" },
   async ({ params, actor }) => {
     const proposalId = proposalIdSchema.parse(params.id)
@@ -44,3 +44,24 @@ export const DELETE = protectedHandler(
     }
   }
 )
+
+export function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handleGET(request, context)
+}
+
+export function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePATCH(request, context)
+}
+
+export function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handleDELETE(request, context)
+}
