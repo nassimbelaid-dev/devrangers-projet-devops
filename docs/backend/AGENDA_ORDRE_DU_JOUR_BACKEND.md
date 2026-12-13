@@ -14,14 +14,14 @@
 
 `src/app/api/v1/...` : les 6 fichiers de routes API pour le frontend :
 
-| Route | Description |
-|---|---|
-| `GET /api/v1/meetings/[id]/agenda` | récupérer l'ordre du jour officiel (uniquement les points validés, dans l'ordre). |
-| `PUT /api/v1/meetings/[id]/agenda/order` | réordonner les points validés. |
-| `POST /api/v1/meetings/[id]/agenda-proposals` | proposer un nouveau point sur une réunion. |
-| `GET /api/v1/agenda-proposals` | lister et filtrer les propositions d'une réunion (paginé). |
-| `GET / PATCH / DELETE /api/v1/agenda-proposals/[id]` | voir, modifier ou retirer une proposition. |
-| `POST /api/v1/agenda-proposals/[id]/review` | valider ou rejeter une proposition. |
+| Route                                                | Description                                                                       |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /api/v1/meetings/[id]/agenda`                   | récupérer l'ordre du jour officiel (uniquement les points validés, dans l'ordre). |
+| `PUT /api/v1/meetings/[id]/agenda/order`             | réordonner les points validés.                                                    |
+| `POST /api/v1/meetings/[id]/agenda-proposals`        | proposer un nouveau point sur une réunion.                                        |
+| `GET /api/v1/agenda-proposals`                       | lister et filtrer les propositions d'une réunion (paginé).                        |
+| `GET / PATCH / DELETE /api/v1/agenda-proposals/[id]` | voir, modifier ou retirer une proposition.                                        |
+| `POST /api/v1/agenda-proposals/[id]/review`          | valider ou rejeter une proposition.                                               |
 
 ### Tests
 
