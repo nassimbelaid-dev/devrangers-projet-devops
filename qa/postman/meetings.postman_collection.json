@@ -1,0 +1,454 @@
+{
+  "info": {
+    "_postman_id": "4c2e9d18-7b31-4f82-9a10-3e5c7d9b1f2a",
+    "name": "Comité scientifique — Réunions, participants, convocations et présences",
+    "description": "Tests fonctionnels du module meetings (/api/v1/meetings).\n\nPréparation : lancer `pnpm dev` (port 3000), renseigner `password` avec SEED_DEMO_PASSWORD. Exécuter les dossiers dans l'ordre via le Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "origin", "value": "http://localhost:3000" },
+    { "key": "password", "value": "" },
+    { "key": "memberId", "value": "" },
+    { "key": "presidentMemberId", "value": "" },
+    { "key": "meetingId", "value": "" },
+    { "key": "cancelledMeetingId", "value": "" },
+    { "key": "participantId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1 — Préparation (SECRETARY & récupération des membres)",
+      "item": [
+        {
+          "name": "1.1 Connexion SECRETARY (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rôle SECRETARY\", () => pm.expect(pm.response.json().data.user.role).to.eql(\"SECRETARY\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"secretaire@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "1.2 Récupérer un membre actif et le président (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().data.data;",
+                  "const member = rows.find(m => m.currentMandate && m.currentMandate.function === \"MEMBER\");",
+                  "const pres = rows.find(m => m.currentMandate && m.currentMandate.function === \"PRESIDENT\");",
+                  "if (member) pm.collectionVariables.set(\"memberId\", member.id);",
+                  "if (pres) pm.collectionVariables.set(\"presidentMemberId\", pres.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members?status=active&pageSize=25",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"],
+              "query": [
+                { "key": "status", "value": "active" },
+                { "key": "pageSize", "value": "25" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Planification, modification et participants (SECRETARY)",
+      "item": [
+        {
+          "name": "2.1 Refuser un horaire invalide endTime <= startTime (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Séance invalide\",\n  \"meetingDate\": \"2026-10-15\",\n  \"startTime\": \"14:00\",\n  \"endTime\": \"13:30\",\n  \"location\": \"Salle A\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.2 Planifier une réunion avec participants (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const m = pm.response.json().data;",
+                  "pm.expect(m.status).to.eql(\"PLANNED\");",
+                  "pm.expect(m.participants.length).to.be.above(0);",
+                  "pm.collectionVariables.set(\"meetingId\", m.id);",
+                  "pm.collectionVariables.set(\"participantId\", m.participants[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Session ordinaire du comité (Postman)\",\n  \"meetingDate\": \"2026-10-15\",\n  \"startTime\": \"09:30\",\n  \"endTime\": \"12:00\",\n  \"location\": \"Salle du Conseil\",\n  \"description\": \"Examen des dossiers scientifiques\",\n  \"memberIds\": [\"{{memberId}}\", \"{{presidentMemberId}}\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "2.3 Lister et filtrer les réunions / calendrier (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.data).to.be.an(\"array\");",
+                  "pm.expect(body.page.total).to.be.above(0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings?from=2026-10-01&to=2026-10-31&status=PLANNED&q=Postman",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings"],
+              "query": [
+                { "key": "from", "value": "2026-10-01" },
+                { "key": "to", "value": "2026-10-31" },
+                { "key": "status", "value": "PLANNED" },
+                { "key": "q", "value": "Postman" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.4 Consulter le détail de la réunion (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const m = pm.response.json().data;",
+                  "pm.expect(m.id).to.eql(pm.collectionVariables.get(\"meetingId\"));",
+                  "pm.expect(m.agenda).to.be.an(\"array\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.5 Envoyer les convocations (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.invitationsSentAt).to.not.eql(null);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/invitations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "invitations"]
+            }
+          }
+        },
+        {
+          "name": "2.6 Modifier la salle après convocation (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.location).to.eql(\"Amphithéâtre B\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"location\": \"Amphithéâtre B\"}"
+            }
+          }
+        },
+        {
+          "name": "2.7 Remplacer la liste des participants (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const parts = pm.response.json().data.participants;",
+                  "pm.expect(parts).to.have.lengthOf(2);",
+                  "pm.collectionVariables.set(\"participantId\", parts[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/participants",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "participants"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"memberIds\": [\"{{memberId}}\", \"{{presidentMemberId}}\"]}"
+            }
+          }
+        },
+        {
+          "name": "2.8 Planifier puis annuler une réunion secondaire (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"cancelledMeetingId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Séance à annuler\",\n  \"meetingDate\": \"2026-10-22\",\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:00\",\n  \"location\": \"Salle C\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.9 Annuler la réunion secondaire (200 CANCELLED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.status).to.eql(\"CANCELLED\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{cancelledMeetingId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                "{{cancelledMeetingId}}",
+                "cancel"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Opérations de séance (PRESIDENT)",
+      "item": [
+        {
+          "name": "3.1 Connexion PRESIDENT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.user.role).to.eql(\"PRESIDENT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"president@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "3.2 Démarrage sans point d'agenda approuvé refusé (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"MEETING_START_REQUIREMENTS\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/start",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "start"]
+            }
+          }
+        },
+        {
+          "name": "3.3 Présences avant démarrage refusées (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"MEETING_STATE_CONFLICT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/attendance",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "attendance"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"entries\": [{\"participantId\": \"{{participantId}}\", \"attendance\": true}]}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

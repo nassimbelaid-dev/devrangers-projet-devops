@@ -1,0 +1,468 @@
+import { Prisma } from "@/generated/prisma/client"
+
+import type { Actor } from "../auth/auth.dto"
+import type {
+  AgendaProposalDto,
+  CreateAgendaProposalInput,
+  ListAgendaProposalsQuery,
+  ReorderAgendaInput,
+  ReviewAgendaProposalInput,
+  UpdateAgendaProposalInput,
+} from "./agenda.dto"
+
+import { prisma } from "@/lib/prisma"
+
+import { runInCommitteeTransaction } from "../../db/transaction"
+import { AppError, Errors } from "../../shared/errors"
+import { hasCapability, requireCapability } from "../auth/permissions"
+import { buildVisibilityWhere } from "../meetings/meetings.repository"
+import {
+  deleteAgendaProposalRecord,
+  findActiveAccountIdByMemberId,
+  findActivePresidentAccountIds,
+  findApprovedProposalIdsForMeeting,
+  findMeetingForAgendaLock,
+  findNextApprovedSortOrder,
+  findOfficialAgendaByMeeting,
+  findProposalForMutation,
+  findVisibleAgendaProposalById,
+  findVisibleAgendaProposals,
+  findVisibleMeeting,
+  insertAgendaAuditEvent,
+  insertAgendaNotifications,
+  insertAgendaProposal,
+  reviewAgendaProposalRecord,
+  updateAgendaProposalContent,
+  updateApprovedProposalsOrder,
+} from "./agenda.repository"
+
+function actorDisplayName(actor: Actor): string {
+  return `${actor.firstName} ${actor.lastName}`.trim()
+}
+
+function requireLinkedMemberId(actor: Actor): string {
+  if (!actor.member?.id) {
+    throw Errors.forbidden("Ce compte n'est rattaché à aucun membre actif")
+  }
+  return actor.member.id
+}
+
+async function assertMeetingAccessibleInTx(
+  tx: Parameters<Parameters<typeof runInCommitteeTransaction>[0]>[0],
+  actor: Actor,
+  meetingId: string
+) {
+  const visibilityWhere = buildVisibilityWhere(actor)
+  const visible = await tx.meeting.findFirst({
+    where: {
+      AND: [{ id: meetingId }, visibilityWhere],
+    },
+    select: { id: true },
+  })
+  if (!visible) {
+    throw Errors.notFound("Réunion introuvable")
+  }
+}
+
+/* -------------------------------- Lectures ---------------------------------- */
+
+export async function getOfficialAgenda(
+  actor: Actor,
+  meetingId: string
+): Promise<AgendaProposalDto[]> {
+  requireCapability(actor, "agenda.readValidated")
+
+  const meeting = await findVisibleMeeting(prisma, actor, meetingId)
+  if (!meeting) {
+    throw Errors.notFound("Réunion introuvable")
+  }
+
+  return findOfficialAgendaByMeeting(prisma, meetingId)
+}
+
+export async function listAgendaProposals(
+  actor: Actor,
+  query: ListAgendaProposalsQuery
+) {
+  requireCapability(actor, "agenda.readValidated")
+
+  const meeting = await findVisibleMeeting(prisma, actor, query.meetingId)
+  if (!meeting) {
+    throw Errors.notFound("Réunion introuvable")
+  }
+
+  const canReadAllProposals = hasCapability(actor.role, "agenda.readProposals")
+
+  const { total, rows } = await findVisibleAgendaProposals(prisma, {
+    meetingId: query.meetingId,
+    canReadAllProposals,
+    status: query.status,
+    q: query.q,
+    page: query.page,
+    pageSize: query.pageSize,
+  })
+
+  return {
+    data: rows,
+    page: {
+      number: query.page,
+      size: query.pageSize,
+      total,
+    },
+  }
+}
+
+export async function getAgendaProposal(
+  actor: Actor,
+  proposalId: string
+): Promise<AgendaProposalDto> {
+  requireCapability(actor, "agenda.readValidated")
+
+  const canReadAllProposals = hasCapability(actor.role, "agenda.readProposals")
+  const proposal = await findVisibleAgendaProposalById(
+    prisma,
+    actor,
+    proposalId,
+    canReadAllProposals
+  )
+
+  if (!proposal) {
+    throw Errors.notFound("Point d'ordre du jour introuvable")
+  }
+
+  return proposal
+}
+
+/* -------------------------------- Mutations --------------------------------- */
+
+export async function createAgendaProposal(
+  actor: Actor,
+  meetingId: string,
+  input: CreateAgendaProposalInput
+): Promise<AgendaProposalDto> {
+  requireCapability(actor, "agenda.propose")
+  const authorMemberId = requireLinkedMemberId(actor)
+
+  return runInCommitteeTransaction(async (tx) => {
+    await assertMeetingAccessibleInTx(tx, actor, meetingId)
+
+    const meeting = await findMeetingForAgendaLock(tx, meetingId)
+    if (!meeting) {
+      throw Errors.notFound("Réunion introuvable")
+    }
+
+    if (meeting.status !== "PLANNED") {
+      throw new AppError(
+        409,
+        "AGENDA_LOCKED",
+        "L'ordre du jour est verrouillé car la réunion n'est plus planifiée"
+      )
+    }
+
+    const created = await insertAgendaProposal(tx, {
+      meetingId,
+      authorMemberId,
+      title: input.title,
+      description: input.description ?? "",
+    })
+
+    await insertAgendaAuditEvent(tx, {
+      actorAccountId: actor.accountId,
+      operation: "AGENDA_PROPOSAL_CREATED",
+      entityId: created.id,
+      details: {
+        meetingId,
+        title: created.title,
+      },
+    })
+
+    const presidentIds = await findActivePresidentAccountIds(tx)
+    const recipients = presidentIds.filter((id) => id !== actor.accountId)
+
+    await insertAgendaNotifications(tx, {
+      recipientAccountIds: recipients,
+      senderAccountId: actor.accountId,
+      senderName: actorDisplayName(actor),
+      kind: "PROPOSITION_AGENDA",
+      title: `Nouvelle proposition d'ordre du jour : ${created.title}`,
+      preview: `${actorDisplayName(actor)} a proposé un point pour « ${meeting.title} »`,
+      detail: `Proposition « ${created.title} » soumise pour la réunion « ${meeting.title} ».`,
+      context: meeting.title,
+      dedupePrefix: `agenda-proposal:${created.id}:created`,
+      proposalId: created.id,
+    })
+
+    return created
+  })
+}
+
+export async function updateAgendaProposal(
+  actor: Actor,
+  proposalId: string,
+  input: UpdateAgendaProposalInput
+): Promise<AgendaProposalDto> {
+  requireCapability(actor, "agenda.propose")
+  const actorMemberId = requireLinkedMemberId(actor)
+
+  return runInCommitteeTransaction(async (tx) => {
+    const proposal = await findProposalForMutation(tx, proposalId)
+    if (!proposal) {
+      throw Errors.notFound("Point d'ordre du jour introuvable")
+    }
+
+    await assertMeetingAccessibleInTx(tx, actor, proposal.meetingId)
+
+    if (proposal.authorMemberId !== actorMemberId) {
+      throw Errors.forbidden("Seul l'auteur de la proposition peut la modifier")
+    }
+
+    if (proposal.meeting.status !== "PLANNED") {
+      throw new AppError(
+        409,
+        "AGENDA_LOCKED",
+        "La proposition ne peut plus être modifiée car la réunion n'est plus planifiée"
+      )
+    }
+
+    if (proposal.status !== "PROPOSED" && proposal.status !== "REJECTED") {
+      throw new AppError(
+        409,
+        "AGENDA_ALREADY_REVIEWED",
+        "Une proposition déjà approuvée ne peut pas être modifiée"
+      )
+    }
+
+    const updated = await updateAgendaProposalContent(tx, proposalId, {
+      title: input.title,
+      description: input.description,
+    })
+
+    await insertAgendaAuditEvent(tx, {
+      actorAccountId: actor.accountId,
+      operation: "AGENDA_PROPOSAL_UPDATED",
+      entityId: proposalId,
+      details: {
+        meetingId: proposal.meetingId,
+        title: updated.title,
+      },
+    })
+
+    return updated
+  })
+}
+
+export async function reviewAgendaProposal(
+  actor: Actor,
+  proposalId: string,
+  input: ReviewAgendaProposalInput
+): Promise<AgendaProposalDto> {
+  requireCapability(actor, "agenda.review")
+  const reviewerMemberId = requireLinkedMemberId(actor)
+
+  return runInCommitteeTransaction(async (tx) => {
+    const proposal = await findProposalForMutation(tx, proposalId)
+    if (!proposal) {
+      throw Errors.notFound("Point d'ordre du jour introuvable")
+    }
+
+    await assertMeetingAccessibleInTx(tx, actor, proposal.meetingId)
+
+    if (proposal.meeting.status !== "PLANNED") {
+      throw new AppError(
+        409,
+        "AGENDA_LOCKED",
+        "La revue est impossible car la réunion n'est plus planifiée"
+      )
+    }
+
+    if (proposal.status !== "PROPOSED") {
+      throw new AppError(
+        409,
+        "AGENDA_ALREADY_REVIEWED",
+        "Cette proposition a déjà fait l'objet d'une décision"
+      )
+    }
+
+    const now = new Date()
+    const isApproved = input.decision === "APPROVED"
+    const sortOrder = isApproved
+      ? await findNextApprovedSortOrder(tx, proposal.meetingId)
+      : null
+    const reviewNote = isApproved ? null : input.reviewNote
+
+    const reviewed = await reviewAgendaProposalRecord(tx, proposalId, {
+      status: input.decision,
+      reviewerMemberId,
+      reviewedAt: now,
+      sortOrder,
+      reviewNote,
+    })
+
+    await insertAgendaAuditEvent(tx, {
+      actorAccountId: actor.accountId,
+      operation: isApproved
+        ? "AGENDA_PROPOSAL_APPROVED"
+        : "AGENDA_PROPOSAL_REJECTED",
+      entityId: proposalId,
+      details: {
+        meetingId: proposal.meetingId,
+        decision: input.decision,
+        ...(sortOrder !== null ? { sortOrder } : {}),
+        ...(reviewNote !== null ? { reviewNote } : {}),
+      },
+    })
+
+    const authorAccountId = await findActiveAccountIdByMemberId(
+      tx,
+      proposal.authorMemberId
+    )
+    if (authorAccountId && authorAccountId !== actor.accountId) {
+      await insertAgendaNotifications(tx, {
+        recipientAccountIds: [authorAccountId],
+        senderAccountId: actor.accountId,
+        senderName: actorDisplayName(actor),
+        kind: "REVUE_AGENDA",
+        priority: isApproved ? "NORMALE" : "IMPORTANTE",
+        title: isApproved
+          ? `Point inscrit à l'ordre du jour : ${reviewed.title}`
+          : `Proposition rejetée : ${reviewed.title}`,
+        preview: isApproved
+          ? `Votre proposition a été approuvée pour « ${proposal.meeting.title} »`
+          : `Votre proposition a été rejetée : ${reviewNote}`,
+        detail: isApproved
+          ? `La proposition « ${reviewed.title} » a été approuvée (rang ${sortOrder}) pour la réunion « ${proposal.meeting.title} ».`
+          : `La proposition « ${reviewed.title} » a été rejetée pour la réunion « ${proposal.meeting.title} ». Motif : ${reviewNote}`,
+        context: proposal.meeting.title,
+        dedupePrefix: `agenda-proposal:${proposalId}:reviewed`,
+        proposalId,
+      })
+    }
+
+    return reviewed
+  })
+}
+
+export async function reorderOfficialAgenda(
+  actor: Actor,
+  meetingId: string,
+  input: ReorderAgendaInput
+): Promise<AgendaProposalDto[]> {
+  requireCapability(actor, "agenda.review")
+  requireLinkedMemberId(actor)
+
+  return runInCommitteeTransaction(async (tx) => {
+    await assertMeetingAccessibleInTx(tx, actor, meetingId)
+
+    const meeting = await findMeetingForAgendaLock(tx, meetingId)
+    if (!meeting) {
+      throw Errors.notFound("Réunion introuvable")
+    }
+
+    if (meeting.status !== "PLANNED") {
+      throw new AppError(
+        409,
+        "AGENDA_LOCKED",
+        "L'ordre du jour est verrouillé car la réunion n'est plus planifiée"
+      )
+    }
+
+    const approvedRows = await findApprovedProposalIdsForMeeting(tx, meetingId)
+    const approvedIds = new Set(approvedRows.map((row) => row.id))
+
+    if (
+      approvedIds.size !== input.proposalIds.length ||
+      input.proposalIds.some((id) => !approvedIds.has(id))
+    ) {
+      throw new AppError(
+        409,
+        "AGENDA_ORDER_CONFLICT",
+        "La liste doit correspondre exactement à l'ensemble des points approuvés de cette réunion"
+      )
+    }
+
+    await updateApprovedProposalsOrder(tx, meetingId, input.proposalIds)
+
+    await insertAgendaAuditEvent(tx, {
+      actorAccountId: actor.accountId,
+      operation: "AGENDA_REORDERED",
+      entityId: meetingId,
+      details: {
+        meetingId,
+        proposalIds: [...input.proposalIds],
+      },
+    })
+
+    return findOfficialAgendaByMeeting(tx, meetingId)
+  })
+}
+
+export async function deleteAgendaProposal(
+  actor: Actor,
+  proposalId: string
+): Promise<void> {
+  requireCapability(actor, "agenda.propose")
+  const actorMemberId = requireLinkedMemberId(actor)
+
+  await runInCommitteeTransaction(async (tx) => {
+    const proposal = await findProposalForMutation(tx, proposalId)
+    if (!proposal) {
+      throw Errors.notFound("Point d'ordre du jour introuvable")
+    }
+
+    await assertMeetingAccessibleInTx(tx, actor, proposal.meetingId)
+
+    if (proposal.authorMemberId !== actorMemberId) {
+      throw Errors.forbidden("Seul l'auteur de la proposition peut la retirer")
+    }
+
+    if (proposal.meeting.status !== "PLANNED") {
+      throw new AppError(
+        409,
+        "AGENDA_LOCKED",
+        "La proposition ne peut plus être retirée car la réunion n'est plus planifiée"
+      )
+    }
+
+    if (proposal.status !== "PROPOSED" && proposal.status !== "REJECTED") {
+      throw new AppError(
+        409,
+        "AGENDA_ALREADY_REVIEWED",
+        "Un point déjà approuvé ne peut pas être retiré"
+      )
+    }
+
+    if (proposal._count.decisions > 0 || proposal._count.attachments > 0) {
+      throw new AppError(
+        409,
+        "AGENDA_PROPOSAL_REFERENCED",
+        "Cette proposition est référencée par d'autres données métier et ne peut pas être retirée"
+      )
+    }
+
+    try {
+      await deleteAgendaProposalRecord(tx, proposalId)
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2003"
+      ) {
+        throw new AppError(
+          409,
+          "AGENDA_PROPOSAL_REFERENCED",
+          "Cette proposition est référencée par d'autres données métier et ne peut pas être retirée"
+        )
+      }
+      throw error
+    }
+
+    await insertAgendaAuditEvent(tx, {
+      actorAccountId: actor.accountId,
+      operation: "AGENDA_PROPOSAL_DELETED",
+      entityId: proposalId,
+      details: {
+        meetingId: proposal.meetingId,
+        title: proposal.title,
+      },
+    })
+  })
+}
