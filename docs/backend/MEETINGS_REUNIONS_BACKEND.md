@@ -41,18 +41,18 @@ Le module suit strictement l'architecture en couches du projet :
 
 ### d) Routes API REST (`src/app/api/v1/meetings/...`)
 
-| Route | Description |
-|---|---|
-| `GET /api/v1/meetings` | liste paginée et vue calendrier (`from`, `to`, `status`, `q`). |
-| `POST /api/v1/meetings` | planification d'une réunion (`SECRETARY`). |
-| `GET /api/v1/meetings/[id]` | détail complet (infos, participants, agenda). |
-| `PATCH /api/v1/meetings/[id]` | modification d'une réunion `PLANNED` (`SECRETARY`). |
-| `PUT /api/v1/meetings/[id]/participants` | remplacement de la liste des participants (`SECRETARY`). |
-| `POST /api/v1/meetings/[id]/invitations` | envoi ou renvoi des convocations (`SECRETARY`). |
+| Route                                    | Description                                                    |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| `GET /api/v1/meetings`                   | liste paginée et vue calendrier (`from`, `to`, `status`, `q`). |
+| `POST /api/v1/meetings`                  | planification d'une réunion (`SECRETARY`).                     |
+| `GET /api/v1/meetings/[id]`              | détail complet (infos, participants, agenda).                  |
+| `PATCH /api/v1/meetings/[id]`            | modification d'une réunion `PLANNED` (`SECRETARY`).            |
+| `PUT /api/v1/meetings/[id]/participants` | remplacement de la liste des participants (`SECRETARY`).       |
+| `POST /api/v1/meetings/[id]/invitations` | envoi ou renvoi des convocations (`SECRETARY`).                |
 | `PATCH /api/v1/meetings/[id]/attendance` | saisie de la feuille de présence (`PRESIDENT` ou `SECRETARY`). |
-| `POST /api/v1/meetings/[id]/start` | démarrage de la séance (`PRESIDENT`). |
-| `POST /api/v1/meetings/[id]/close` | clôture de la séance (`PRESIDENT`). |
-| `POST /api/v1/meetings/[id]/cancel` | annulation d'une réunion `PLANNED` (`SECRETARY`). |
+| `POST /api/v1/meetings/[id]/start`       | démarrage de la séance (`PRESIDENT`).                          |
+| `POST /api/v1/meetings/[id]/close`       | clôture de la séance (`PRESIDENT`).                            |
+| `POST /api/v1/meetings/[id]/cancel`      | annulation d'une réunion `PLANNED` (`SECRETARY`).              |
 
 ---
 
