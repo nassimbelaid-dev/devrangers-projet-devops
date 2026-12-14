@@ -18,19 +18,19 @@ Sources confrontées [livrable Agenda](../backend/AGENDA_ORDRE_DU_JOUR_BACKEND.m
 
 Les appels utilisent `src/lib/api/client.ts`, ses enveloppes `data` et `page`, le cookie existant et `useApiQuery`. Les signatures importent les types des DTO serveur. Le filtrage est effectué par l’API pour les listes paginées. La recherche dans l’ordre officiel filtre la projection complète déjà reçue, sans renvoyer un sous-ensemble au réordonnancement.
 
-| Route relative à `/api/v1` | Utilisation |
-| --- | --- |
-| GET `/meetings?page=…` | Sélecteur paginé des réunions accessibles |
-| GET `/meetings/{id}` | État, informations et compteurs des points accessibles |
-| GET `/meetings/{id}/agenda` | Ordre officiel complet trié par rang |
-| GET `/agenda-proposals?meetingId=…&status=…&q=…&page=…` | Propositions paginées, recherche sur le titre, la description et l’auteur |
-| GET `/agenda-proposals/{id}` | Fiche détaillée et ouverture d’un lien direct selon le périmètre de l’acteur |
-| POST `/meetings/{id}/agenda-proposals` | Création avec titre et description facultative |
-| PATCH `/agenda-proposals/{id}` | Modification du titre et de la description |
-| DELETE `/agenda-proposals/{id}` | Retrait autorisé, réponse 204 |
-| POST `/agenda-proposals/{id}/review` | `APPROVED`, ou `REJECTED` avec `reviewNote` |
-| PUT `/meetings/{id}/agenda/order` | Liste intégrale et ordonnée des UUID approuvés |
-| GET `/agenda-proposals/inbox?page=…` | Avis d’agenda du compte connecté, hors avis archivés ou supprimés |
+| Route relative à `/api/v1`                              | Utilisation                                                                  |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| GET `/meetings?page=…`                                  | Sélecteur paginé des réunions accessibles                                    |
+| GET `/meetings/{id}`                                    | État, informations et compteurs des points accessibles                       |
+| GET `/meetings/{id}/agenda`                             | Ordre officiel complet trié par rang                                         |
+| GET `/agenda-proposals?meetingId=…&status=…&q=…&page=…` | Propositions paginées, recherche sur le titre, la description et l’auteur    |
+| GET `/agenda-proposals/{id}`                            | Fiche détaillée et ouverture d’un lien direct selon le périmètre de l’acteur |
+| POST `/meetings/{id}/agenda-proposals`                  | Création avec titre et description facultative                               |
+| PATCH `/agenda-proposals/{id}`                          | Modification du titre et de la description                                   |
+| DELETE `/agenda-proposals/{id}`                         | Retrait autorisé, réponse 204                                                |
+| POST `/agenda-proposals/{id}/review`                    | `APPROVED`, ou `REJECTED` avec `reviewNote`                                  |
+| PUT `/meetings/{id}/agenda/order`                       | Liste intégrale et ordonnée des UUID approuvés                               |
+| GET `/agenda-proposals/inbox?page=…`                    | Avis d’agenda du compte connecté, hors avis archivés ou supprimés            |
 
 L’URL `/{lang}/agenda?meeting={uuid}` ouvre la même page depuis le menu et la fiche Réunions. Le paramètre `proposal={uuid}` ouvre une fiche, y compris depuis les avis d’agenda. Les anciens identifiants de fixtures importées sont convertis avec le même calcul que le seed. Les routes serveur revérifient les droits après conversion. Le navigateur n’établit aucune correspondance d’après le titre.
 
@@ -40,39 +40,39 @@ Le détail Réunions continue de lire la source `agenda_proposals`. Les modules 
 
 « Accessible » désigne la visibilité serveur de la réunion. Toutes les commandes d’écriture exigent un compte actif rattaché à un membre et une réunion `PLANNED`. Titulaire et suppléant ont le même rôle `MEMBER`. La représentation d’un siège concerne les scrutins.
 
-| Rôle | Réunions accessibles | Ordre officiel | Propositions proposées et rejetées | Créer | Modifier ou retirer | Valider, rejeter, ordonner |
-| --- | --- | --- | --- | --- | --- | --- |
-| Président | Toutes | Oui | Toutes dans son périmètre | Oui | Ses propres points non validés | Oui |
-| Secrétaire | Toutes | Oui | Toutes dans son périmètre | Oui | Ses propres points non validés | — |
-| Titulaire | Participations | Oui | Toutes dans son périmètre | Oui | Ses propres points non validés | — |
-| Suppléant | Participations | Oui | Toutes dans son périmètre | Oui | Ses propres points non validés | — |
-| Archiviste | Participations et réunions clôturées / PV signé | Oui | — | — | — | — |
-| Administrateur | Participations si lié à un membre | Oui | — | — | — | — |
+| Rôle           | Réunions accessibles                            | Ordre officiel | Propositions proposées et rejetées | Créer | Modifier ou retirer            | Valider, rejeter, ordonner |
+| -------------- | ----------------------------------------------- | -------------- | ---------------------------------- | ----- | ------------------------------ | -------------------------- |
+| Président      | Toutes                                          | Oui            | Toutes dans son périmètre          | Oui   | Ses propres points non validés | Oui                        |
+| Secrétaire     | Toutes                                          | Oui            | Toutes dans son périmètre          | Oui   | Ses propres points non validés | —                          |
+| Titulaire      | Participations                                  | Oui            | Toutes dans son périmètre          | Oui   | Ses propres points non validés | —                          |
+| Suppléant      | Participations                                  | Oui            | Toutes dans son périmètre          | Oui   | Ses propres points non validés | —                          |
+| Archiviste     | Participations et réunions clôturées / PV signé | Oui            | —                                  | —     | —                              | —                          |
+| Administrateur | Participations si lié à un membre               | Oui            | —                                  | —     | —                              | —                          |
 
-| Action ou état | Contrôle côté interface | Garantie côté serveur |
-| --- | --- | --- |
-| Lecture et recherche | Sélecteur de réunions visibles, filtres par capacité, détail chargé avec l’UUID | `agenda.readValidated`, `agenda.readProposals` et filtre commun des réunions. Hors périmètre, 404 |
-| Soumission → `PROPOSED` | Bouton réservé à `agenda.propose` et contrôle du titre | Identité de l’auteur et état déterminés par le serveur |
-| Édition `PROPOSED` ou `REJECTED` | Bouton pour l’auteur en phase planifiée. Texte d’aide sur le statut rejeté | L’API vérifie l’auteur et conserve statut, motif et relecteur |
-| Retrait `PROPOSED` ou `REJECTED` | Confirmation et masquage du bouton si une référence est signalée à l’auteur | Refus 409 pour une décision, un fichier ou un conflit de clé étrangère. Audit et historique préservés |
-| Revue `PROPOSED` → `APPROVED` ou `REJECTED` | Boutons pour la présidence et motif non vide au rejet | Attribution du rang ou enregistrement du motif, du relecteur et de la date, audit et avis atomiques |
-| Réordonnancement `APPROVED` | Flèches selon la position réelle dans la liste entière | Permutation de tous les UUID validés, sous verrou commun |
-| Réunion en cours, clôturée, avec PV signé ou annulée | Agenda en lecture seule | Écritures bloquées, y compris par appel API direct, avec `409 AGENDA_LOCKED` quand l’opération est applicable au rôle |
-| Revue répétée et rang périmé | Affichage de l’erreur et relecture après le conflit | `AGENDA_ALREADY_REVIEWED` ou `AGENDA_ORDER_CONFLICT` |
+| Action ou état                                       | Contrôle côté interface                                                         | Garantie côté serveur                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Lecture et recherche                                 | Sélecteur de réunions visibles, filtres par capacité, détail chargé avec l’UUID | `agenda.readValidated`, `agenda.readProposals` et filtre commun des réunions. Hors périmètre, 404                     |
+| Soumission → `PROPOSED`                              | Bouton réservé à `agenda.propose` et contrôle du titre                          | Identité de l’auteur et état déterminés par le serveur                                                                |
+| Édition `PROPOSED` ou `REJECTED`                     | Bouton pour l’auteur en phase planifiée. Texte d’aide sur le statut rejeté      | L’API vérifie l’auteur et conserve statut, motif et relecteur                                                         |
+| Retrait `PROPOSED` ou `REJECTED`                     | Confirmation et masquage du bouton si une référence est signalée à l’auteur     | Refus 409 pour une décision, un fichier ou un conflit de clé étrangère. Audit et historique préservés                 |
+| Revue `PROPOSED` → `APPROVED` ou `REJECTED`          | Boutons pour la présidence et motif non vide au rejet                           | Attribution du rang ou enregistrement du motif, du relecteur et de la date, audit et avis atomiques                   |
+| Réordonnancement `APPROVED`                          | Flèches selon la position réelle dans la liste entière                          | Permutation de tous les UUID validés, sous verrou commun                                                              |
+| Réunion en cours, clôturée, avec PV signé ou annulée | Agenda en lecture seule                                                         | Écritures bloquées, y compris par appel API direct, avec `409 AGENDA_LOCKED` quand l’opération est applicable au rôle |
+| Revue répétée et rang périmé                         | Affichage de l’erreur et relecture après le conflit                             | `AGENDA_ALREADY_REVIEWED` ou `AGENDA_ORDER_CONFLICT`                                                                  |
 
 Les réponses 400 couvrent notamment les UUID invalides, les champs inconnus, les filtres répétés et les données vides. La session est vérifiée pour 401 et les capacités, l’identité d’auteur et l’origine pour 403. Un 404 n’accorde aucun renseignement sur le point hors périmètre. Le contrôle du rôle et la décision d’écriture appartiennent à l’API. Une mise à jour réussie recharge les projections sans actualisation manuelle.
 
 ## D. Fichiers
 
-| Changement | Fichiers et rôle |
-| --- | --- |
-| Page et composants | `src/app/[lang]/(dashboard-layout)/agenda/page.tsx`, `src/features/agenda/{agenda-client,agenda-details,agenda-form}.tsx` et nouveau `src/features/agenda/meeting-agenda.tsx`. Navigation, filtres, rangs, modales et actions connectés |
-| Service client | `src/lib/api/meeting-agenda.ts`. Filtres, fiche et boîte d’avis, en plus des écritures existantes |
-| Backend | `backend/modules/agenda/{agenda.dto,agenda.repository,agenda.service}.ts`, `src/app/api/v1/agenda-proposals/route.ts` et nouvelle route `inbox/route.ts`. Lecture cohérente sous transaction, pagination bornée, recherche d’auteur, référence bloquante projetée au seul auteur autorisé et avis du destinataire uniquement |
-| Notifications et traductions | `src/features/notifications/notifications-client.tsx`, `meeting-notices.tsx` généralisé en `personal-notices.tsx`, `src/features/ui-text.ts`. Avis d’agenda et parcours français, anglais et arabe |
-| Simulations abandonnées dans l’interface | Suppression de `src/features/meetings/meeting-agenda.tsx` et `src/features/agenda/utils.ts`. Le premier écran est remplacé par le même parcours Agenda et les utilitaires locaux deviennent inutiles. `agenda/types.ts` conserve les modèles requis par les modules toujours statiques |
-| Validation | `backend/tests/agenda.test.ts`, `qa/meetings-api.test.ts` et `qa/e2e/committee.spec.ts` |
-| Documentation | `docs/integration/Integration_Frontend_Backend_Agenda.md` et renvoi dans `Integration_Frontend_Backend_Meetings.md` |
+| Changement                               | Fichiers et rôle                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page et composants                       | `src/app/[lang]/(dashboard-layout)/agenda/page.tsx`, `src/features/agenda/{agenda-client,agenda-details,agenda-form}.tsx` et nouveau `src/features/agenda/meeting-agenda.tsx`. Navigation, filtres, rangs, modales et actions connectés                                                                                      |
+| Service client                           | `src/lib/api/meeting-agenda.ts`. Filtres, fiche et boîte d’avis, en plus des écritures existantes                                                                                                                                                                                                                            |
+| Backend                                  | `backend/modules/agenda/{agenda.dto,agenda.repository,agenda.service}.ts`, `src/app/api/v1/agenda-proposals/route.ts` et nouvelle route `inbox/route.ts`. Lecture cohérente sous transaction, pagination bornée, recherche d’auteur, référence bloquante projetée au seul auteur autorisé et avis du destinataire uniquement |
+| Notifications et traductions             | `src/features/notifications/notifications-client.tsx`, `meeting-notices.tsx` généralisé en `personal-notices.tsx`, `src/features/ui-text.ts`. Avis d’agenda et parcours français, anglais et arabe                                                                                                                           |
+| Simulations abandonnées dans l’interface | Suppression de `src/features/meetings/meeting-agenda.tsx` et `src/features/agenda/utils.ts`. Le premier écran est remplacé par le même parcours Agenda et les utilitaires locaux deviennent inutiles. `agenda/types.ts` conserve les modèles requis par les modules toujours statiques                                       |
+| Validation                               | `backend/tests/agenda.test.ts`, `qa/meetings-api.test.ts` et `qa/e2e/committee.spec.ts`                                                                                                                                                                                                                                      |
+| Documentation                            | `docs/integration/Integration_Frontend_Backend_Agenda.md` et renvoi dans `Integration_Frontend_Backend_Meetings.md`                                                                                                                                                                                                          |
 
 Le schéma et les migrations existants suffisent. Les notifications et l’audit métier conservent les mêmes règles transactionnelles.
 
@@ -131,16 +131,16 @@ Utiliser une base de recette. Avec le secrétaire, créer **QA Agenda** le **11/
 
 ## G. Résultats automatisés
 
-| Commande ou contrôle | Résultat |
-| --- | --- |
-| `pnpm.cmd typecheck`, `pnpm.cmd lint`, `pnpm.cmd build` | Réussis |
-| `pnpm.cmd exec tsx --test qa/auth.test.ts qa/frontend.test.ts qa/committee-api.test.ts qa/accounts-profile-api.test.ts qa/meetings-api.test.ts` | 12 réussis, 0 échoué |
-| `pnpm.cmd exec tsx --test --test-concurrency=1 backend/tests/*.test.ts` | 115 réussis, 0 échoué, y compris les droits par rôle, les avis personnels, le verrouillage et la concurrence |
-| `pnpm.cmd db:test` | 27 réussis, 0 échoué |
-| `pnpm.cmd test:e2e --project=desktop --grep 'agenda :\|agenda réel' --reporter=list` | 3 réussis, 0 échoué |
-| `pnpm.cmd test:e2e` | 69 réussis, 0 échoué en 5,9 min. 23 scénarios par format Chromium sur le build de production |
-| Vérification Chromium complémentaire sous `node` | 2 parcours réussis, anglais et arabe RTL. Titre localisé, sélecteur de réunions connecté et affichage sans débordement à 390 px |
-| Lecture SQL dans la base de recette | Motif et date de revue persistés, contenu du point rejeté édité et avis destinés au président et au secrétaire. Événements de création, rejet et édition présents dans l’audit |
+| Commande ou contrôle                                                                                                                            | Résultat                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm.cmd typecheck`, `pnpm.cmd lint`, `pnpm.cmd build`                                                                                         | Réussis                                                                                                                                                                        |
+| `pnpm.cmd exec tsx --test qa/auth.test.ts qa/frontend.test.ts qa/committee-api.test.ts qa/accounts-profile-api.test.ts qa/meetings-api.test.ts` | 12 réussis, 0 échoué                                                                                                                                                           |
+| `pnpm.cmd exec tsx --test --test-concurrency=1 backend/tests/*.test.ts`                                                                         | 115 réussis, 0 échoué, y compris les droits par rôle, les avis personnels, le verrouillage et la concurrence                                                                   |
+| `pnpm.cmd db:test`                                                                                                                              | 27 réussis, 0 échoué                                                                                                                                                           |
+| `pnpm.cmd test:e2e --project=desktop --grep 'agenda :\|agenda réel' --reporter=list`                                                            | 3 réussis, 0 échoué                                                                                                                                                            |
+| `pnpm.cmd test:e2e`                                                                                                                             | 69 réussis, 0 échoué en 5,9 min. 23 scénarios par format Chromium sur le build de production                                                                                   |
+| Vérification Chromium complémentaire sous `node`                                                                                                | 2 parcours réussis, anglais et arabe RTL. Titre localisé, sélecteur de réunions connecté et affichage sans débordement à 390 px                                                |
+| Lecture SQL dans la base de recette                                                                                                             | Motif et date de revue persistés, contenu du point rejeté édité et avis destinés au président et au secrétaire. Événements de création, rejet et édition présents dans l’audit |
 
 Les premiers lancements simultanés ont rencontré la limite mémoire du poste. La validation backend finale exécute les mêmes fichiers en série. Sous PowerShell, la commande directe reçoit le chemin pnpm attendu par le harnais de test dans `$env:npm_execpath = Join-Path (Split-Path (Get-Command pnpm.cmd).Source) 'node_modules/pnpm/bin/pnpm.cjs'`. Les cases de la recette manuelle restent à valider séparément.
 
