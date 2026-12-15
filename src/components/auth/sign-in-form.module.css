@@ -1,0 +1,166 @@
+.page {
+  --page-tint: var(--color-indigo-50);
+  --brand-surface: var(--color-indigo-100);
+  --brand-ink: var(--color-indigo-800);
+  --panel-shadow: color-mix(in oklab, var(--color-slate-950) 14%, transparent);
+
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 100svh;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: radial-gradient(
+    ellipse at 50% 10%,
+    hsl(var(--background)),
+    var(--page-tint) 100%
+  );
+  color: hsl(var(--foreground));
+  color-scheme: light;
+}
+
+:global(.dark) .page {
+  --page-tint: var(--color-slate-900);
+  --brand-surface: var(--color-slate-800);
+  --brand-ink: var(--color-indigo-200);
+  --panel-shadow: color-mix(in oklab, var(--color-slate-950) 45%, transparent);
+
+  color-scheme: dark;
+}
+
+.panel {
+  display: grid;
+  width: 100%;
+  max-width: 65rem;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.75rem;
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  box-shadow: 0 1.5rem 4.5rem -1.25rem var(--panel-shadow);
+}
+
+.illustration {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .panel {
+    grid-template-columns: 0.88fr 1.12fr;
+  }
+
+  .illustration {
+    display: block;
+    background: url("/images/auth/committee-desk.webp") center / cover no-repeat;
+    background-color: color-mix(
+      in oklab,
+      var(--color-slate-300),
+      var(--color-indigo-300) 45%
+    );
+    background-blend-mode: luminosity;
+  }
+
+  :global(.dark) .illustration {
+    filter: brightness(0.75);
+  }
+}
+
+.emblem {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.875rem;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+}
+
+.title {
+  font-size: clamp(2.5rem, 5vw, 3.25rem);
+  font-weight: 400;
+  line-height: 1.12;
+}
+
+.title:not(:lang(ar)) {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: -0.045em;
+}
+
+.description {
+  margin-top: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+}
+
+.input,
+.submit {
+  height: 3rem;
+  border-radius: 0.75rem;
+  font-size: 1rem;
+}
+
+.input {
+  border-color: color-mix(
+    in oklab,
+    hsl(var(--input)),
+    hsl(var(--foreground)) 40%
+  );
+  background-color: hsl(var(--background));
+}
+
+.input:autofill {
+  box-shadow: 0 0 0 3rem hsl(var(--background)) inset;
+  -webkit-text-fill-color: hsl(var(--foreground));
+}
+
+.input:focus-visible,
+.submit:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.input:autofill:focus-visible {
+  box-shadow: 0 0 0 3rem hsl(var(--background)) inset;
+}
+
+.submit {
+  width: 100%;
+  gap: 0.625rem;
+  font-weight: 700;
+}
+
+.notice,
+.error {
+  border-radius: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.notice {
+  background-color: var(--brand-surface);
+  color: var(--brand-ink);
+}
+
+.error {
+  background-color: hsl(var(--destructive) / 0.1);
+  color: color-mix(
+    in oklab,
+    hsl(var(--destructive)),
+    hsl(var(--foreground)) 45%
+  );
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+}
