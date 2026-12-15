@@ -1,5 +1,10 @@
 const API_BASE = "/api/v1"
 
+export type ApiPage<T> = {
+  data: T[]
+  page: { number: number; size: number; total: number }
+}
+
 type ErrorBody = {
   code: string
   message: string
@@ -26,10 +31,10 @@ type ApiOptions = Omit<RequestInit, "body" | "credentials" | "cache"> & {
   json?: unknown
 }
 
-export async function apiRequest<T>(
+async function requestEnvelope(
   path: `/${string}`,
   { json, ...options }: ApiOptions = {}
-): Promise<T> {
+): Promise<{ data: unknown; page?: unknown } | undefined> {
   const headers = new Headers(options.headers)
   headers.set("Accept", "application/json")
   if (json !== undefined) headers.set("Content-Type", "application/json")
@@ -53,7 +58,7 @@ export async function apiRequest<T>(
       message: "Service indisponible.",
     })
   }
-  if (response.status === 204) return undefined as T
+  if (response.status === 204) return undefined
 
   const body = await response.json().catch(() => null)
   if (!response.ok) {
@@ -72,5 +77,37 @@ export async function apiRequest<T>(
       message: "Réponse inattendue du service.",
     })
   }
-  return body.data as T
+  return body
+}
+
+export async function apiRequest<T>(path: `/${string}`, options?: ApiOptions) {
+  const body = await requestEnvelope(path, options)
+  return body?.data as T
+}
+
+export async function apiPageRequest<T>(
+  path: `/${string}`,
+  options?: ApiOptions
+): Promise<ApiPage<T>> {
+  const body = await requestEnvelope(path, options)
+  const page = body?.page as Partial<ApiPage<T>["page"]> | undefined
+  const { number, size, total } = page ?? {}
+  if (
+    !Array.isArray(body?.data) ||
+    typeof number !== "number" ||
+    !Number.isSafeInteger(number) ||
+    number < 1 ||
+    typeof size !== "number" ||
+    !Number.isSafeInteger(size) ||
+    size < 1 ||
+    typeof total !== "number" ||
+    !Number.isSafeInteger(total) ||
+    total < 0
+  ) {
+    throw new ApiError(200, {
+      code: "INVALID_RESPONSE",
+      message: "Réponse inattendue du service.",
+    })
+  }
+  return { data: body.data as T[], page: { number, size, total } }
 }

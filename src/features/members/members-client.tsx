@@ -35,6 +35,7 @@ import {
 import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -67,7 +68,6 @@ import { MandateForm } from "./mandate-form"
 import { MemberDetails } from "./member-details"
 import { MemberForm } from "./member-form"
 import { SeatsPanel } from "./seats-panel"
-import { useCommitteeQuery } from "./use-committee-query"
 import { formatDate, todayIso } from "./utils"
 
 type MemberFilters = Pick<
@@ -92,8 +92,8 @@ export function MembersClient() {
   const [view, setView] = useState<"members" | "seats">("members")
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [revision, setRevision] = useState(0)
-  const totals = useCommitteeQuery(loadMemberCount, revision)
-  const occupancy = useCommitteeQuery(loadCurrentSeats, revision)
+  const totals = useApiQuery(loadMemberCount, revision)
+  const occupancy = useApiQuery(loadCurrentSeats, revision)
   const seats = occupancy.status === "ready" ? occupancy.data : NO_SEATS
 
   const today = todayIso()
@@ -314,7 +314,7 @@ function MemberDirectory({
     (signal: AbortSignal) => listMembers({ ...filters, q, page }, signal),
     [filters, q, page]
   )
-  const query = useCommitteeQuery(load, revision)
+  const query = useApiQuery(load, revision)
   const result = query.status === "ready" ? query.data : null
   const lastPage = result
     ? Math.max(1, Math.ceil(result.page.total / result.page.size))

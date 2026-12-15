@@ -14,12 +14,14 @@ import { prisma } from "@/lib/prisma"
 
 import { runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
+import { revalidateActor } from "../auth/auth.service"
 import { hasCapability, requireCapability } from "../auth/permissions"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
 import {
   deleteAgendaProposalRecord,
   findActiveAccountIdByMemberId,
   findActivePresidentAccountIds,
+  findAgendaNotices,
   findApprovedProposalIdsForMeeting,
   findMeetingForAgendaLock,
   findNextApprovedSortOrder,
@@ -27,7 +29,6 @@ import {
   findProposalForMutation,
   findVisibleAgendaProposalById,
   findVisibleAgendaProposals,
-  findVisibleMeeting,
   insertAgendaAuditEvent,
   insertAgendaNotifications,
   insertAgendaProposal,
@@ -72,12 +73,13 @@ export async function getOfficialAgenda(
 ): Promise<AgendaProposalDto[]> {
   requireCapability(actor, "agenda.readValidated")
 
-  const meeting = await findVisibleMeeting(prisma, actor, meetingId)
-  if (!meeting) {
-    throw Errors.notFound("Réunion introuvable")
-  }
-
-  return findOfficialAgendaByMeeting(prisma, meetingId)
+  return prisma.$transaction(
+    async (tx) => {
+      await assertMeetingAccessibleInTx(tx, actor, meetingId)
+      return findOfficialAgendaByMeeting(tx, meetingId)
+    },
+    { isolationLevel: "RepeatableRead" }
+  )
 }
 
 export async function listAgendaProposals(
@@ -86,21 +88,21 @@ export async function listAgendaProposals(
 ) {
   requireCapability(actor, "agenda.readValidated")
 
-  const meeting = await findVisibleMeeting(prisma, actor, query.meetingId)
-  if (!meeting) {
-    throw Errors.notFound("Réunion introuvable")
-  }
-
   const canReadAllProposals = hasCapability(actor.role, "agenda.readProposals")
 
-  const { total, rows } = await findVisibleAgendaProposals(prisma, {
-    meetingId: query.meetingId,
-    canReadAllProposals,
-    status: query.status,
-    q: query.q,
-    page: query.page,
-    pageSize: query.pageSize,
-  })
+  const { total, rows } = await prisma.$transaction(
+    async (tx) => {
+      await assertMeetingAccessibleInTx(tx, actor, query.meetingId)
+      return findVisibleAgendaProposals(tx, {
+        ...query,
+        canReadAllProposals,
+        authorMemberId: hasCapability(actor.role, "agenda.propose")
+          ? actor.member?.id
+          : undefined,
+      })
+    },
+    { isolationLevel: "RepeatableRead" }
+  )
 
   return {
     data: rows,
@@ -110,6 +112,16 @@ export async function listAgendaProposals(
       total,
     },
   }
+}
+
+export function listAgendaNotices(actor: Actor, page: number) {
+  requireCapability(actor, "notifications.self")
+  return prisma.$transaction(
+    (tx) => findAgendaNotices(tx, actor.accountId, page),
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  )
 }
 
 export async function getAgendaProposal(
@@ -144,6 +156,7 @@ export async function createAgendaProposal(
   const authorMemberId = requireLinkedMemberId(actor)
 
   return runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     await assertMeetingAccessibleInTx(tx, actor, meetingId)
 
     const meeting = await findMeetingForAgendaLock(tx, meetingId)
@@ -205,6 +218,7 @@ export async function updateAgendaProposal(
   const actorMemberId = requireLinkedMemberId(actor)
 
   return runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     const proposal = await findProposalForMutation(tx, proposalId)
     if (!proposal) {
       throw Errors.notFound("Point d'ordre du jour introuvable")
@@ -260,6 +274,7 @@ export async function reviewAgendaProposal(
   const reviewerMemberId = requireLinkedMemberId(actor)
 
   return runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     const proposal = await findProposalForMutation(tx, proposalId)
     if (!proposal) {
       throw Errors.notFound("Point d'ordre du jour introuvable")
@@ -351,6 +366,7 @@ export async function reorderOfficialAgenda(
   requireLinkedMemberId(actor)
 
   return runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     await assertMeetingAccessibleInTx(tx, actor, meetingId)
 
     const meeting = await findMeetingForAgendaLock(tx, meetingId)
@@ -404,6 +420,7 @@ export async function deleteAgendaProposal(
   const actorMemberId = requireLinkedMemberId(actor)
 
   await runInCommitteeTransaction(async (tx) => {
+    await revalidateActor(tx, actor)
     const proposal = await findProposalForMutation(tx, proposalId)
     if (!proposal) {
       throw Errors.notFound("Point d'ordre du jour introuvable")

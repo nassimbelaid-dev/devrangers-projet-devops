@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { useCallback, useDeferredValue, useState } from "react"
+import { useParams, useSearchParams } from "next/navigation"
 import { useUiText } from "@/features/ui-text"
+import { toast } from "sonner"
 import {
   CalendarDays,
   CheckCircle2,
@@ -13,15 +14,24 @@ import {
   Users,
 } from "lucide-react"
 
-import type { Meeting, MeetingStatus } from "./types"
+import type { MeetingDetailDto, MeetingSummaryDto } from "@/lib/api/meetings"
+import type { LucideIcon } from "lucide-react"
 
-import { hasPermission } from "@/lib/auth/permissions"
+import { getMeeting, listMeetings } from "@/lib/api/meetings"
+import { hasCapability } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
-import { useDemoCollection } from "@/lib/demo-store"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -38,110 +48,89 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 import { MeetingCalendar } from "./meeting-calendar"
 import { MeetingDetails } from "./meeting-details"
+import { civilDate, statusLabels } from "./meeting-display"
 import { MeetingForm } from "./meeting-form"
 
-const statuses = [
-  "Toutes",
-  "Planifiée",
-  "En cours",
-  "Clôturée",
-  "PV signé",
-  "Annulée",
-] as const
-type StatusFilter = (typeof statuses)[number]
+type Status = MeetingSummaryDto["status"]
+type Editor = { id?: string; meeting?: MeetingDetailDto }
+const statuses = Object.keys(statusLabels) as Status[]
 
-function readableDate(date: string) {
-  return new Intl.DateTimeFormat("fr-FR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T12:00:00Z`))
-}
-
-function statusBadge(status: MeetingStatus, t: (source: string) => string) {
-  if (status === "Annulée")
-    return <Badge variant="destructive">{t(status)}</Badge>
-  if (status === "Clôturée" || status === "PV signé")
-    return <Badge variant="secondary">{t(status)}</Badge>
-  return <Badge variant="outline">{t(status)}</Badge>
-}
-
-export function MeetingsClient() {
-  const t = useUiText()
-  const { user } = useAuth()
-  const canManageMeetings =
-    hasPermission(user, "meetings", "create") ||
-    hasPermission(user, "meetings", "edit")
-  const [meetings, setMeetings] = useDemoCollection("meetings")
-  const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState<StatusFilter>("Toutes")
-  const [formOpen, setFormOpen] = useState(false)
-  const [editingMeeting, setEditingMeeting] = useState<Meeting | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [formVersion, setFormVersion] = useState(0)
-  const [view, setView] = useState<"list" | "calendar">("list")
-  const searchParams = useSearchParams()
-  useEffect(() => {
-    const requested = searchParams.get("meeting")
-    if (requested && meetings.some((meeting) => meeting.id === requested))
-      setSelectedId(requested)
-  }, [meetings, searchParams])
-
-  const selected = meetings.find((meeting) => meeting.id === selectedId) ?? null
-  const filteredMeetings = useMemo(
-    () =>
-      meetings
-        .filter((meeting) => {
-          const query = search.trim().toLocaleLowerCase("fr")
-          const text =
-            `${meeting.title} ${meeting.location} ${meeting.description}`.toLocaleLowerCase(
-              "fr"
-            )
-          return (
-            (!query || text.includes(query)) &&
-            (filter === "Toutes" || meeting.status === filter)
-          )
-        })
-        .sort((a, b) =>
-          `${b.date}T${b.startTime}`.localeCompare(`${a.date}T${a.startTime}`)
-        ),
-    [meetings, search, filter]
+async function countMeetings(signal: AbortSignal) {
+  const [all, planned, closed, signed] = await Promise.all(
+    ([undefined, "PLANNED", "CLOSED", "MINUTES_SIGNED"] as const).map(
+      (status) => listMeetings({ status, pageSize: 1 }, signal)
+    )
   )
+  return {
+    total: all.page.total,
+    planned: planned.page.total,
+    finished: closed.page.total + signed.page.total,
+  }
+}
 
-  function openCreate() {
-    if (!canManageMeetings) return
-    setSelectedId(null)
-    setEditingMeeting(null)
-    setFormVersion((value) => value + 1)
-    setFormOpen(true)
+export function MeetingsClient({
+  seedIds,
+}: {
+  seedIds: Record<string, string>
+}) {
+  const t = useUiText()
+  const { lang } = useParams<{ lang: string }>()
+  const { user } = useAuth()
+  const queryParams = useSearchParams()
+  const requested = queryParams.get("meeting")
+  const selectedId =
+    requested &&
+    (Object.hasOwn(seedIds, requested) ? seedIds[requested] : requested)
+  const legacyLink = Boolean(
+    selectedId &&
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selectedId)
+  )
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [revision, setRevision] = useState(0)
+  const [search, setSearch] = useState("")
+  const [status, setStatus] = useState<Status | "all">("all")
+  const [page, setPage] = useState(1)
+  const [view, setView] = useState<"list" | "calendar">("list")
+  const q = useDeferredValue(search.trim())
+  const filter = status === "all" ? undefined : status
+  const canManage = hasCapability(user, "meetings.manage")
+  const load = useCallback(
+    (signal: AbortSignal) => listMeetings({ page, status: filter, q }, signal),
+    [page, filter, q]
+  )
+  const query = useApiQuery(load, revision)
+  const counts = useApiQuery(countMeetings, revision)
+  const results = query.status === "ready" ? query.data : null
+  const totalPages = results
+    ? Math.max(1, Math.ceil(results.page.total / results.page.size))
+    : 1
+
+  function select(id?: string) {
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set("meeting", id)
+    else url.searchParams.delete("meeting")
+    window.history.replaceState(null, "", url)
   }
 
-  function openEdit(meeting: Meeting) {
-    if (!hasPermission(user, "meetings", "edit")) return
-    setSelectedId(null)
-    setEditingMeeting(meeting)
-    setFormVersion((value) => value + 1)
-    setFormOpen(true)
+  function refresh() {
+    setRevision((current) => current + 1)
   }
 
-  function saveMeeting(meeting: Meeting) {
-    if (!hasPermission(user, "meetings", editingMeeting ? "edit" : "create"))
-      return "Votre rôle ne permet pas de modifier les informations de cette réunion."
-    return setMeetings((current) => {
-      const exists = current.some((item) => item.id === meeting.id)
-      return exists
-        ? current.map((item) => (item.id === meeting.id ? meeting : item))
-        : [meeting, ...current]
-    })
+  function save(meeting: MeetingDetailDto) {
+    toast.success(
+      t(
+        editor?.id || editor?.meeting
+          ? "Réunion modifiée."
+          : "Réunion planifiée."
+      )
+    )
+    setEditor(null)
+    select(meeting.id)
+    refresh()
   }
-
-  const planned = meetings.filter((m) => m.status === "Planifiée").length
-  const finished = meetings.filter(
-    (m) => m.status === "Clôturée" || m.status === "PV signé"
-  ).length
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -156,50 +145,48 @@ export function MeetingsClient() {
             )}
           </p>
         </div>
-        {canManageMeetings && (
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 size-4" /> {t("Nouvelle réunion")}
+        {canManage && (
+          <Button
+            onClick={() => {
+              select()
+              setEditor({})
+            }}
+          >
+            <Plus className="size-4" />
+            {t("Nouvelle réunion")}
           </Button>
         )}
       </div>
-
+      {legacyLink && (
+        <p role="status" className="rounded-lg border p-3 text-sm">
+          {t(
+            "Le lien concerne une réunion de démonstration sans équivalent dans la base."
+          )}
+        </p>
+      )}
+      {counts.status === "error" && (
+        <ApiFeedback error={counts.error} retry={counts.retry} />
+      )}
       <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <CalendarDays className="size-8 text-muted-foreground" />
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {t("Total réunions")}
-              </p>
-              <p className="text-2xl font-bold">{meetings.length}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <Users className="size-8 text-muted-foreground" />
-            <div>
-              <p className="text-sm text-muted-foreground">{t("Planifiées")}</p>
-              <p className="text-2xl font-bold">{planned}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 p-5">
-            <CheckCircle2 className="size-8 text-muted-foreground" />
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {t("Clôturées / PV signés")}
-              </p>
-              <p className="text-2xl font-bold">{finished}</p>
-            </div>
-          </CardContent>
-        </Card>
+        <MeetingCount
+          label={t("Total réunions")}
+          value={counts.status === "ready" ? counts.data.total : undefined}
+          icon={CalendarDays}
+        />
+        <MeetingCount
+          label={t("Planifiées")}
+          value={counts.status === "ready" ? counts.data.planned : undefined}
+          icon={Users}
+        />
+        <MeetingCount
+          label={t("Clôturées / PV signés")}
+          value={counts.status === "ready" ? counts.data.finished : undefined}
+          icon={CheckCircle2}
+        />
       </div>
-
-      <Card>
+      <Card className="min-w-0">
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex gap-2">
             <Button
               variant={view === "list" ? "default" : "outline"}
               size="sm"
@@ -215,127 +202,286 @@ export function MeetingsClient() {
               {t("Calendrier")}
             </Button>
           </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <div className="relative sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+            <div className="relative">
+              <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-muted-foreground" />
               <Input
-                className="pl-9"
-                placeholder={t("Rechercher une réunion...")}
+                className="ps-9"
+                maxLength={120}
                 aria-label={t("Rechercher une réunion")}
+                placeholder={t("Rechercher une réunion...")}
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value)
+                  setPage(1)
+                }}
               />
             </div>
             <Select
-              value={filter}
-              onValueChange={(value) => setFilter(value as StatusFilter)}
+              value={status}
+              onValueChange={(value: Status | "all") => {
+                setStatus(value)
+                setPage(1)
+              }}
             >
-              <SelectTrigger className="sm:w-40">
-                <SelectValue placeholder={t("Filtrer par statut")} />
+              <SelectTrigger aria-label={t("Filtrer par statut")}>
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {statuses.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {t(status)}
+                <SelectItem value="all">{t("Toutes")}</SelectItem>
+                {statuses.map((state) => (
+                  <SelectItem key={state} value={state}>
+                    {t(statusLabels[state])}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
         </div>
-        {view === "list" ? (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("Réunion")}</TableHead>
-                  <TableHead>{t("Date et heure")}</TableHead>
-                  <TableHead>{t("Salle")}</TableHead>
-                  <TableHead>{t("Participants")}</TableHead>
-                  <TableHead>{t("Statut")}</TableHead>
-                  <TableHead className="text-right">{t("Actions")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredMeetings.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={6}
-                      className="py-12 text-center text-muted-foreground"
-                    >
-                      {t("Aucune réunion ne correspond aux filtres.")}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredMeetings.map((meeting) => (
-                    <TableRow key={meeting.id}>
-                      <TableCell className="min-w-48 font-medium">
-                        {meeting.title}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {readableDate(meeting.date)}
-                        <br />
-                        <span className="text-xs text-muted-foreground">
-                          {meeting.startTime} – {meeting.endTime}
-                        </span>
-                      </TableCell>
-                      <TableCell className="min-w-36">
-                        {meeting.location}
-                      </TableCell>
-                      <TableCell>{meeting.participantIds.length}</TableCell>
-                      <TableCell>{statusBadge(meeting.status, t)}</TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSelectedId(meeting.id)}
-                          >
-                            <Eye className="mr-1 size-4" /> {t("Détails")}
-                          </Button>
-                          {hasPermission(user, "meetings", "edit") && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEdit(meeting)}
-                            >
-                              <Pencil className="mr-1 size-4" /> {t("Modifier")}
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-            <p className="p-4 text-xs text-muted-foreground">
-              {t("{count} réunion(s) affichée(s) sur {total}.", {
-                count: filteredMeetings.length,
-                total: meetings.length,
-              })}
-            </p>
-          </>
-        ) : (
+        {view === "calendar" ? (
           <MeetingCalendar
-            meetings={filteredMeetings}
-            onSelectMeeting={(id) => setSelectedId(id)}
+            filter={filter}
+            q={q}
+            revision={revision}
+            onSelectMeeting={select}
           />
+        ) : (
+          <>
+            {query.status === "loading" && (
+              <p role="status" className="p-4 text-sm">
+                {t("Chargement…")}
+              </p>
+            )}
+            {query.status === "error" && (
+              <div className="p-4">
+                <ApiFeedback error={query.error} retry={query.retry} />
+              </div>
+            )}
+            {results && (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {[
+                        "Réunion",
+                        "Date et heure",
+                        "Salle",
+                        "Participants",
+                        "Statut",
+                        "Actions",
+                      ].map((label) => (
+                        <TableHead key={label}>{t(label)}</TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {!results.data.length && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={6}
+                          className="py-12 text-center text-muted-foreground"
+                        >
+                          {t("Aucune réunion ne correspond aux filtres.")}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {results.data.map((meeting) => (
+                      <TableRow key={meeting.id}>
+                        <TableCell className="min-w-48 font-medium">
+                          {meeting.title}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {civilDate(meeting.meetingDate, lang)}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {meeting.startTime} – {meeting.endTime}
+                          </span>
+                        </TableCell>
+                        <TableCell className="min-w-36">
+                          {meeting.location}
+                        </TableCell>
+                        <TableCell>{meeting.participantsCount}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              meeting.status === "CANCELLED"
+                                ? "destructive"
+                                : "outline"
+                            }
+                          >
+                            {t(statusLabels[meeting.status])}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={t("Voir {name}", {
+                                name: meeting.title,
+                              })}
+                              onClick={() => select(meeting.id)}
+                            >
+                              <Eye className="size-4" />
+                              {t("Détails")}
+                            </Button>
+                            {canManage && meeting.status === "PLANNED" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                aria-label={t("Modifier {name}", {
+                                  name: meeting.title,
+                                })}
+                                onClick={() => setEditor({ id: meeting.id })}
+                              >
+                                <Pencil className="size-4" />
+                                {t("Modifier")}
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs text-muted-foreground">
+                  <p>
+                    {t("{count} réunion(s) affichée(s) sur {total}.", {
+                      count: results.data.length,
+                      total: results.page.total,
+                    })}
+                  </p>
+                  {(page > 1 || totalPages > 1) && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={page <= 1}
+                        onClick={() => setPage(page - 1)}
+                      >
+                        {t("Précédent")}
+                      </Button>
+                      <span>
+                        {t("Page {page} sur {total}", {
+                          page,
+                          total: totalPages,
+                        })}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={page >= totalPages}
+                        onClick={() => setPage(page + 1)}
+                      >
+                        {t("Suivant")}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </>
         )}
       </Card>
-
-      <MeetingForm
-        key={formVersion}
-        open={formOpen}
-        initialMeeting={editingMeeting}
-        onOpenChange={setFormOpen}
-        onSave={saveMeeting}
-      />
-      <MeetingDetails
-        meeting={selected}
-        onClose={() => setSelectedId(null)}
-        onEdit={openEdit}
-      />
+      {editor && canManage ? (
+        editor.id ? (
+          <MeetingLoader
+            key={editor.id}
+            id={editor.id}
+            close={() => setEditor(null)}
+          >
+            {(meeting) => (
+              <MeetingForm
+                initialMeeting={meeting}
+                close={() => setEditor(null)}
+                onSaved={save}
+              />
+            )}
+          </MeetingLoader>
+        ) : (
+          <MeetingForm
+            initialMeeting={editor.meeting}
+            close={() => setEditor(null)}
+            onSaved={save}
+          />
+        )
+      ) : selectedId && !legacyLink ? (
+        <MeetingLoader key={selectedId} id={selectedId} close={() => select()}>
+          {(meeting) => (
+            <MeetingDetails
+              meeting={meeting}
+              onClose={() => select()}
+              onEdit={(current) => setEditor({ meeting: current })}
+              onChanged={refresh}
+            />
+          )}
+        </MeetingLoader>
+      ) : null}
     </div>
+  )
+}
+
+function MeetingLoader({
+  id,
+  close,
+  children,
+}: {
+  id: string
+  close: () => void
+  children: (meeting: MeetingDetailDto) => React.ReactNode
+}) {
+  const t = useUiText()
+  const load = useCallback(
+    (signal: AbortSignal) => getMeeting(id, signal),
+    [id]
+  )
+  const result = useApiQuery(load)
+  if (result.status === "ready") return children(result.data)
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("Détails")}</DialogTitle>
+          <DialogDescription>
+            {t("Informations et participants de la réunion.")}
+          </DialogDescription>
+        </DialogHeader>
+        {result.status === "error" ? (
+          <ApiFeedback error={result.error} retry={result.retry} />
+        ) : (
+          <p role="status">{t("Chargement…")}</p>
+        )}
+        <Button variant="outline" onClick={close}>
+          {t("Fermer")}
+        </Button>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function MeetingCount({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string
+  value?: number
+  icon: LucideIcon
+}) {
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-4 p-5">
+        <Icon className="size-8 text-muted-foreground" />
+        <div>
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="text-2xl font-bold">{value ?? "—"}</p>
+        </div>
+      </CardContent>
+    </Card>
   )
 }

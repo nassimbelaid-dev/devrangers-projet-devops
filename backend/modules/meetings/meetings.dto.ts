@@ -1,6 +1,11 @@
 import { z } from "zod"
 
-import type { AgendaStatus, MeetingStatus } from "@/generated/prisma/client"
+import type {
+  AgendaStatus,
+  MandateFunction,
+  MandateKind,
+  MeetingStatus,
+} from "@/generated/prisma/client"
 
 /* -------------------------------- Constantes -------------------------------- */
 
@@ -39,6 +44,13 @@ export const meetingIdSchema = z.string().uuid()
 
 /* -------------------------------- Entrées ----------------------------------- */
 
+const pageNumber = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(Number.MAX_SAFE_INTEGER)
+  .default(1)
+
 /** Filtres de lecture (liste et calendrier). */
 export const listMeetingsQuerySchema = z
   .object({
@@ -46,7 +58,7 @@ export const listMeetingsQuerySchema = z
     to: civilDate.optional(),
     status: z.enum(MEETING_STATUSES).optional(),
     q: z.string().trim().max(120).optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: pageNumber,
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
   })
   .strict()
@@ -56,6 +68,8 @@ export const listMeetingsQuerySchema = z
   })
 
 export type ListMeetingsQuery = z.output<typeof listMeetingsQuerySchema>
+
+export const meetingInboxQuerySchema = z.object({ page: pageNumber }).strict()
 
 /** Planification d'une réunion (`POST /api/v1/meetings`). */
 export const createMeetingSchema = z
@@ -142,6 +156,7 @@ export type MeetingSummaryDto = {
   invitationsSentAt: string | null
   startedAt: string | null
   closedAt: string | null
+  participantsCount: number
 }
 
 export type MeetingParticipantDto = {
@@ -151,6 +166,13 @@ export type MeetingParticipantDto = {
   mandateId: string
   attendance: boolean | null
   attendanceRecordedAt: string | null
+  mandate: {
+    kind: MandateKind
+    function: MandateFunction
+    seatId: string
+    seatLabel: string
+  }
+  representsSeat: boolean
 }
 
 export type MeetingAgendaItemDto = {
@@ -160,11 +182,21 @@ export type MeetingAgendaItemDto = {
   status: AgendaStatus
   sortOrder: number | null
   authorMemberId: string
+  authorName: string
 }
 
 export type MeetingDetailDto = MeetingSummaryDto & {
   participants: MeetingParticipantDto[]
   agenda: MeetingAgendaItemDto[]
+  openBallotsCount: number
+}
+
+export type MeetingNoticeDto = {
+  id: string
+  targetId: string | null
+  title: string
+  detail: string
+  createdAt: string
 }
 
 export type Paginated<T> = {

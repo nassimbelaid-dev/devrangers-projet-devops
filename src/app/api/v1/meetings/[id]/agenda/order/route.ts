@@ -6,7 +6,7 @@ import {
 } from "@backend/modules/agenda/agenda.dto"
 import { reorderOfficialAgenda } from "@backend/modules/agenda/agenda.service"
 
-export const PUT = protectedHandler(
+const handlePUT = protectedHandler(
   { capability: "agenda.review", body: reorderAgendaSchema },
   async ({ params, actor, body }) => {
     const meetingId = meetingIdSchema.parse(params.id)
@@ -17,3 +17,10 @@ export const PUT = protectedHandler(
     }
   }
 )
+
+export function PUT(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePUT(request, context)
+}

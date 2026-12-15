@@ -2175,6 +2175,285 @@ Object.assign(translations.ar, {
   "Siège introuvable.": "المقعد غير موجود.",
 })
 
+Object.assign(translations.en, {
+  Administration: "Administration",
+  Prénom: "First name",
+  Nom: "Last name",
+  Rôle: "Role",
+  "Comptes et rôles": "Accounts and roles",
+  "Comptes ({count})": "Accounts ({count})",
+  "Gérez les comptes, leurs rôles et leur accès au comité.":
+    "Manage accounts, their roles and access to the committee.",
+  Actif: "Active",
+  Désactivé: "Disabled",
+  Activer: "Activate",
+  Désactiver: "Deactivate",
+  "Activer {email}": "Activate {email}",
+  "Désactiver {email}": "Deactivate {email}",
+  "Aucun compte à afficher.": "No accounts to display.",
+  "Modifier le compte": "Edit account",
+  "Ajouter un compte": "Add account",
+  "Désactiver le compte ?": "Deactivate this account?",
+  "Réactiver le compte ?": "Reactivate this account?",
+  "Les sessions de ce compte seront révoquées.":
+    "This account’s sessions will be revoked.",
+  "Le compte pourra ouvrir une nouvelle session.":
+    "The account will be able to sign in again.",
+  "Compte créé.": "Account created.",
+  "Compte modifié.": "Account updated.",
+  "Compte désactivé.": "Account deactivated.",
+  "Compte réactivé.": "Account reactivated.",
+  "Renseignez le prénom et le nom.": "Enter the first and last name.",
+  "Ce rôle exige un membre associé.": "This role requires a linked member.",
+  "Mot de passe initial": "Initial password",
+  "Au moins 8 caractères hors espaces périphériques.":
+    "At least 8 characters after removing leading and trailing spaces.",
+  "Le mot de passe doit avoir au moins 8 caractères hors espaces périphériques et au plus 1 024 octets.":
+    "The password must have at least 8 characters after trimming and be at most 1,024 bytes.",
+  "Aucune modification à enregistrer.": "No changes to save.",
+  "Cette modification révoquera vos sessions. Vous devrez vous reconnecter.":
+    "This change will revoke your sessions. You will need to sign in again.",
+  "Membre associé (facultatif)": "Linked member (optional)",
+  "Aucun membre associé": "No linked member",
+  "Choisir un membre": "Select a member",
+  "Vos informations complémentaires sont disponibles à chaque connexion.":
+    "Your additional information is available whenever you sign in.",
+  "Enseignant-chercheur": "Lecturer and researcher",
+  "Nom du département": "Department name",
+  "Le service est momentanément indisponible.":
+    "The service is temporarily unavailable.",
+  "Réessayez dans {seconds} s.": "Try again in {seconds} seconds.",
+  "Cet e-mail est déjà utilisé.": "This email is already in use.",
+  "Ce membre est déjà rattaché à un compte.":
+    "This member is already linked to an account.",
+  "Au moins un administrateur actif doit subsister.":
+    "At least one administrator must remain active.",
+  "Compte introuvable.": "Account not found.",
+  "Membre introuvable.": "Member not found.",
+  "Service momentanément saturé.": "The service is temporarily busy.",
+  "Réponse inattendue du service.": "Unexpected service response.",
+  "Corps JSON mal formé.": "Invalid JSON body.",
+  "Corps de requête trop volumineux.": "The request body is too large.",
+  "Content-Type attendu : application/json.":
+    "Expected Content-Type: application/json.",
+})
+
+Object.assign(translations.ar, {
+  Administration: "الإدارة",
+  Administrateur: "مسؤول",
+  Prénom: "الاسم الأول",
+  Nom: "اسم العائلة",
+  Rôle: "الدور",
+  "Numéro de téléphone": "رقم الهاتف",
+  "Comptes et rôles": "الحسابات والأدوار",
+  "Comptes ({count})": "الحسابات ({count})",
+  "Gérez les comptes, leurs rôles et leur accès au comité.":
+    "أدر الحسابات وأدوارها ووصولها إلى اللجنة.",
+  Actif: "نشط",
+  Désactivé: "معطّل",
+  Activer: "تفعيل",
+  Désactiver: "تعطيل",
+  "Activer {email}": "تفعيل {email}",
+  "Désactiver {email}": "تعطيل {email}",
+  "Aucun compte à afficher.": "لا توجد حسابات لعرضها.",
+  "Modifier le compte": "تعديل الحساب",
+  "Ajouter un compte": "إضافة حساب",
+  "Désactiver le compte ?": "هل تريد تعطيل الحساب؟",
+  "Réactiver le compte ?": "هل تريد إعادة تفعيل الحساب؟",
+  "Les sessions de ce compte seront révoquées.": "سيتم إلغاء جلسات هذا الحساب.",
+  "Le compte pourra ouvrir une nouvelle session.":
+    "سيتمكن الحساب من تسجيل الدخول مجددًا.",
+  "Compte créé.": "تم إنشاء الحساب.",
+  "Compte modifié.": "تم تعديل الحساب.",
+  "Compte désactivé.": "تم تعطيل الحساب.",
+  "Compte réactivé.": "تمت إعادة تفعيل الحساب.",
+  "Renseignez le prénom et le nom.": "أدخل الاسم الأول واسم العائلة.",
+  "Ce rôle exige un membre associé.": "يتطلب هذا الدور عضوًا مرتبطًا.",
+  "Mot de passe initial": "كلمة المرور الأولية",
+  "Au moins 8 caractères hors espaces périphériques.":
+    "ثمانية أحرف على الأقل بعد استبعاد المسافات في البداية والنهاية.",
+  "Le mot de passe doit avoir au moins 8 caractères hors espaces périphériques et au plus 1 024 octets.":
+    "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل بعد إزالة المسافات الطرفية وألا تتجاوز 1024 بايت.",
+  "Aucune modification à enregistrer.": "لا توجد تغييرات للحفظ.",
+  "Cette modification révoquera vos sessions. Vous devrez vous reconnecter.":
+    "سيؤدي هذا التغيير إلى إلغاء جلساتك. ستحتاج إلى تسجيل الدخول مجددًا.",
+  "Membre associé (facultatif)": "العضو المرتبط (اختياري)",
+  "Aucun membre associé": "لا يوجد عضو مرتبط",
+  "Choisir un membre": "اختر عضوًا",
+  "Vos informations complémentaires sont disponibles à chaque connexion.":
+    "تتوفر معلوماتك الإضافية عند كل تسجيل دخول.",
+  "Enseignant-chercheur": "أستاذ باحث",
+  "Nom du département": "اسم القسم",
+  "Le service est momentanément indisponible.": "الخدمة غير متاحة مؤقتًا.",
+  "Réessayez dans {seconds} s.": "حاول مرة أخرى بعد {seconds} ثانية.",
+  "Cet e-mail est déjà utilisé.": "هذا البريد الإلكتروني مستخدم بالفعل.",
+  "Ce membre est déjà rattaché à un compte.": "هذا العضو مرتبط بحساب بالفعل.",
+  "Au moins un administrateur actif doit subsister.":
+    "يجب أن يبقى مسؤول واحد على الأقل نشطًا.",
+  "Compte introuvable.": "الحساب غير موجود.",
+  "Membre introuvable.": "العضو غير موجود.",
+  "Service momentanément saturé.": "الخدمة مشغولة مؤقتًا.",
+  "Réponse inattendue du service.": "استجابة غير متوقعة من الخدمة.",
+  "Corps JSON mal formé.": "محتوى JSON غير صالح.",
+  "Corps de requête trop volumineux.": "محتوى الطلب كبير جدًا.",
+  "Content-Type attendu : application/json.":
+    "نوع المحتوى المتوقع هو application/json.",
+})
+
+Object.assign(translations.en, {
+  "Seules les réunions planifiées peuvent être modifiées.":
+    "Only scheduled meetings can be edited.",
+  "Choisissez la date de la réunion pour afficher les membres éligibles.":
+    "Select the meeting date to see eligible members.",
+  "Mandat hors période": "Mandate outside the meeting date",
+  "Réunion planifiée.": "Meeting scheduled.",
+  "Réunion modifiée.": "Meeting updated.",
+  "Présences enregistrées.": "Attendance saved.",
+  "Le démarrage exige au moins un participant et un point validé.":
+    "At least one participant and one approved item are required to start.",
+  "Représente le siège": "Represents the seat",
+  "La rédaction et la signature du PV de cette réunion nécessitent le module PV connecté.":
+    "Drafting and signing minutes for this meeting require the connected minutes module.",
+  "Détails de la réunion": "Meeting details",
+  "Ordre du jour mis à jour.": "Agenda updated.",
+  "Convocations et avis des réunions": "Meeting invitations and notices",
+  "Aucun avis de réunion.": "No meeting notices.",
+  "Boîte de réception de démonstration": "Demo inbox",
+  "Journal de démonstration. Les événements des réunions réelles sont enregistrés côté serveur.":
+    "Demo log. Real meeting events are recorded on the server.",
+  "Agenda de démonstration": "Demo agenda",
+  "Ouvrir les réunions": "Open meetings",
+  "Le lien concerne une réunion de démonstration sans équivalent dans la base.":
+    "This link points to a demo meeting with no matching database record.",
+  "Aucun participant ne dispose d'un compte utilisateur actif à convoquer.":
+    "None of the participants has an active account to invite.",
+  "Impossible de démarrer une réunion sans participant.":
+    "A meeting cannot start without a participant.",
+  "Impossible de démarrer une réunion sans au moins un point d'ordre du jour approuvé.":
+    "A meeting cannot start without an approved agenda item.",
+  "Impossible de clôturer la séance tant qu'un scrutin lié est encore ouvert.":
+    "The meeting cannot be closed while a related ballot is open.",
+  "Un ou plusieurs participants n'appartiennent pas à cette réunion.":
+    "One or more participants do not belong to this meeting.",
+  "Un ou plusieurs membres sont introuvables.":
+    "One or more members could not be found.",
+  "Les présences ne peuvent être renseignées que pendant une séance IN_PROGRESS.":
+    "Attendance can be recorded only while the meeting is in progress.",
+  "La liste des participants est figée après la sortie du statut PLANNED.":
+    "The participant list is locked once the meeting leaves its scheduled state.",
+  "Les convocations ne peuvent être envoyées que pour une réunion PLANNED.":
+    "Invitations can be sent only for a scheduled meeting.",
+  "Seule une réunion au statut PLANNED peut être annulée.":
+    "Only scheduled meetings can be cancelled.",
+  "Seule une réunion au statut PLANNED peut être démarrée.":
+    "Only scheduled meetings can be started.",
+  "Seule une réunion au statut IN_PROGRESS peut être clôturée.":
+    "Only an in-progress meeting can be closed.",
+  "Aucun mandat valide à la date de la réunion pour {names}.":
+    "No valid mandate on the meeting date for {names}.",
+})
+
+Object.assign(translations.ar, {
+  "Seules les réunions planifiées peuvent être modifiées.":
+    "يمكن تعديل الاجتماعات المجدولة فقط.",
+  "Choisissez la date de la réunion pour afficher les membres éligibles.":
+    "اختر تاريخ الاجتماع لعرض الأعضاء المؤهلين.",
+  "Mandat hors période": "الولاية خارج فترة الاجتماع",
+  "Réunion planifiée.": "تمت جدولة الاجتماع.",
+  "Réunion modifiée.": "تم تعديل الاجتماع.",
+  "Présences enregistrées.": "تم تسجيل الحضور.",
+  "Le démarrage exige au moins un participant et un point validé.":
+    "يتطلب البدء مشاركًا واحدًا وبندًا معتمدًا واحدًا على الأقل.",
+  "Représente le siège": "يمثل المقعد",
+  "La rédaction et la signature du PV de cette réunion nécessitent le module PV connecté.":
+    "تتطلب صياغة محضر هذا الاجتماع وتوقيعه ربط وحدة المحاضر.",
+  "Détails de la réunion": "تفاصيل الاجتماع",
+  "Ordre du jour mis à jour.": "تم تحديث جدول الأعمال.",
+  "Convocations et avis des réunions": "دعوات الاجتماعات وإشعاراتها",
+  "Aucun avis de réunion.": "لا توجد إشعارات اجتماعات.",
+  "Boîte de réception de démonstration": "صندوق الوارد التجريبي",
+  "Journal de démonstration. Les événements des réunions réelles sont enregistrés côté serveur.":
+    "سجل تجريبي. تُسجل أحداث الاجتماعات الفعلية على الخادم.",
+  "Agenda de démonstration": "جدول الأعمال التجريبي",
+  "Ouvrir les réunions": "فتح الاجتماعات",
+  "Le lien concerne une réunion de démonstration sans équivalent dans la base.":
+    "يشير الرابط إلى اجتماع تجريبي لا سجل مطابق له في قاعدة البيانات.",
+  "Aucun participant ne dispose d'un compte utilisateur actif à convoquer.":
+    "لا يملك أي مشارك حسابًا نشطًا يمكن دعوته.",
+  "Impossible de démarrer une réunion sans participant.":
+    "لا يمكن بدء اجتماع دون مشاركين.",
+  "Impossible de démarrer une réunion sans au moins un point d'ordre du jour approuvé.":
+    "لا يمكن بدء اجتماع دون بند معتمد في جدول الأعمال.",
+  "Impossible de clôturer la séance tant qu'un scrutin lié est encore ouvert.":
+    "لا يمكن إغلاق الاجتماع ما دام اقتراع مرتبط به مفتوحًا.",
+  "Un ou plusieurs participants n'appartiennent pas à cette réunion.":
+    "مشارك واحد أو أكثر لا ينتمي إلى هذا الاجتماع.",
+  "Un ou plusieurs membres sont introuvables.":
+    "تعذّر العثور على عضو واحد أو أكثر.",
+  "Les présences ne peuvent être renseignées que pendant une séance IN_PROGRESS.":
+    "يمكن تسجيل الحضور فقط أثناء انعقاد الاجتماع.",
+  "La liste des participants est figée après la sortie du statut PLANNED.":
+    "تُقفل قائمة المشاركين بعد مغادرة حالة الجدولة.",
+  "Les convocations ne peuvent être envoyées que pour une réunion PLANNED.":
+    "يمكن إرسال الدعوات فقط لاجتماع مجدول.",
+  "Seule une réunion au statut PLANNED peut être annulée.":
+    "يمكن إلغاء الاجتماعات المجدولة فقط.",
+  "Seule une réunion au statut PLANNED peut être démarrée.":
+    "يمكن بدء الاجتماعات المجدولة فقط.",
+  "Seule une réunion au statut IN_PROGRESS peut être clôturée.":
+    "يمكن إغلاق اجتماع جارٍ فقط.",
+  "Aucun mandat valide à la date de la réunion pour {names}.":
+    "لا توجد ولاية سارية في تاريخ الاجتماع للأعضاء التاليين {names}.",
+})
+
+Object.assign(translations.en, {
+  "Avis d’ordre du jour": "Agenda notices",
+  "Aucun avis d’ordre du jour.": "No agenda notices.",
+  "Voir la proposition": "View proposal",
+  "Choisir une réunion": "Select a meeting",
+  "Réunions précédentes": "Previous meetings",
+  "Réunions suivantes": "Next meetings",
+  "Aucune réunion accessible.": "No accessible meetings.",
+  "Ce lien d’ordre du jour est invalide.": "This agenda link is invalid.",
+  "Le retrait est bloqué par une référence métier.":
+    "This proposal is referenced and cannot be withdrawn.",
+  "Le dépôt de pièces jointes nécessite le service de fichiers.":
+    "Uploading attachments requires the file service.",
+  "Le téléchargement nécessite le service de fichiers.":
+    "Downloading attachments requires the file service.",
+  "La modification du contenu conserve le statut rejeté.":
+    "Editing the content leaves the proposal rejected.",
+  "Le titre est obligatoire.": "A title is required.",
+  "Réunion introuvable": "Meeting not found",
+  "Point d'ordre du jour introuvable": "Agenda item not found",
+  "Cette proposition a déjà fait l'objet d'une décision":
+    "This proposal has already been reviewed.",
+})
+
+Object.assign(translations.ar, {
+  "Avis d’ordre du jour": "إشعارات جدول الأعمال",
+  "Aucun avis d’ordre du jour.": "لا توجد إشعارات لجدول الأعمال.",
+  "Voir la proposition": "عرض المقترح",
+  "Choisir une réunion": "اختر اجتماعًا",
+  "Réunions précédentes": "الاجتماعات السابقة",
+  "Réunions suivantes": "الاجتماعات التالية",
+  "Aucune réunion accessible.": "لا توجد اجتماعات متاحة.",
+  "Ce lien d’ordre du jour est invalide.": "رابط جدول الأعمال غير صالح.",
+  "Le retrait est bloqué par une référence métier.":
+    "لا يمكن سحب المقترح لارتباطه ببيانات أخرى.",
+  "Le dépôt de pièces jointes nécessite le service de fichiers.":
+    "يتطلب رفع المرفقات خدمة الملفات.",
+  "Le téléchargement nécessite le service de fichiers.":
+    "يتطلب تنزيل المرفقات خدمة الملفات.",
+  "La modification du contenu conserve le statut rejeté.":
+    "يبقى المقترح مرفوضًا بعد تعديل محتواه.",
+  "Le titre est obligatoire.": "العنوان مطلوب.",
+  "Réunion introuvable": "الاجتماع غير موجود",
+  "Point d'ordre du jour introuvable": "بند جدول الأعمال غير موجود",
+  "Cette proposition a déjà fait l'objet d'une décision":
+    "تمت مراجعة هذا المقترح من قبل.",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

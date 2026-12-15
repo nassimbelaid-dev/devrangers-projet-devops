@@ -8,16 +8,7 @@ export const DEMO_REFERENCE_DATE = `${now.getFullYear()}-${String(now.getMonth()
 
 export function useDashboardData() {
   const { user } = useAuth()
-  const { meetings, members, decisions, actions, notifications } = useDemoData()
-  const upcomingMeetings = [...meetings]
-    .filter(
-      (meeting) =>
-        meeting.status === "Planifiée" && meeting.date >= DEMO_REFERENCE_DATE
-    )
-    .sort((a, b) =>
-      `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`)
-    )
-  const dashboardMeetings = upcomingMeetings.slice(0, 3)
+  const { members, decisions, actions, notifications } = useDemoData()
 
   const dashboardMembers = members
 
@@ -71,7 +62,6 @@ export function useDashboardData() {
   const dashboardRecentNotifications = dashboardNotifications.slice(0, 3)
 
   const dashboardMetrics = {
-    scheduledMeetings: upcomingMeetings.length,
     openActions: dashboardActionCounts.todo + dashboardActionCounts.inProgress,
     adoptedDecisions: dashboardDecisionCounts.adopted,
     unreadNotifications: dashboardUnreadCount,
@@ -79,7 +69,6 @@ export function useDashboardData() {
   }
 
   return {
-    dashboardMeetings,
     dashboardMembers,
     dashboardActionCounts,
     dashboardDecisionCounts,
