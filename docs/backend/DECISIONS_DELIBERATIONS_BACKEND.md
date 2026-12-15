@@ -6,9 +6,9 @@
 - `backend/modules/deliberations/decisions.repository.ts` : requêtes en base de données (lecture paginée des décisions accessibles, génération automatique et unique des références `DEC-YYYY-XXXX`, dérivation du motif de blocage `QUORUM_NOT_REACHED`, audit).
 - `backend/modules/deliberations/decisions.service.ts` : logique métier (création par le Président uniquement pendant une réunion en cours `IN_PROGRESS`, vérification du rattachement à un point d'ordre du jour de la même réunion, revalidation pour Actions).
 - `src/app/api/v1/...` : les 3 routes API pour le frontend :
-  * `GET /api/v1/decisions` : lister et filtrer les décisions accessibles (par réunion, statut ou recherche texte).
-  * `GET /api/v1/decisions/[id]` : consulter le détail d'une décision.
-  * `POST /api/v1/meetings/[id]/decisions` : créer une décision en attente (`PENDING`) pendant une séance.
+  - `GET /api/v1/decisions` : lister et filtrer les décisions accessibles (par réunion, statut ou recherche texte).
+  - `GET /api/v1/decisions/[id]` : consulter le détail d'une décision.
+  - `POST /api/v1/meetings/[id]/decisions` : créer une décision en attente (`PENDING`) pendant une séance.
 - `backend/tests/decisions.test.ts` : tests d'intégration automatisés couvrant tous les scénarios.
 - `qa/postman/decisions.postman_collection.json` : collection Postman prête à l'emploi pour tester les routes.
 
