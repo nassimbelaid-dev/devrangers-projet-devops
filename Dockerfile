@@ -66,6 +66,11 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+# Prisma production migration tooling
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules /opt/migrator/node_modules
+COPY --from=builder --chown=nextjs:nodejs /app/prisma /opt/migrator/prisma
+COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts /opt/migrator/prisma.config.ts
+
 USER nextjs
 
 EXPOSE 10000
