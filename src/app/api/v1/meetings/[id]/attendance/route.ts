@@ -6,7 +6,7 @@ import {
 } from "@backend/modules/meetings/meetings.dto"
 import { updateAttendance } from "@backend/modules/meetings/meetings.service"
 
-export const PATCH = protectedHandler(
+const handlePATCH = protectedHandler(
   { capability: "attendance.manage", body: updateAttendanceSchema },
   async ({ params, actor, body }) => {
     const id = meetingIdSchema.parse(params.id)
@@ -17,3 +17,10 @@ export const PATCH = protectedHandler(
     }
   }
 )
+
+export function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePATCH(request, context)
+}

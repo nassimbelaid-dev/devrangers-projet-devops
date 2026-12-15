@@ -1,4 +1,5 @@
 import { protectedHandler } from "@backend/http/handler"
+import { Errors } from "@backend/shared/errors"
 
 import {
   createMeetingSchema,
@@ -9,8 +10,10 @@ import {
   listMeetings,
 } from "@backend/modules/meetings/meetings.service"
 
-export const GET = protectedHandler({}, async ({ request, actor }) => {
-  const raw = Object.fromEntries(new URL(request.url).searchParams.entries())
+const handleGET = protectedHandler({}, async ({ request, actor }) => {
+  const params = new URL(request.url).searchParams
+  const raw = Object.fromEntries(params)
+  if (params.size !== Object.keys(raw).length) throw Errors.validation()
   const query = listMeetingsQuerySchema.parse(raw)
   const result = await listMeetings(actor, query)
   return {
@@ -20,7 +23,7 @@ export const GET = protectedHandler({}, async ({ request, actor }) => {
   }
 })
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { capability: "meetings.manage", body: createMeetingSchema },
   async ({ actor, body }) => {
     const meeting = await createMeeting(actor, body)
@@ -30,3 +33,11 @@ export const POST = protectedHandler(
     }
   }
 )
+
+export function GET(request: Request) {
+  return handleGET(request)
+}
+
+export function POST(request: Request) {
+  return handlePOST(request)
+}

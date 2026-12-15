@@ -1,5 +1,4 @@
 import { strict as assert } from "node:assert"
-import { createHash } from "node:crypto"
 
 import { initialAgendaProposals } from "@/features/agenda/mock-data"
 import {
@@ -21,6 +20,7 @@ import {
 } from "@/features/votes/utils"
 
 import { demoAccounts } from "@/lib/demo-accounts"
+import { seedEntityId as id } from "@/lib/seed-identity"
 
 const accountRoles = {
   admin: "ADMIN",
@@ -91,25 +91,6 @@ const visibilities = {
   Présidence: "PRESIDENCY",
   Archives: "ARCHIVES",
 } as const
-
-// RFC 9562 UUIDv5. Namespace and source keys are stable across executions.
-const namespace = Buffer.from("319f15341f7f4fd4bc892d0aefda6ecb", "hex")
-function id(entity: string, source: string) {
-  const hash = createHash("sha1")
-    .update(namespace)
-    .update(`${entity}:${source}`)
-    .digest()
-  hash[6] = (hash[6] & 0x0f) | 0x50
-  hash[8] = (hash[8] & 0x3f) | 0x80
-  const hex = hash.subarray(0, 16).toString("hex")
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join("-")
-}
 
 const civilDate = (value: string) => new Date(`${value}T00:00:00Z`)
 const clockTime = (value: string) => new Date(`1970-01-01T${value}:00Z`)

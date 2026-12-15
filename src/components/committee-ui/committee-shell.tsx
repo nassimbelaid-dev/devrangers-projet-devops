@@ -22,14 +22,19 @@ type CommitteeModule =
 export function CommitteeShell({
   children,
   module,
+  demoFeedback = true,
 }: {
   children: ReactNode
   module: CommitteeModule
+  demoFeedback?: boolean
 }) {
   return (
     <div className="committee-ui" data-module={module}>
       <div className="committee-ui__content">
-        {module !== "members" && <CommitteeFeedback />}
+        {demoFeedback &&
+          module !== "members" &&
+          module !== "profile" &&
+          module !== "meetings" && <CommitteeFeedback />}
         {children}
       </div>
     </div>

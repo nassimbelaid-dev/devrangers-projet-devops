@@ -21,9 +21,14 @@ import {
   Vote,
 } from "lucide-react"
 
+import type { MeetingSummaryDto } from "@/lib/api/meetings"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { listMeetings } from "@/lib/api/meetings"
+
+import { useApiQuery } from "@/hooks/use-api-query"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 import { frenchDate, useDashboardData } from "./dashboard-data"
 
 type DashboardProps = { lang: string }
@@ -64,7 +69,7 @@ function MetricCard({
   href,
 }: {
   title: string
-  value: number
+  value: number | string
   description: string
   icon: LucideIcon
   tone: Tone
@@ -152,9 +157,22 @@ function Panel({
   )
 }
 
-function MeetingList({ lang }: DashboardProps) {
+function loadUpcomingMeetings(signal: AbortSignal) {
+  const from = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "Africa/Algiers",
+  })
+  return listMeetings({ from, status: "PLANNED", pageSize: 3 }, signal)
+}
+
+function MeetingList({
+  lang,
+  meetings,
+  feedback,
+}: DashboardProps & {
+  meetings?: MeetingSummaryDto[]
+  feedback?: ReactNode
+}) {
   const t = useUiText()
-  const { dashboardMeetings } = useDashboardData()
   return (
     <Panel>
       <SectionHeading
@@ -162,18 +180,20 @@ function MeetingList({ lang }: DashboardProps) {
         hint={t("Les prochaines réunions planifiées")}
         href={`/${lang}/meetings`}
       />
-      {dashboardMeetings.length === 0 ? (
+      {feedback}
+      {meetings?.length === 0 && (
         <p className="py-8 text-sm text-muted-foreground">
           {t("Aucune réunion planifiée.")}
         </p>
-      ) : (
+      )}
+      {meetings && meetings.length > 0 && (
         <div className="divide-y divide-border/70">
-          {dashboardMeetings.map((meeting) => {
-            const [year, month, day] = meeting.date.split("-")
+          {meetings.map((meeting) => {
+            const [year, month, day] = meeting.meetingDate.split("-")
             return (
               <Link
                 key={meeting.id}
-                href={`/${lang}/meetings`}
+                href={`/${lang}/meetings?meeting=${meeting.id}`}
                 className="group flex items-center gap-4 py-4 first:pt-0 last:pb-0 sm:gap-5"
               >
                 <div className="flex h-[62px] w-[60px] shrink-0 flex-col items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
@@ -577,12 +597,11 @@ export function DashboardOverview({ lang }: DashboardProps) {
   const t = useUiText()
   const { dashboardMetrics, dashboardDecisionTotal, dashboardNotifications } =
     useDashboardData()
-
-  // Conserver tout le reste du composant inchangé.
+  const upcoming = useApiQuery(loadUpcomingMeetings)
 
   const stats: {
     title: string
-    value: number
+    value: number | string
     description: string
     icon: LucideIcon
     tone: Tone
@@ -590,8 +609,8 @@ export function DashboardOverview({ lang }: DashboardProps) {
   }[] = [
     {
       title: t("Réunions planifiées"),
-      value: dashboardMetrics.scheduledMeetings,
-      description: t("Séances à venir dans la démo"),
+      value: upcoming.status === "ready" ? upcoming.data.page.total : "—",
+      description: t("Les prochaines réunions planifiées"),
       icon: CalendarDays,
       tone: "blue",
       href: `/${lang}/meetings`,
@@ -693,7 +712,19 @@ export function DashboardOverview({ lang }: DashboardProps) {
 
       <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="lg:col-span-7">
-          <MeetingList lang={lang} />
+          <MeetingList
+            lang={lang}
+            meetings={
+              upcoming.status === "ready" ? upcoming.data.data : undefined
+            }
+            feedback={
+              upcoming.status === "loading" ? (
+                <p role="status">{t("Chargement…")}</p>
+              ) : upcoming.status === "error" ? (
+                <ApiFeedback error={upcoming.error} retry={upcoming.retry} />
+              ) : undefined
+            }
+          />
         </div>
         <div className="lg:col-span-5">
           <ActionBreakdown lang={lang} />

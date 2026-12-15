@@ -17,15 +17,24 @@ const descriptionSchema = z
   .string()
   .max(10_000, "La description ne doit pas dépasser 10 000 caractères")
 
+const pageNumber = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(Number.MAX_SAFE_INTEGER)
+  .default(1)
+
 export const listAgendaProposalsQuerySchema = z
   .object({
     meetingId: uuidSchema,
     status: z.enum(["PROPOSED", "APPROVED", "REJECTED"]).optional(),
     q: z.string().trim().min(1).max(200).optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: pageNumber,
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
   })
   .strict()
+
+export const agendaInboxQuerySchema = z.object({ page: pageNumber }).strict()
 
 export const createAgendaProposalSchema = z
   .object({
@@ -116,4 +125,13 @@ export type AgendaProposalDto = {
   createdAt: string
   sortOrder: number | null
   attachments: AgendaAttachmentDto[]
+  withdrawalBlockedByReference?: boolean
+}
+
+export type AgendaNoticeDto = {
+  id: string
+  targetId: string | null
+  title: string
+  detail: string
+  createdAt: string
 }

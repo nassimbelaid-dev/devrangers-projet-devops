@@ -23,5 +23,3 @@ export interface AgendaProposal {
   reviewedById?: string
   reviewNote?: string
 }
-
-export type AgendaTab = "proposals" | "validated" | "all"

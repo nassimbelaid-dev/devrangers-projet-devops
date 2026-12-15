@@ -102,6 +102,11 @@ export function AuditClient() {
       <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
         {t("Journal d’audit")}
       </h1>
+      <p className="text-sm text-muted-foreground">
+        {t(
+          "Journal de démonstration. Les événements des réunions réelles sont enregistrés côté serveur."
+        )}
+      </p>
       <div className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-2">
           <Label htmlFor="audit-query">{t("Rechercher")}</Label>

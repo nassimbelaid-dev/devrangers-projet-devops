@@ -36,6 +36,7 @@ async function loadBackend() {
     cancelModule,
     startModule,
     closeModule,
+    inboxModule,
     rateLimit,
     env,
     prismaModule,
@@ -49,6 +50,7 @@ async function loadBackend() {
     import("@/app/api/v1/meetings/[id]/cancel/route"),
     import("@/app/api/v1/meetings/[id]/start/route"),
     import("@/app/api/v1/meetings/[id]/close/route"),
+    import("@/app/api/v1/meetings/inbox/route"),
     import("@backend/modules/auth/rate-limit"),
     import("@backend/config/env"),
     import("@/lib/prisma"),
@@ -66,6 +68,7 @@ async function loadBackend() {
     cancelMeetingRoute: cancelModule.POST,
     startMeetingRoute: startModule.POST,
     closeMeetingRoute: closeModule.POST,
+    listInboxRoute: inboxModule.GET,
     rateLimit,
     env,
     prisma: prismaModule.prisma,
@@ -370,6 +373,12 @@ describe("périmètre de visibilité par rôle (liste, détail, membre, archivis
     assert.equal(createRes.status, 201)
     const meetingId = (await createRes.json()).data.id
 
+    await sql(
+      `INSERT INTO agenda_proposals (id, meeting_id, author_member_id, title, status)
+       SELECT gen_random_uuid(), $1, member_id, 'Proposition du secrétaire', 'PROPOSED'
+       FROM accounts WHERE email = 'secretaire@comite.test'`,
+      [meetingId]
+    )
     // 1. Membre invité -> voit la réunion en liste (200) et en détail (200)
     const invitedCookie = await signInAs("membre@comite.test")
     const invitedListRes = await b.listMeetingsRoute(
@@ -383,6 +392,12 @@ describe("périmètre de visibilité par rôle (liste, détail, membre, archivis
       routeParams(meetingId)
     )
     assert.equal(invitedDetailRes.status, 200)
+    const invitedDetail = (await invitedDetailRes.json()).data
+    assert.equal(invitedDetail.agenda[0].title, "Proposition du secrétaire")
+    assert.notEqual(
+      invitedDetail.agenda[0].authorMemberId,
+      invitedAccount.member_id
+    )
 
     // 2. Membre non invité -> absent de la liste (total 0) et 404 sur lien direct
     const outsiderCookie = await signInAs("outsider.vis@comite.test")
@@ -428,6 +443,7 @@ describe("périmètre de visibilité par rôle (liste, détail, membre, archivis
       routeParams(meetingId)
     )
     assert.equal(archivistClosedRes.status, 200)
+    assert.deepEqual((await archivistClosedRes.json()).data.agenda, [])
   })
 })
 
@@ -549,7 +565,7 @@ describe("convocations, modifications après envoi et annulation", () => {
       [meetingId, accMember.id]
     )
 
-    // Annulation -> doit retrouver et notifier accMember ET accPresident (dédupliqués)
+    // Seul accMember a été convoqué. Un avis de modification n'est pas une convocation.
     const cancelRes = await b.cancelMeetingRoute(
       request(`${MEETINGS}/${meetingId}/cancel`, {
         method: "POST",
@@ -564,7 +580,45 @@ describe("convocations, modifications après envoi et annulation", () => {
       "SELECT recipient_account_id FROM notifications WHERE target_id = $1 AND kind = 'reunion-annulee'",
       [meetingId]
     )
-    assert.equal(cancelNotifs.length, 2)
+    assert.deepEqual(
+      cancelNotifs.map((item) => item.recipient_account_id),
+      [accMember.id]
+    )
+
+    const recipientCookie = await signInAs("membre@comite.test")
+    const inbox = await b.listInboxRoute(
+      request(`${MEETINGS}/inbox`, { cookie: recipientCookie })
+    )
+    assert.equal(inbox.status, 200)
+    const notices = (await inbox.json()).data
+    assert.ok(
+      notices.some(
+        (item: { targetId: string; title: string }) =>
+          item.targetId === meetingId &&
+          item.title.startsWith("Réunion annulée")
+      )
+    )
+    const secretaryInbox = await b.listInboxRoute(
+      request(`${MEETINGS}/inbox`, { cookie: secretary })
+    )
+    assert.ok(
+      !(await secretaryInbox.json()).data.some(
+        (item: { targetId: string }) => item.targetId === meetingId
+      )
+    )
+    assert.equal(
+      (await b.listInboxRoute(request(`${MEETINGS}/inbox`))).status,
+      401
+    )
+    assert.equal(
+      (
+        await sql(
+          "SELECT id FROM audit_events WHERE entity_id = $1 AND operation = 'MEETING_CANCELLED'",
+          [meetingId]
+        )
+      ).length,
+      1
+    )
 
     // Une réunion annulée ne peut plus être modifiée (409 MEETING_STATE_CONFLICT)
     const patchCancelledRes = await b.updateMeetingRoute(
@@ -781,6 +835,44 @@ describe("déroulement de séance (démarrage, présences, scrutins ouverts, cl�
     assert.equal(
       (await closeOpenBallotRes.json()).error.code,
       "MEETING_OPEN_BALLOT"
+    )
+
+    await sql(
+      `INSERT INTO ballot_votes (id, ballot_id, meeting_id, participation_id, mandate_id, seat_id, choice, voted_at)
+       SELECT gen_random_uuid(), $1, p.meeting_id, p.id, p.mandate_id, m.seat_id, 'FOR', NOW()
+       FROM meeting_participants p JOIN mandates m ON m.id = p.mandate_id
+       WHERE p.id = $2`,
+      [ballot.id, participantId]
+    )
+    assert.equal(
+      (
+        await sql("SELECT id FROM ballot_votes WHERE ballot_id = $1", [
+          ballot.id,
+        ])
+      ).length,
+      1
+    )
+    const absent = await b.updateAttendanceRoute(
+      request(`${MEETINGS}/${meetingId}/attendance`, {
+        ...jsonReq("PATCH", {
+          entries: [{ participantId, attendance: false }],
+        }),
+        cookie: secretary,
+      }),
+      routeParams(meetingId)
+    )
+    assert.equal(absent.status, 200)
+    assert.equal(
+      (await absent.json()).data.participants[0].representsSeat,
+      false
+    )
+    assert.equal(
+      (
+        await sql("SELECT id FROM ballot_votes WHERE ballot_id = $1", [
+          ballot.id,
+        ])
+      ).length,
+      0
     )
 
     // 6. Clôturer le scrutin (1. résultat tant que OPEN, 2. passage à CLOSED dans la même transaction) puis clôturer la séance -> 200 CLOSED

@@ -6,14 +6,7 @@ import type { SessionUserDto } from "../api/auth"
 import type { AuthUser } from "./permissions"
 
 import { demoAccounts } from "../demo-accounts"
-
-const roles = {
-  ADMIN: "admin",
-  PRESIDENT: "president",
-  SECRETARY: "secretary",
-  ARCHIVIST: "archivist",
-  MEMBER: "member",
-} as const
+import { sessionRoles } from "./permissions"
 
 export function toAuthUser(user: SessionUserDto): AuthUser {
   const demoMember = demoAccounts.find(
@@ -24,7 +17,7 @@ export function toAuthUser(user: SessionUserDto): AuthUser {
     firstName: user.firstName,
     lastName: user.lastName,
     email: user.email,
-    role: roles[user.role],
+    role: sessionRoles[user.role],
     member: user.member,
     memberId: demoMember?.memberId,
     capabilities: user.capabilities,
@@ -32,7 +25,17 @@ export function toAuthUser(user: SessionUserDto): AuthUser {
 }
 
 const listeners = new Set<() => void>()
+const sessionCheckListeners = new Set<() => void>()
 let current: AuthUser | null = null
+
+export function requestSessionCheck() {
+  sessionCheckListeners.forEach((listener) => listener())
+}
+
+export function subscribeSessionCheck(listener: () => void) {
+  sessionCheckListeners.add(listener)
+  return () => sessionCheckListeners.delete(listener)
+}
 
 export function setSessionUser(user: SessionUserDto | null) {
   current = user ? toAuthUser(user) : null

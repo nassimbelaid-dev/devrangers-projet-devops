@@ -39,6 +39,7 @@ async function loadBackend() {
     proposalsModule,
     proposalIdModule,
     reviewProposalModule,
+    agendaInboxModule,
     rateLimit,
     env,
     prismaModule,
@@ -54,6 +55,7 @@ async function loadBackend() {
     import("@/app/api/v1/agenda-proposals/route"),
     import("@/app/api/v1/agenda-proposals/[id]/route"),
     import("@/app/api/v1/agenda-proposals/[id]/review/route"),
+    import("@/app/api/v1/agenda-proposals/inbox/route"),
     import("@backend/modules/auth/rate-limit"),
     import("@backend/config/env"),
     import("@/lib/prisma"),
@@ -73,6 +75,7 @@ async function loadBackend() {
     updateProposalRoute: proposalIdModule.PATCH,
     deleteProposalRoute: proposalIdModule.DELETE,
     reviewProposalRoute: reviewProposalModule.POST,
+    agendaInboxRoute: agendaInboxModule.GET,
     rateLimit,
     env,
     prisma: prismaModule.prisma,
@@ -276,6 +279,55 @@ describe("périmètre de visibilité et droits de lecture par rôle", () => {
       routeParams(propRejectedId)
     )
 
+    const filtered = await b.listProposalsRoute(
+      request(`${PROPOSALS}?meetingId=${meetingId}&status=REJECTED&q=Amrane`, {
+        cookie: secretary,
+      })
+    )
+    assert.equal(filtered.status, 200)
+    const filteredPayload = await filtered.json()
+    assert.equal(filteredPayload.page.total, 1)
+    assert.equal(filteredPayload.data[0].id, propRejectedId)
+    assert.equal(filteredPayload.data[0].withdrawalBlockedByReference, false)
+    const repeated = await b.listProposalsRoute(
+      request(`${PROPOSALS}?meetingId=${meetingId}&page=1&page=2`, {
+        cookie: secretary,
+      })
+    )
+    assert.equal(repeated.status, 400)
+
+    async function inbox(cookie?: string) {
+      return b.agendaInboxRoute(
+        request(`${PROPOSALS}/inbox`, cookie ? { cookie } : {})
+      )
+    }
+    const [secretaryInbox, presidentInbox] = await Promise.all([
+      inbox(secretary),
+      inbox(president),
+    ])
+    assert.equal(secretaryInbox.status, 200)
+    assert.equal(presidentInbox.status, 200)
+    const secretaryNotices = (await secretaryInbox.json()).data
+    const presidentNotices = (await presidentInbox.json()).data
+    assert.ok(
+      secretaryNotices.some(
+        (notice: { targetId: string; detail: string }) =>
+          notice.targetId === propRejectedId &&
+          notice.detail.includes("Hors périmètre de la séance")
+      )
+    )
+    assert.ok(
+      presidentNotices.some(
+        (notice: { targetId: string }) => notice.targetId === propProposedId
+      )
+    )
+    assert.ok(
+      !secretaryNotices.some(
+        (notice: { targetId: string }) => notice.targetId === propProposedId
+      )
+    )
+    assert.equal((await inbox()).status, 401)
+
     // 1. Titulaire et suppléant invités voient les 3 états (y compris celles d'autrui)
     for (const email of ["membre@comite.test", "sub.agenda@comite.test"]) {
       const cookie = await signInAs(email)
@@ -288,6 +340,11 @@ describe("périmètre de visibilité et droits de lecture par rôle", () => {
         payload.page.total,
         3,
         `Attendu 3 propositions pour ${email}`
+      )
+      assert.ok(
+        payload.data.every(
+          (item: object) => !Object.hasOwn(item, "withdrawalBlockedByReference")
+        )
       )
 
       const rejectedDetailRes = await b.getProposalRoute(
@@ -359,6 +416,41 @@ describe("périmètre de visibilité et droits de lecture par rôle", () => {
     const archivistList = await archivistListRes.json()
     assert.equal(archivistList.page.total, 1)
     assert.equal(archivistList.data[0].id, propApprovedId)
+
+    const unlinkedAdmin = await signInAs("admin@comite.test")
+    assert.equal(
+      (
+        await b.listProposalsRoute(
+          request(`${PROPOSALS}?meetingId=${meetingId}`, {
+            cookie: unlinkedAdmin,
+          })
+        )
+      ).status,
+      404
+    )
+
+    // Exercer la règle ADMIN avec un membre déjà participant à cette réunion de test.
+    await sql(
+      "UPDATE accounts SET role = 'ADMIN' WHERE email = 'sub.agenda@comite.test'"
+    )
+    const linkedAdmin = await signInAs("sub.agenda@comite.test")
+    const linkedAdminList = await b.listProposalsRoute(
+      request(`${PROPOSALS}?meetingId=${meetingId}`, { cookie: linkedAdmin })
+    )
+    assert.equal(linkedAdminList.status, 200)
+    assert.deepEqual(
+      (await linkedAdminList.json()).data.map(({ id }: { id: string }) => id),
+      [propApprovedId]
+    )
+    assert.equal(
+      (
+        await b.getProposalRoute(
+          request(`${PROPOSALS}/${propRejectedId}`, { cookie: linkedAdmin }),
+          routeParams(propRejectedId)
+        )
+      ).status,
+      404
+    )
 
     // L'archiviste ne peut pas lire un point PROPOSED ou REJECTED (404)
     assert.equal(
