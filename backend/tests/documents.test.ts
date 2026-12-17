@@ -272,8 +272,32 @@ it("crée un brouillon sans version, édite les métadonnées et valide une seul
     "Compte rendu"
   )
   assert.equal(
-    (await data<Document>(await approve(document.id))).status,
+    (
+      await data<Document>(
+        await backend.approve.POST(
+          new Request(
+            request(
+              `${documentPath(document.id)}/approve`,
+              "secretaire",
+              "POST"
+            ),
+            {
+              body: new Uint8Array(),
+            }
+          ),
+          params(document.id)
+        )
+      )
+    ).status,
     "APPROVED"
+  )
+  await error(
+    await backend.approve.POST(
+      request(`${documentPath(document.id)}/approve`, "secretaire", "POST", {}),
+      params(document.id)
+    ),
+    400,
+    "VALIDATION_ERROR"
   )
   await error(await approve(document.id), 409, "DOCUMENT_STATE_CONFLICT")
   await error(
@@ -381,12 +405,17 @@ it("applique la matrice à la recherche, au détail, aux versions et au téléch
 
     for (const user of USERS) {
       const query = `?q=${encodeURIComponent(title.toLowerCase())}&status=DRAFT&type=REPORT&pageSize=1`
-      const result = await json<{ data: Document[]; page: { total: number } }>(
-        await backend.docs.GET(request(DOCUMENTS + query, user))
-      )
+      const result = await json<{
+        data: (Document & { latestVersionNumber: number })[]
+        page: { total: number }
+      }>(await backend.docs.GET(request(DOCUMENTS + query, user)))
       const hasAccess = (allowed as readonly User[]).includes(user)
       assert.equal(result.page.total, hasAccess ? 1 : 0)
       assert.equal(result.data[0]?.id, hasAccess ? mutation.id : undefined)
+      assert.equal(
+        result.data[0]?.latestVersionNumber,
+        hasAccess ? 1 : undefined
+      )
       const read = await getDocument(mutation.id, user)
       const content = await download(id, user)
       if (hasAccess) {
