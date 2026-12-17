@@ -1,4 +1,5 @@
 import type {
+  AgendaAttachmentDto,
   AgendaNoticeDto,
   AgendaProposalDto,
   CreateAgendaProposalInput,
@@ -58,6 +59,15 @@ export const editMeetingProposal = (
   id: string,
   json: UpdateAgendaProposalInput
 ) => apiRequest<AgendaProposalDto>(proposalPath(id), { method: "PATCH", json })
+
+export function addAgendaAttachment(id: string, file: File) {
+  const form = new FormData()
+  form.set("file", file)
+  return apiRequest<AgendaAttachmentDto>(`${proposalPath(id)}/attachments`, {
+    method: "POST",
+    form,
+  })
+}
 
 export const withdrawMeetingProposal = (id: string) =>
   apiRequest<void>(proposalPath(id), { method: "DELETE" })

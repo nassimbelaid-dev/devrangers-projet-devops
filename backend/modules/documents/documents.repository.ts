@@ -86,7 +86,14 @@ export async function findDocumentPage(
       ? []
       : await db.document.findMany({
           where,
-          select: documentSelect,
+          select: {
+            ...documentSelect,
+            versions: {
+              select: { number: true },
+              orderBy: { number: "desc" },
+              take: 1,
+            },
+          },
           orderBy: [
             { updatedAt: { sort: "desc", nulls: "last" } },
             { id: "asc" },
@@ -94,7 +101,13 @@ export async function findDocumentPage(
           skip: (query.page - 1) * query.pageSize,
           take: query.pageSize,
         })
-  return { rows, total }
+  return {
+    rows: rows.map(({ versions, ...document }) => ({
+      ...toDocumentDto(document),
+      latestVersionNumber: versions[0]?.number ?? null,
+    })),
+    total,
+  }
 }
 
 export async function findVisibleDocument(

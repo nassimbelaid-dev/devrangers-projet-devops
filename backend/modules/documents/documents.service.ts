@@ -43,7 +43,7 @@ export function listDocuments(actor: Actor, query: ListDocumentsQuery) {
     async (tx) => {
       const { rows, total } = await findDocumentPage(tx, actor, query)
       return {
-        data: rows.map(toDocumentDto),
+        data: rows,
         page: { number: query.page, size: query.pageSize, total },
       }
     },
