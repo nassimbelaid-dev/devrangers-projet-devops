@@ -1,0 +1,358 @@
+{
+  "info": {
+    "_postman_id": "9c42e81b-3f17-4a90-b654-1d8e7f2a4c90",
+    "name": "Comité scientifique — Décisions (Deliberations)",
+    "description": "Tests fonctionnels du module décisions (/api/v1/meetings/{id}/decisions, /api/v1/decisions).\n\nPréparation : lancer `pnpm dev` (port 3000), renseigner `password` avec SEED_DEMO_PASSWORD. Exécuter les dossiers dans l'ordre via le Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "origin", "value": "http://localhost:3000" },
+    { "key": "password", "value": "" },
+    { "key": "secretaryMemberId", "value": "" },
+    { "key": "presidentMemberId", "value": "" },
+    { "key": "meetingId", "value": "" },
+    { "key": "proposalId", "value": "" },
+    { "key": "decisionId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1 — Préparation de la séance (SECRETARY)",
+      "item": [
+        {
+          "name": "1.1 Connexion SECRETARY (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const user = pm.response.json().data.user;",
+                  "if (user.member) pm.collectionVariables.set(\"secretaryMemberId\", user.member.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"secretaire@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "1.2 Récupérer le membre PRESIDENT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().data.data;",
+                  "if (rows.length > 0) pm.collectionVariables.set(\"presidentMemberId\", rows[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members?function=PRESIDENT",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"],
+              "query": [{ "key": "function", "value": "PRESIDENT" }]
+            }
+          }
+        },
+        {
+          "name": "1.3 Créer une réunion support (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"meetingId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Séance Décisions (Postman)\",\n  \"meetingDate\": \"2026-10-30\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"12:00\",\n  \"location\": \"Salle Conseil\",\n  \"memberIds\": [\"{{secretaryMemberId}}\", \"{{presidentMemberId}}\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "1.4 Proposer un point d'ordre du jour (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"proposalId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/agenda-proposals",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                "{{meetingId}}",
+                "agenda-proposals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Point d'agenda pour décision\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Création et lecture des décisions (PRESIDENT)",
+      "item": [
+        {
+          "name": "2.1 Connexion PRESIDENT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.user.role).to.eql(\"PRESIDENT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"president@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "2.2 Approuver le point d'agenda (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/agenda-proposals/{{proposalId}}/review",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "agenda-proposals",
+                "{{proposalId}}",
+                "review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"APPROVED\"}"
+            }
+          }
+        },
+        {
+          "name": "2.3 Refuser création décision hors séance (409 DECISION_MEETING_STATE_CONFLICT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"DECISION_MEETING_STATE_CONFLICT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/decisions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "decisions"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Décision avant démarrage\"}"
+            }
+          }
+        },
+        {
+          "name": "2.4 Démarrer la réunion (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/start",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "start"]
+            }
+          }
+        },
+        {
+          "name": "2.5 Créer une décision en séance (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.expect(d.status).to.eql(\"PENDING\");",
+                  "pm.expect(d.finalSource).to.be.null;",
+                  "pm.expect(d.ballotId).to.be.null;",
+                  "pm.collectionVariables.set(\"decisionId\", d.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/decisions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "decisions"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Valider le calendrier\",\n  \"agendaProposalId\": \"{{proposalId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.6 Lister les décisions accessibles (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().page.total).to.be.at.least(1);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/decisions?meetingId={{meetingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "decisions"],
+              "query": [{ "key": "meetingId", "value": "{{meetingId}}" }]
+            }
+          }
+        },
+        {
+          "name": "2.7 Consulter le détail de la décision (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get(\"decisionId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/decisions/{{decisionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "decisions", "{{decisionId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
