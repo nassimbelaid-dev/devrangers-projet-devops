@@ -1,0 +1,42 @@
+
+# Dependencies
+node_modules
+**/node_modules
+.pnpm-store
+
+# Next.js build output
+.next
+**/.next
+out
+dist
+
+# Generated Prisma Client (regenerated during Docker build)
+src/generated
+
+# Git
+.git
+.github
+.gitignore
+
+# Environment files
+.env
+.env.*
+
+# Editor configuration
+.vscode
+.idea
+
+# Test reports
+coverage
+playwright-report
+test-results
+qa/rapports
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Documentation
+docs
+**/docs
