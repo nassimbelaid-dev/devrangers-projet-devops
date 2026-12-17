@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { actionStatusLabels } from "@/features/decisions/action-labels"
 import { useUiText } from "@/features/ui-text"
 import {
   ArrowRight,
@@ -21,10 +22,12 @@ import {
   Vote,
 } from "lucide-react"
 
+import type { ActionDto } from "@/lib/api/actions"
 import type { MeetingSummaryDto } from "@/lib/api/meetings"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { listAllActions } from "@/lib/api/actions"
 import { listMeetings } from "@/lib/api/meetings"
 
 import { useApiQuery } from "@/hooks/use-api-query"
@@ -237,9 +240,22 @@ function MeetingList({
   )
 }
 
-function ActionBreakdown({ lang }: DashboardProps) {
+function ActionBreakdown({
+  lang,
+  actions,
+  feedback,
+}: DashboardProps & {
+  actions: ActionDto[] | undefined
+  feedback: ReactNode
+}) {
   const t = useUiText()
-  const { dashboardActionTotal, dashboardActionCounts } = useDashboardData()
+  const dashboardActionTotal = actions?.length ?? 0
+  const dashboardActionCounts = {
+    todo: actions?.filter(({ status }) => status === "TODO").length ?? 0,
+    inProgress:
+      actions?.filter(({ status }) => status === "IN_PROGRESS").length ?? 0,
+    done: actions?.filter(({ status }) => status === "DONE").length ?? 0,
+  }
   const total = dashboardActionTotal || 1
   const items = [
     {
@@ -270,65 +286,77 @@ function ActionBreakdown({ lang }: DashboardProps) {
         href={`/${lang}/actions`}
         linkLabel={t("Kanban")}
       />
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <p className="text-4xl font-semibold tabular-nums text-foreground">
-            {dashboardActionTotal}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("actions au total")}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("{percent} % terminées", {
-            percent: Math.round((dashboardActionCounts.done / total) * 100),
-          })}
-        </div>
-      </div>
-      <div
-        className="mt-7 flex h-3 w-full overflow-hidden rounded-full bg-muted"
-        role="img"
-        aria-label={t(
-          "Actions : {todo} à faire, {progress} en cours et {done} terminées",
-          {
-            todo: dashboardActionCounts.todo,
-            progress: dashboardActionCounts.inProgress,
-            done: dashboardActionCounts.done,
-          }
-        )}
-      >
-        {items.map((item) => (
-          <div
-            key={item.label}
-            style={{ width: `${(item.value / total) * 100}%` }}
-            className={`${item.color} h-full first:rounded-l-full last:rounded-r-full`}
-          />
-        ))}
-      </div>
-      <div className="mt-6 space-y-3">
-        {items.map((item) => (
-          <div
-            key={item.label}
-            className="flex items-center justify-between gap-3"
-          >
-            <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className={`h-2.5 w-2.5 rounded-full ${item.color}`} />
-              {item.label}
-            </span>
-            <span className={`text-sm font-semibold tabular-nums ${item.text}`}>
-              {item.value}
-            </span>
+      {feedback ?? (
+        <>
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-4xl font-semibold tabular-nums text-foreground">
+                {dashboardActionTotal}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("actions au total")}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("{percent} % terminées", {
+                percent: Math.round((dashboardActionCounts.done / total) * 100),
+              })}
+            </div>
           </div>
-        ))}
-      </div>
+          <div
+            className="mt-7 flex h-3 w-full overflow-hidden rounded-full bg-muted"
+            role="img"
+            aria-label={t(
+              "Actions : {todo} à faire, {progress} en cours et {done} terminées",
+              {
+                todo: dashboardActionCounts.todo,
+                progress: dashboardActionCounts.inProgress,
+                done: dashboardActionCounts.done,
+              }
+            )}
+          >
+            {items.map((item) => (
+              <div
+                key={item.label}
+                style={{ width: `${(item.value / total) * 100}%` }}
+                className={`${item.color} h-full first:rounded-l-full last:rounded-r-full`}
+              />
+            ))}
+          </div>
+          <div className="mt-6 space-y-3">
+            {items.map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between gap-3"
+              >
+                <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className={`h-2.5 w-2.5 rounded-full ${item.color}`} />
+                  {item.label}
+                </span>
+                <span
+                  className={`text-sm font-semibold tabular-nums ${item.text}`}
+                >
+                  {item.value}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </Panel>
   )
 }
 
-function PriorityActions({ lang }: DashboardProps) {
+function PriorityActions({
+  lang,
+  actions,
+  feedback,
+}: DashboardProps & {
+  actions: ActionDto[]
+  feedback: ReactNode
+}) {
   const t = useUiText()
-  const { dashboardPendingActions } = useDashboardData()
   return (
     <Panel>
       <SectionHeading
@@ -336,49 +364,57 @@ function PriorityActions({ lang }: DashboardProps) {
         hint={t("Les prochaines échéances à suivre")}
         href={`/${lang}/actions`}
       />
-      <div className="divide-y divide-border/70">
-        {dashboardPendingActions.map((action) => (
-          <Link
-            key={action.id}
-            href={`/${lang}/actions`}
-            className="group flex items-start justify-between gap-3 py-4 first:pt-0 last:pb-0"
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <div
-                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${action.overdue ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" : "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300"}`}
-              >
-                {action.overdue ? (
-                  <Clock3 className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <CircleDot className="h-4 w-4" aria-hidden="true" />
-                )}
+      {feedback ?? (
+        <div className="divide-y divide-border/70">
+          {actions.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t("Aucune action trouvée.")}
+            </p>
+          )}
+          {actions.map((action) => (
+            <Link
+              key={action.id}
+              href={`/${lang}/actions?action=${encodeURIComponent(action.id)}`}
+              className="group flex items-start justify-between gap-3 py-4 first:pt-0 last:pb-0"
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                <div
+                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${action.overdue ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400" : "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300"}`}
+                >
+                  {action.overdue ? (
+                    <Clock3 className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <CircleDot className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <p className="line-clamp-2 text-sm font-medium text-foreground group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
+                    {action.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {action.assignee.fullName} ·{" "}
+                    {t(actionStatusLabels[action.status])}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0 space-y-1">
-                <p className="line-clamp-2 text-sm font-medium text-foreground group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
-                  {action.title}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {action.assignee} · {action.status}
-                </p>
+              <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+                <span className="text-xs font-medium tabular-nums text-foreground">
+                  {frenchDate(action.dueDate)}
+                </span>
+                <span
+                  className={`text-[11px] ${action.overdue ? "font-medium text-rose-600 dark:text-rose-400" : "text-muted-foreground"}`}
+                >
+                  {action.overdue
+                    ? t("En retard")
+                    : action.priority === "HIGH"
+                      ? t("Priorité haute")
+                      : t("À suivre")}
+                </span>
               </div>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1 text-right">
-              <span className="text-xs font-medium tabular-nums text-foreground">
-                {frenchDate(action.dueDate)}
-              </span>
-              <span
-                className={`text-[11px] ${action.overdue ? "font-medium text-rose-600 dark:text-rose-400" : "text-muted-foreground"}`}
-              >
-                {action.overdue
-                  ? t("En retard")
-                  : action.priority === "Haute"
-                    ? t("Priorité haute")
-                    : t("À suivre")}
-              </span>
-            </div>
-          </Link>
-        ))}
-      </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </Panel>
   )
 }
@@ -598,6 +634,15 @@ export function DashboardOverview({ lang }: DashboardProps) {
   const { dashboardMetrics, dashboardDecisionTotal, dashboardNotifications } =
     useDashboardData()
   const upcoming = useApiQuery(loadUpcomingMeetings)
+  const actionQuery = useApiQuery(listAllActions)
+  const actions = actionQuery.status === "ready" ? actionQuery.data : undefined
+  const openActions = actions?.filter((action) => action.status !== "DONE")
+  const actionFeedback =
+    actionQuery.status === "loading" ? (
+      <p role="status">{t("Chargement…")}</p>
+    ) : actionQuery.status === "error" ? (
+      <ApiFeedback error={actionQuery.error} retry={actionQuery.retry} />
+    ) : undefined
 
   const stats: {
     title: string
@@ -617,7 +662,7 @@ export function DashboardOverview({ lang }: DashboardProps) {
     },
     {
       title: t("Actions à suivre"),
-      value: dashboardMetrics.openActions,
+      value: openActions?.length ?? "—",
       description: t("À faire ou en cours"),
       icon: ListChecks,
       tone: "amber",
@@ -727,13 +772,25 @@ export function DashboardOverview({ lang }: DashboardProps) {
           />
         </div>
         <div className="lg:col-span-5">
-          <ActionBreakdown lang={lang} />
+          <ActionBreakdown
+            lang={lang}
+            actions={actions}
+            feedback={actionFeedback}
+          />
         </div>
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="lg:col-span-7">
-          <PriorityActions lang={lang} />
+          <PriorityActions
+            lang={lang}
+            actions={
+              openActions
+                ?.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+                .slice(0, 4) ?? []
+            }
+            feedback={actionFeedback}
+          />
         </div>
         <div className="lg:col-span-5">
           <DecisionBreakdown lang={lang} />
