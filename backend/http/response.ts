@@ -46,6 +46,14 @@ export function emptyResponse(options: ResponseOptions) {
   })
 }
 
+export function privateResponse(response: Response, requestId: string) {
+  const headers = new Headers(response.headers)
+  for (const [name, value] of buildHeaders({ requestId }, false)) {
+    headers.set(name, value)
+  }
+  return new Response(response.body, { status: response.status, headers })
+}
+
 /** Format d'erreur unique : `{ "error": { code, message, requestId } }`. */
 export function errorResponse(
   error: unknown,
