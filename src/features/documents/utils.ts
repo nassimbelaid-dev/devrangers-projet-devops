@@ -12,7 +12,7 @@ import type { CommitteeMemberRecord } from "@/features/members/types"
 import type { BallotSession } from "@/features/votes/types"
 import type { MeetingMinutes, MinutesSnapshot } from "./types"
 
-export function formatDate(date: string) {
+export function formatDate(date: string | null | undefined) {
   if (!date) return "—"
   const value = date.length === 10 ? `${date}T12:00:00` : date
   return new Date(value).toLocaleDateString("fr-FR", {

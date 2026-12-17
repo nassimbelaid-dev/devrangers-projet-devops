@@ -1,13 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useUiText } from "@/features/ui-text"
-import { Download, FileClock, FileText, Pencil, Plus } from "lucide-react"
+import { FileClock, FileText, Pencil, Plus } from "lucide-react"
 
-import type { CommitteeDocument, DocumentVersion } from "./types"
+import type { DocumentDetail } from "@/lib/api/documents"
 
-import { useAuth } from "@/lib/auth/session"
-import { useDemoData } from "@/lib/demo-store"
+import { fileAccept, validateFileSelection } from "@/lib/api/files"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,81 +19,77 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { canViewDocument } from "./access"
-import { formatDate, meetingLabel } from "./utils"
+import { ApiFeedback } from "@/components/auth/api-feedback"
+import { FileDownload } from "@/components/committee-ui/file-download"
+import {
+  documentStatusLabels,
+  documentTypeLabels,
+  documentVisibilityLabels,
+} from "./document-labels"
+import { formatDate } from "./utils"
 
 interface Props {
-  document: CommitteeDocument | null
-  open: boolean
+  document: DocumentDetail
+  meetingTitle: string
   onOpenChange: (open: boolean) => void
   onEdit: () => void
-  onApprove: () => void
-  onAddVersion: (file: File, note: string) => string | null
-  onArchive: () => void
-  canEdit: boolean
-  canApprove: boolean
-  canAddVersion: boolean
-  canArchive: boolean
+  onApprove: () => Promise<void>
+  onAddVersion: (file: File, note: string) => Promise<void>
+  canManage: boolean
 }
 
 export function DocumentDetails({
   document: item,
-  open,
+  meetingTitle,
   onOpenChange,
   onEdit,
   onApprove,
   onAddVersion,
-  onArchive,
-  canEdit,
-  canApprove,
-  canAddVersion,
-  canArchive,
+  canManage,
 }: Props) {
   const t = useUiText()
-  const { user } = useAuth()
-  const { meetings } = useDemoData()
   const [showUpload, setShowUpload] = useState(false)
-  const [file, setFile] = useState<File | null>(null)
+  const [file, setFile] = useState<File>()
   const [note, setNote] = useState("")
   const [error, setError] = useState("")
-  if (!item || !canViewDocument(user, item)) return null
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null)
+  const pending = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const canEdit = canManage && item.status !== "ARCHIVED"
 
-  function openVersion(version: DocumentVersion) {
-    if (!version.file) return
-    const url = URL.createObjectURL(version.file)
-    const link = window.document.createElement("a")
-    link.href = url
-    link.target = "_blank"
-    link.rel = "noopener noreferrer"
-    link.download = version.filename
-    window.document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  async function run(operation: () => Promise<void>) {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setFailure(null)
+    try {
+      await operation()
+    } catch (error) {
+      setFailure({ error })
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
   }
 
   function submitVersion() {
     if (!file) return setError(t("Sélectionnez un fichier."))
-    if (file.size > 10 * 1024 * 1024)
-      return setError(t("Fichier supérieur à 10 Mo."))
-    const issue = onAddVersion(file, note.trim() || "Nouvelle version")
+    const issue = validateFileSelection(file)
     if (issue) return setError(t(issue))
-    setFile(null)
-    setNote("")
     setError("")
-    setShowUpload(false)
+    void run(async () => {
+      await onAddVersion(file, note.trim())
+      setShowUpload(false)
+      setFile(undefined)
+      setNote("")
+    })
   }
 
   return (
     <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        onOpenChange(value)
-        if (!value) {
-          setShowUpload(false)
-          setFile(null)
-          setError("")
-        }
+      open
+      onOpenChange={(open) => {
+        if (!busy) onOpenChange(open)
       }}
     >
       <DialogContent className="max-h-[85dvh] overflow-y-auto w-[calc(100vw-2rem)] sm:max-w-xl">
@@ -103,7 +98,9 @@ export function DocumentDetails({
             <span className="text-xs font-medium tracking-wide text-muted-foreground">
               {item.reference}
             </span>
-            <Badge variant="secondary">{t(item.status)}</Badge>
+            <Badge variant="secondary">
+              {t(documentStatusLabels[item.status])}
+            </Badge>
           </div>
           <DialogTitle className="pt-2 text-xl leading-snug">
             {item.title}
@@ -117,17 +114,15 @@ export function DocumentDetails({
           <div className="grid gap-5 text-sm sm:grid-cols-2">
             <div className="space-y-1">
               <p className="text-xs text-muted-foreground">{t("Type")}</p>
-              <p>{t(item.type)}</p>
+              <p>{t(documentTypeLabels[item.type])}</p>
             </div>
             <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">
-                {t("Accès simulé")}
-              </p>
-              <p>{t(item.visibility)}</p>
+              <p className="text-xs text-muted-foreground">{t("Visibilité")}</p>
+              <p>{t(documentVisibilityLabels[item.visibility])}</p>
             </div>
             <div className="space-y-1">
               <p className="text-xs text-muted-foreground">{t("Réunion")}</p>
-              <p>{meetingLabel(item.meetingId, meetings)}</p>
+              <p>{meetingTitle}</p>
             </div>
             <div className="space-y-1">
               <p className="text-xs text-muted-foreground">
@@ -148,16 +143,12 @@ export function DocumentDetails({
                 <h3 className="font-semibold">
                   {t("Historique des versions")}
                 </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t(
-                    "Les fichiers fictifs du modèle ne sont pas téléchargeables."
-                  )}
-                </p>
               </div>
-              {canAddVersion && item.status !== "Archivé" && (
+              {canEdit && (
                 <Button
                   size="sm"
                   variant="outline"
+                  disabled={busy}
                   onClick={() => setShowUpload((value) => !value)}
                 >
                   <Plus className="mr-2 size-4" />
@@ -173,14 +164,17 @@ export function DocumentDetails({
                 <Input
                   id="version-file"
                   type="file"
-                  accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
+                  accept={fileAccept}
+                  disabled={busy}
                   onChange={(event) => {
-                    setFile(event.target.files?.[0] ?? null)
+                    setFile(event.target.files?.[0])
                     setError("")
                   }}
                 />
                 <Input
                   value={note}
+                  maxLength={5000}
+                  disabled={busy}
                   onChange={(event) => setNote(event.target.value)}
                   placeholder={t("Note de version (facultative)")}
                   aria-label={t("Note de version")}
@@ -191,13 +185,14 @@ export function DocumentDetails({
                   </p>
                 )}
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={submitVersion}>
+                  <Button size="sm" onClick={submitVersion} disabled={busy}>
                     {t("Enregistrer la version")}
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setShowUpload(false)}
+                    disabled={busy}
                   >
                     {t("Annuler")}
                   </Button>
@@ -206,7 +201,7 @@ export function DocumentDetails({
             )}
             {item.versions.length ? (
               <div className="divide-y rounded-lg border">
-                {[...item.versions].reverse().map((version) => (
+                {item.versions.map((version) => (
                   <div
                     key={version.id}
                     className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-5"
@@ -221,56 +216,65 @@ export function DocumentDetails({
                           })}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {formatDate(version.date)} · {version.author}
+                          {formatDate(version.versionDate)} ·{" "}
+                          {version.authorName ?? t("Auteur inconnu")}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {version.note}
                         </p>
+                        {version.file && (
+                          <p className="text-xs text-muted-foreground">
+                            {version.file.mimeType} ·{" "}
+                            {t("{size} octets", {
+                              size: version.file.sizeBytes,
+                            })}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!version.file}
-                      onClick={() => openVersion(version)}
-                      aria-label={t("Télécharger {filename}", {
-                        filename: version.filename,
-                      })}
-                    >
-                      <Download className="mr-2 size-4" />
-                      {version.file ? t("Fichier local") : t("Fictif")}
-                    </Button>
+                    {version.file ? (
+                      <FileDownload
+                        id={version.file.id}
+                        name={version.file.originalName}
+                      />
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {t("Fichier indisponible")}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
             ) : (
               <p className="rounded-lg border border-dashed p-7 text-center text-sm text-muted-foreground">
                 <FileText className="mx-auto mb-3 size-6" />
-                {t("Aucune version de fichier. Ajoutez un document local.")}
+                {t("Aucune version de fichier.")}
               </p>
             )}
           </section>
-          {(canApprove || canEdit || canArchive) &&
-            item.status !== "Archivé" && (
-              <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
-                {canApprove && item.status === "Brouillon" && (
-                  <Button size="sm" onClick={onApprove}>
-                    {t("Valider le document")}
-                  </Button>
-                )}
-                {canArchive && (
-                  <Button variant="outline" size="sm" onClick={onArchive}>
-                    {t("Archiver")}
-                  </Button>
-                )}
-                {canEdit && (
-                  <Button variant="outline" size="sm" onClick={onEdit}>
-                    <Pencil className="mr-2 size-4" />
-                    {t("Modifier les informations")}
-                  </Button>
-                )}
-              </div>
-            )}
+          {failure && <ApiFeedback error={failure.error} />}
+          {canEdit && (
+            <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
+              {item.status === "DRAFT" && (
+                <Button
+                  size="sm"
+                  onClick={() => void run(onApprove)}
+                  disabled={busy}
+                >
+                  {t("Valider le document")}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onEdit}
+                disabled={busy}
+              >
+                <Pencil className="mr-2 size-4" />
+                {t("Modifier les informations")}
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

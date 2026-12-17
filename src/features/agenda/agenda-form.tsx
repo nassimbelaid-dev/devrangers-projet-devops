@@ -161,7 +161,7 @@ export function AgendaForm({
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Le dépôt de pièces jointes nécessite le service de fichiers."
+                    "Après enregistrement, ouvrez la proposition pour ajouter une pièce jointe."
                   )}
                 </p>
                 {editor.kind === "edit" &&

@@ -54,10 +54,12 @@ export function MeetingAgenda({
   id,
   picker,
   onOpenProposal,
+  attachmentRevision,
 }: {
   id: string
   picker: (current?: MeetingSummaryDto) => ReactNode
   onOpenProposal: (id: string) => void
+  attachmentRevision: number
 }) {
   const t = useUiText()
   const { lang } = useParams<{ lang: string }>()
@@ -95,7 +97,7 @@ export function MeetingAgenda({
   )
   const meeting = useApiQuery(loadMeeting, revision)
   const official = useApiQuery(loadOfficial, revision)
-  const proposals = useApiQuery(loadProposals, revision)
+  const proposals = useApiQuery(loadProposals, revision + attachmentRevision)
   const current = meeting.status === "ready" ? meeting.data : undefined
   const approved = official.status === "ready" ? official.data : []
   const proposalPage = proposals.status === "ready" ? proposals.data : null

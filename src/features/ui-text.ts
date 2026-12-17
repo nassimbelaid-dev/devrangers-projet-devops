@@ -2496,6 +2496,46 @@ Object.assign(translations.ar, {
     "تمت مراجعة هذا المقترح من قبل.",
 })
 
+Object.assign(translations.en, {
+  "Document enregistré.": "Document saved.",
+  "Procès-verbaux de démonstration": "Demonstration minutes",
+  "Aucune archive ne correspond à ces critères.":
+    "No archives match these filters.",
+  "Fichier (facultatif)": "File (optional)",
+  "Fichier indisponible": "File unavailable",
+  "Aucune version de fichier.": "No file versions.",
+  "Auteur inconnu": "Unknown author",
+  "Format de fichier non autorisé.": "Unsupported file format.",
+  "Le fichier est vide.": "The file is empty.",
+  "Après enregistrement, ouvrez la proposition pour ajouter une pièce jointe.":
+    "After saving, open the proposal to add an attachment.",
+  "Ajouter une pièce jointe": "Add an attachment",
+  "Déposer le fichier": "Upload file",
+  "Limite de cinq pièces jointes atteinte.":
+    "The five-attachment limit has been reached.",
+  "{size} octets": "{size} bytes",
+})
+
+Object.assign(translations.ar, {
+  "Document enregistré.": "تم حفظ المستند.",
+  "Procès-verbaux de démonstration": "محاضر تجريبية",
+  "Aucune archive ne correspond à ces critères.":
+    "لا توجد محفوظات تطابق معايير التصفية.",
+  "Fichier (facultatif)": "ملف (اختياري)",
+  "Fichier indisponible": "الملف غير متاح",
+  "Aucune version de fichier.": "لا توجد إصدارات للملف.",
+  "Auteur inconnu": "مؤلف غير معروف",
+  "Format de fichier non autorisé.": "تنسيق الملف غير مدعوم.",
+  "Le fichier est vide.": "الملف فارغ.",
+  "Après enregistrement, ouvrez la proposition pour ajouter une pièce jointe.":
+    "بعد الحفظ، افتح المقترح لإضافة مرفق.",
+  "Ajouter une pièce jointe": "إضافة مرفق",
+  "Déposer le fichier": "رفع الملف",
+  "Limite de cinq pièces jointes atteinte.":
+    "تم بلوغ الحد الأقصى وهو خمسة مرفقات.",
+  "{size} octets": "{size} بايت",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

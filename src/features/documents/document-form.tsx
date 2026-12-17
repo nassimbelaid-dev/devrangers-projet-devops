@@ -1,18 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useUiText } from "@/features/ui-text"
 
+import type { CreateDocumentInput, DocumentDetail } from "@/lib/api/documents"
+import type { MeetingSummaryDto } from "@/lib/api/meetings"
 import type { FormEvent } from "react"
-import type {
-  CommitteeDocument,
-  DocumentType,
-  DocumentVisibility,
-} from "./types"
-import { DOCUMENT_TYPES, VISIBILITIES } from "./types"
 
-import { useAuth } from "@/lib/auth/session"
-import { useDemoData } from "@/lib/demo-store"
+import { fileAccept, validateFileSelection } from "@/lib/api/files"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -33,86 +28,83 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { makeId, today } from "./utils"
+import { ApiFeedback } from "@/components/auth/api-feedback"
+import { documentTypeLabels, documentVisibilityLabels } from "./document-labels"
+
+type Fields = Required<CreateDocumentInput>
 
 interface Props {
-  open: boolean
-  initial: CommitteeDocument | null
-  reference: string
+  initial: DocumentDetail | null
+  meetings: MeetingSummaryDto[]
   onOpenChange: (open: boolean) => void
-  onSave: (document: CommitteeDocument) => string | null
+  onSave: (document: Fields, file?: File) => Promise<void>
 }
 
 export function DocumentForm({
-  open,
   initial,
-  reference,
+  meetings,
   onOpenChange,
   onSave,
 }: Props) {
   const t = useUiText()
-  const { meetings } = useDemoData()
-  const { user } = useAuth()
   const [title, setTitle] = useState(initial?.title ?? "")
-  const [type, setType] = useState<DocumentType>(initial?.type ?? "Rapport")
-  const status = initial?.status ?? "Brouillon"
-  const [visibility, setVisibility] = useState<DocumentVisibility>(
-    initial?.visibility ?? "Comité"
+  const [type, setType] = useState<Fields["type"]>(initial?.type ?? "REPORT")
+  const [visibility, setVisibility] = useState<Fields["visibility"]>(
+    initial?.visibility ?? "COMMITTEE"
   )
   const [meetingId, setMeetingId] = useState(initial?.meetingId ?? "")
   const [description, setDescription] = useState(initial?.description ?? "")
-  const [file, setFile] = useState<File | null>(null)
+  const [file, setFile] = useState<File>()
   const [error, setError] = useState("")
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null)
+  const pending = useRef(false)
+  const [busy, setBusy] = useState(false)
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending.current) return
     if (!title.trim())
       return setError(t("Le titre du document est obligatoire."))
-    if (file && file.size > 10 * 1024 * 1024)
-      return setError(t("Taille maximale : 10 Mo."))
-    const date = today()
-    const versions = initial
-      ? initial.versions
-      : file
-        ? [
-            {
-              id: makeId(),
-              number: 1,
-              date,
-              author: user ? `${user.firstName} ${user.lastName}` : "",
-              filename: file.name,
-              note: "Version initiale",
-              file,
-            },
-          ]
-        : []
-    const issue = onSave({
-      id: initial?.id ?? `doc-${makeId()}`,
-      reference: initial?.reference ?? reference,
-      title: title.trim(),
-      type,
-      status,
-      visibility,
-      meetingId,
-      description: description.trim(),
-      updatedAt: date,
-      versions,
-    })
+    const issue = file && validateFileSelection(file)
     if (issue) return setError(t(issue))
-    onOpenChange(false)
+    setError("")
+    setFailure(null)
+    pending.current = true
+    setBusy(true)
+    try {
+      await onSave(
+        {
+          title: title.trim(),
+          type,
+          visibility,
+          meetingId: meetingId || null,
+          description: description.trim(),
+        },
+        file
+      )
+      onOpenChange(false)
+    } catch (error) {
+      setFailure({ error })
+    } finally {
+      setBusy(false)
+      pending.current = false
+    }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!busy) onOpenChange(open)
+      }}
+    >
       <DialogContent className="max-h-[85dvh] overflow-y-auto w-[calc(100vw-2rem)] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {t(initial ? "Modifier le document" : "Ajouter un document")}
           </DialogTitle>
           <DialogDescription>
-            {t(
-              "Informations fictives conservées uniquement pendant cette session."
-            )}
+            {t("Classement, versions et rattachement aux réunions.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-6 pt-2">
@@ -134,39 +126,39 @@ export function DocumentForm({
               <Label htmlFor="document-type">{t("Type")}</Label>
               <Select
                 value={type}
-                onValueChange={(value) => setType(value as DocumentType)}
+                onValueChange={(value) => setType(value as Fields["type"])}
               >
                 <SelectTrigger id="document-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {DOCUMENT_TYPES.map((value) => (
+                  {Object.entries(documentTypeLabels).map(([value, label]) => (
                     <SelectItem value={value} key={value}>
-                      {t(value)}
+                      {t(label)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="document-visibility">
-                {t("Accès (simulation)")}
-              </Label>
+              <Label htmlFor="document-visibility">{t("Visibilité")}</Label>
               <Select
                 value={visibility}
                 onValueChange={(value) =>
-                  setVisibility(value as DocumentVisibility)
+                  setVisibility(value as Fields["visibility"])
                 }
               >
                 <SelectTrigger id="document-visibility">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {VISIBILITIES.map((value) => (
-                    <SelectItem value={value} key={value}>
-                      {t(value)}
-                    </SelectItem>
-                  ))}
+                  {Object.entries(documentVisibilityLabels).map(
+                    ([value, label]) => (
+                      <SelectItem value={value} key={value}>
+                        {t(label)}
+                      </SelectItem>
+                    )
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -184,7 +176,11 @@ export function DocumentForm({
                 <SelectContent>
                   <SelectItem value="aucune">{t("Non rattaché")}</SelectItem>
                   {meetings
-                    .filter((meeting) => meeting.status !== "Annulée")
+                    .filter(
+                      (meeting) =>
+                        meeting.status !== "CANCELLED" ||
+                        meeting.id === initial?.meetingId
+                    )
                     .map((meeting) => (
                       <SelectItem key={meeting.id} value={meeting.id}>
                         {meeting.title}
@@ -199,6 +195,7 @@ export function DocumentForm({
             <Textarea
               id="document-description"
               rows={3}
+              maxLength={10000}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder={t("Objet ou résumé du document…")}
@@ -206,14 +203,12 @@ export function DocumentForm({
           </div>
           {!initial && (
             <div className="space-y-2 border-t pt-5">
-              <Label htmlFor="document-file">
-                {t("Fichier local (facultatif)")}
-              </Label>
+              <Label htmlFor="document-file">{t("Fichier (facultatif)")}</Label>
               <Input
                 id="document-file"
                 type="file"
-                accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                accept={fileAccept}
+                onChange={(event) => setFile(event.target.files?.[0])}
               />
               <p className="text-xs leading-5 text-muted-foreground">
                 {t("Taille maximale du fichier : 10 Mo.")}
@@ -232,15 +227,17 @@ export function DocumentForm({
               {error}
             </p>
           )}
+          {failure && <ApiFeedback error={failure.error} />}
           <DialogFooter className="gap-2 sm:gap-0">
             <Button
               type="button"
               variant="outline"
+              disabled={busy}
               onClick={() => onOpenChange(false)}
             >
               {t("Annuler")}
             </Button>
-            <Button type="submit">
+            <Button type="submit" disabled={busy}>
               {t(initial ? "Enregistrer" : "Ajouter le document")}
             </Button>
           </DialogFooter>

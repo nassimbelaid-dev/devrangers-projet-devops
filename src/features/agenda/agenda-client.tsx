@@ -41,6 +41,7 @@ function AgendaWorkspace() {
   const validMeeting = !meetingId || uuid.test(meetingId)
   const validProposal = !proposalId || uuid.test(proposalId)
   const [meetingPage, setMeetingPage] = useState(1)
+  const [attachmentRevision, setAttachmentRevision] = useState(0)
   const loadMeetings = useCallback(
     (signal: AbortSignal) => listMeetings({ page: meetingPage }, signal),
     [meetingPage]
@@ -53,7 +54,7 @@ function AgendaWorkspace() {
     [proposalId, validProposal]
   )
   const meetings = useApiQuery(loadMeetings)
-  const proposal = useApiQuery(loadProposal)
+  const proposal = useApiQuery(loadProposal, attachmentRevision)
   const openedProposal = proposal.status === "ready" ? proposal.data : null
   const rows = meetings.status === "ready" ? meetings.data.data : []
   const defaultMeeting =
@@ -182,15 +183,18 @@ function AgendaWorkspace() {
           id={activeId}
           picker={picker}
           onOpenProposal={(id) => navigate(activeId, id)}
+          attachmentRevision={attachmentRevision}
         />
       )}
       {proposalId && !wrongMeeting && (
         <AgendaDetails
+          key={proposalId}
           item={openedProposal}
           meetingTitle={
             rows.find(({ id }) => id === openedProposal?.meetingId)?.title
           }
           close={() => navigate(activeId)}
+          onAttachmentAdded={() => setAttachmentRevision((value) => value + 1)}
         />
       )}
       {proposalId &&
