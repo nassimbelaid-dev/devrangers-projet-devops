@@ -151,7 +151,7 @@ export function DecisionsActionsClient() {
       key={JSON.stringify([
         user.id,
         user.role,
-        user.memberId,
+        user.member?.id,
         actionId,
         decisionId,
       ])}
@@ -173,11 +173,11 @@ function DecisionsActions({
 }) {
   const t = useUiText()
   const canManageActions = hasPermission(user, "actions", "create")
-  const isAssignedMember = user.role === "member" && Boolean(user.memberId)
+  const memberId = user.member?.id
+  const isAssignedMember = user.role === "member" && Boolean(memberId)
   const canChangeStatus = (card: ActionDto) =>
     hasPermission(user, "actions", "edit") &&
-    (canManageActions ||
-      (isAssignedMember && card.assignee.id === user.memberId))
+    (canManageActions || (isAssignedMember && card.assignee.id === memberId))
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
@@ -973,7 +973,11 @@ function DecisionsActions({
               {canChangeStatus(selectedAction) && (
                 <div className="space-y-2">
                   <p className="font-medium">
-                    {t("Mettre à jour mon avancement")}
+                    {t(
+                      canManageActions
+                        ? "État d'avancement"
+                        : "Mettre à jour mon avancement"
+                    )}
                   </p>
                   <Select
                     value={selectedAction.status}
