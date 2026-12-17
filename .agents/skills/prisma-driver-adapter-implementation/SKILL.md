@@ -25,7 +25,8 @@ interface SqlDriverAdapterFactory extends AdapterInfo {
   connect(): Promise<SqlDriverAdapter>
 }
 
-interface SqlMigrationAwareDriverAdapterFactory extends SqlDriverAdapterFactory {
+interface SqlMigrationAwareDriverAdapterFactory
+  extends SqlDriverAdapterFactory {
   connectToShadowDb(): Promise<SqlDriverAdapter>
 }
 
@@ -54,15 +55,15 @@ interface Transaction extends AdapterInfo {
 
 ## Priority rules
 
-| Priority | Rule | Impact |
-|----------|------|--------|
-| CRITICAL | One dedicated connection per transaction | Prevents interleaving and leaks |
-| CRITICAL | `commit`/`rollback` are lifecycle cleanup hooks | Prevents duplicate COMMIT/ROLLBACK |
-| CRITICAL | Savepoints live on `Transaction`, not adapter-global depth | Makes nested scopes connection-local |
-| CRITICAL | Preserve original database error code/message | Enables useful `P2039` fallback |
-| HIGH | Map arguments and result metadata exactly | Prevents silent value corruption |
-| HIGH | Shadow databases are isolated and always cleaned up | Makes Migrate safe |
-| HIGH | Dispose only resources the adapter owns | Prevents shutting down caller-owned pools |
+| Priority | Rule                                                       | Impact                                    |
+| -------- | ---------------------------------------------------------- | ----------------------------------------- |
+| CRITICAL | One dedicated connection per transaction                   | Prevents interleaving and leaks           |
+| CRITICAL | `commit`/`rollback` are lifecycle cleanup hooks            | Prevents duplicate COMMIT/ROLLBACK        |
+| CRITICAL | Savepoints live on `Transaction`, not adapter-global depth | Makes nested scopes connection-local      |
+| CRITICAL | Preserve original database error code/message              | Enables useful `P2039` fallback           |
+| HIGH     | Map arguments and result metadata exactly                  | Prevents silent value corruption          |
+| HIGH     | Shadow databases are isolated and always cleaned up        | Makes Migrate safe                        |
+| HIGH     | Dispose only resources the adapter owns                    | Prevents shutting down caller-owned pools |
 
 ## Query implementation
 
@@ -70,8 +71,8 @@ interface Transaction extends AdapterInfo {
 
 ```typescript
 class ExampleQueryable {
-  readonly provider = 'postgres' as const
-  readonly adapterName = '@acme/adapter-example'
+  readonly provider = "postgres" as const
+  readonly adapterName = "@acme/adapter-example"
 
   constructor(protected readonly connection: DriverConnection) {}
 
@@ -80,9 +81,9 @@ class ExampleQueryable {
       const result = await this.connection.query({
         text: query.sql,
         values: query.args.map((value, index) =>
-          mapArg(value, query.argTypes[index]),
+          mapArg(value, query.argTypes[index])
         ),
-        rowMode: 'array',
+        rowMode: "array",
       })
 
       return {
@@ -99,7 +100,7 @@ class ExampleQueryable {
     try {
       const result = await this.connection.execute(
         query.sql,
-        query.args.map((value, index) => mapArg(value, query.argTypes[index])),
+        query.args.map((value, index) => mapArg(value, query.argTypes[index]))
       )
       return result.rowsAffected ?? 0
     } catch (error) {
@@ -160,12 +161,19 @@ class ExampleTransaction extends ExampleQueryable implements Transaction {
   readonly options = { usePhantomQuery: false }
   #closed = false
 
-  constructor(connection: DriverConnection, private readonly release: () => void) {
+  constructor(
+    connection: DriverConnection,
+    private readonly release: () => void
+  ) {
     super(connection)
   }
 
-  async commit() { this.finish() }
-  async rollback() { this.finish() }
+  async commit() {
+    this.finish()
+  }
+  async rollback() {
+    this.finish()
+  }
 
   private finish() {
     if (this.#closed) return
@@ -202,11 +210,12 @@ Wrap recognized driver failures in `DriverAdapterError`. Map known conditions to
 For database errors, preserve `originalCode` and `originalMessage` even when falling back to the provider-specific raw variant:
 
 ```typescript
-import {
-  DriverAdapterError,
-  type Error as DriverAdapterErrorObject,
-  type MappedError,
-} from '@prisma/driver-adapter-utils'
+import { DriverAdapterError } from "@prisma/driver-adapter-utils"
+
+import type {
+  Error as DriverAdapterErrorObject,
+  MappedError,
+} from "@prisma/driver-adapter-utils"
 
 function convertDriverError(error: DatabaseError): DriverAdapterErrorObject {
   return {
@@ -217,13 +226,16 @@ function convertDriverError(error: DatabaseError): DriverAdapterErrorObject {
 }
 
 function mapKnownOrRaw(error: DatabaseError): MappedError {
-  if (error.code === '23505') {
-    return { kind: 'UniqueConstraintViolation', constraint: parsedConstraint(error) }
+  if (error.code === "23505") {
+    return {
+      kind: "UniqueConstraintViolation",
+      constraint: parsedConstraint(error),
+    }
   }
   return {
-    kind: 'postgres',
-    code: String(error.code ?? 'N/A'),
-    severity: error.severity ?? 'N/A',
+    kind: "postgres",
+    code: String(error.code ?? "N/A"),
+    severity: error.severity ?? "N/A",
     message: error.message,
     detail: error.detail,
     column: error.column,

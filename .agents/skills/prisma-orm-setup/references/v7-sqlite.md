@@ -26,13 +26,14 @@ generator client {
 In `prisma.config.ts`:
 
 ```typescript
-import 'dotenv/config'
-import { defineConfig, env } from 'prisma/config'
+import "dotenv/config"
+
+import { defineConfig, env } from "prisma/config"
 
 export default defineConfig({
-  schema: 'prisma/schema.prisma',
+  schema: "prisma/schema.prisma",
   datasource: {
-    url: env('DATABASE_URL'),
+    url: env("DATABASE_URL"),
   },
 })
 ```
@@ -58,15 +59,19 @@ file:PATH
 Use a driver adapter for the standard SQL workflow.
 
 1. Install adapter and driver:
+
    ```bash
    npm install @prisma/adapter-better-sqlite3@7 better-sqlite3
    ```
 
 2. Instantiate Prisma Client with the adapter:
+
    ```typescript
-   import 'dotenv/config'
-   import { PrismaClient } from '../generated/client'
-   import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
+   import "dotenv/config"
+
+   import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3"
+
+   import { PrismaClient } from "../generated/client"
 
    const adapter = new PrismaBetterSqlite3({
      url: process.env.DATABASE_URL!,
@@ -80,15 +85,19 @@ Use a driver adapter for the standard SQL workflow.
 For edge compatibility or Turso:
 
 1. Install:
+
    ```bash
    npm install @prisma/adapter-libsql@7 @libsql/client
    ```
 
 2. Instantiate:
+
    ```typescript
-   import 'dotenv/config'
-   import { PrismaClient } from '../generated/client'
-   import { PrismaLibSql } from '@prisma/adapter-libsql'
+   import "dotenv/config"
+
+   import { PrismaLibSql } from "@prisma/adapter-libsql"
+
+   import { PrismaClient } from "../generated/client"
 
    const adapter = new PrismaLibSql({
      url: process.env.TURSO_DATABASE_URL,

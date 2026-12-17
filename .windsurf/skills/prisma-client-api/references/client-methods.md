@@ -16,6 +16,7 @@ await prisma.$connect()
 ### When to use
 
 Usually not needed - Prisma connects automatically on first query. Use for:
+
 - Fail fast on startup
 - Health checks
 - Pre-warming connections
@@ -24,9 +25,9 @@ Usually not needed - Prisma connects automatically on first query. Use for:
 async function main() {
   try {
     await prisma.$connect()
-    console.log('Database connected')
+    console.log("Database connected")
   } catch (e) {
-    console.error('Failed to connect:', e)
+    console.error("Failed to connect:", e)
     process.exit(1)
   }
 }
@@ -43,12 +44,12 @@ await prisma.$disconnect()
 ### Graceful shutdown
 
 ```typescript
-process.on('beforeExit', async () => {
+process.on("beforeExit", async () => {
   await prisma.$disconnect()
 })
 
 // Or with SIGTERM
-process.on('SIGTERM', async () => {
+process.on("SIGTERM", async () => {
   await prisma.$disconnect()
   process.exit(0)
 })
@@ -71,13 +72,13 @@ Subscribe to events:
 ```typescript
 const prisma = new PrismaClient({
   adapter,
-  log: [{ level: 'query', emit: 'event' }]
+  log: [{ level: "query", emit: "event" }],
 })
 
-prisma.$on('query', (e) => {
-  console.log('Query:', e.query)
-  console.log('Params:', e.params)
-  console.log('Duration:', e.duration, 'ms')
+prisma.$on("query", (e) => {
+  console.log("Query:", e.query)
+  console.log("Params:", e.params)
+  console.log("Duration:", e.duration, "ms")
 })
 ```
 
@@ -87,15 +88,15 @@ prisma.$on('query', (e) => {
 const prisma = new PrismaClient({
   adapter,
   log: [
-    { level: 'info', emit: 'event' },
-    { level: 'warn', emit: 'event' },
-    { level: 'error', emit: 'event' }
-  ]
+    { level: "info", emit: "event" },
+    { level: "warn", emit: "event" },
+    { level: "error", emit: "event" },
+  ],
 })
 
-prisma.$on('info', (e) => console.log(e.message))
-prisma.$on('warn', (e) => console.warn(e.message))
-prisma.$on('error', (e) => console.error(e.message))
+prisma.$on("info", (e) => console.log(e.message))
+prisma.$on("warn", (e) => console.warn(e.message))
+prisma.$on("error", (e) => console.error(e.message))
 ```
 
 ## $extends()
@@ -107,11 +108,11 @@ Add extensions for custom behavior:
 ```typescript
 const prisma = new PrismaClient({ adapter }).$extends({
   client: {
-    $log: (message: string) => console.log(message)
-  }
+    $log: (message: string) => console.log(message),
+  },
 })
 
-prisma.$log('Hello!')
+prisma.$log("Hello!")
 ```
 
 ### Add model methods
@@ -122,12 +123,12 @@ const prisma = new PrismaClient({ adapter }).$extends({
     user: {
       async findByEmail(email: string) {
         return prisma.user.findUnique({ where: { email } })
-      }
-    }
-  }
+      },
+    },
+  },
 })
 
-const user = await prisma.user.findByEmail('alice@prisma.io')
+const user = await prisma.user.findByEmail("alice@prisma.io")
 ```
 
 ### Query extensions
@@ -140,9 +141,9 @@ const prisma = new PrismaClient({ adapter }).$extends({
         // Add default filter
         args.where = { ...args.where, deletedAt: null }
         return query(args)
-      }
-    }
-  }
+      },
+    },
+  },
 })
 ```
 
@@ -156,10 +157,10 @@ const prisma = new PrismaClient({ adapter }).$extends({
         needs: { firstName: true, lastName: true },
         compute(user) {
           return `${user.firstName} ${user.lastName}`
-        }
-      }
-    }
-  }
+        },
+      },
+    },
+  },
 })
 
 const user = await prisma.user.findFirst()
@@ -188,7 +189,7 @@ See `raw-queries.md` for details.
 ### Prisma namespace
 
 ```typescript
-import { Prisma } from '../generated/client'
+import { Prisma } from "../generated/client"
 
 // Input types
 type UserCreateInput = Prisma.UserCreateInput
@@ -206,17 +207,17 @@ type UserWithPosts = Prisma.UserGetPayload<{
 Type-safe query fragments:
 
 ```typescript
-import { Prisma } from '../generated/client'
+import { Prisma } from "../generated/client"
 
 const userSelect = {
   id: true,
   email: true,
-  name: true
+  name: true,
 } satisfies Prisma.UserSelect
 
 const user = await prisma.user.findUnique({
   where: { id: 1 },
-  select: userSelect
+  select: userSelect,
 })
 ```
 

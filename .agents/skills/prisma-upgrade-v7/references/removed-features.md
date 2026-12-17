@@ -160,13 +160,13 @@ prisma db execute --file ./script.sql
 
 ## migrate diff Options
 
-| Removed | Replacement |
-|---------|-------------|
-| `--from-url` | `--from-config-datasource` |
-| `--to-url` | `--to-config-datasource` |
-| `--from-schema-datasource` | `--from-config-datasource` |
-| `--to-schema-datasource` | `--to-config-datasource` |
-| `--shadow-database-url` | Configure in `prisma.config.ts` |
+| Removed                    | Replacement                     |
+| -------------------------- | ------------------------------- |
+| `--from-url`               | `--from-config-datasource`      |
+| `--to-url`                 | `--to-config-datasource`        |
+| `--from-schema-datasource` | `--from-config-datasource`      |
+| `--to-schema-datasource`   | `--to-config-datasource`        |
+| `--shadow-database-url`    | Configure in `prisma.config.ts` |
 
 ### Example
 
@@ -201,7 +201,7 @@ prisma db seed  # Must run explicitly
 The `prisma-client` generator no longer exposes `Prisma.validator`. Use TypeScript's `satisfies` operator instead.
 
 ```typescript
-import { Prisma } from '../generated/prisma/client'
+import { Prisma } from "../generated/prisma/client"
 
 const userSelect = {
   id: true,
@@ -225,6 +225,6 @@ const user = await prisma.user.findUniqueOrThrow({
 })
 
 const user = await prisma.user.findFirstOrThrow({
-  where: { email: 'test@example.com' },
+  where: { email: "test@example.com" },
 })
 ```
