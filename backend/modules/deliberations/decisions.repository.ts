@@ -77,7 +77,10 @@ export function toDecisionDto(row: DecisionRow): DecisionDto {
 }
 
 export function toAdoptedDecisionContractDto(
-  row: DecisionRow
+  row: Pick<
+    DecisionRow,
+    "id" | "reference" | "title" | "decisionDate" | "status"
+  >
 ): AdoptedDecisionContractDto | null {
   if (row.status !== "ADOPTED") return null
   return {
@@ -168,18 +171,28 @@ export async function findVisibleAdoptedDecisionForAction(
   actor: Actor,
   decisionId: string
 ): Promise<AdoptedDecisionContractDto | null> {
-  const visibilityWhere = buildVisibilityWhere(actor)
-
-  const row = await db.decision.findFirst({
-    where: {
-      id: decisionId,
-      status: "ADOPTED",
-      meeting: visibilityWhere,
-    },
-    select: decisionSelect,
-  })
-
+  const [row] = await findVisibleDecisionsForActions(db, actor, [decisionId])
   return row ? toAdoptedDecisionContractDto(row) : null
+}
+
+export function findVisibleDecisionsForActions(
+  db: DbClient,
+  actor: Actor,
+  decisionIds: string[]
+) {
+  return db.decision.findMany({
+    where: {
+      id: { in: decisionIds },
+      meeting: buildVisibilityWhere(actor),
+    },
+    select: {
+      id: true,
+      reference: true,
+      title: true,
+      decisionDate: true,
+      status: true,
+    },
+  })
 }
 
 /* -------------------------------- Lectures & Écritures transactionnelles ---- */
