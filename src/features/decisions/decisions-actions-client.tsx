@@ -205,7 +205,12 @@ function DecisionsActions({
 
   const list = useApiQuery(listAllActions, revision)
   const board = useApiQuery(getActionKanban, revision)
-  const decisionQuery = useApiQuery(listActionDecisions)
+  const loadDecisions = useCallback(
+    (signal: AbortSignal) =>
+      listActionDecisions(signal, user.role === "member"),
+    [user.role]
+  )
+  const decisionQuery = useApiQuery(loadDecisions)
   const loadMembers = useCallback(
     (signal: AbortSignal) =>
       form ? listActionAssignees(signal) : Promise.resolve([]),

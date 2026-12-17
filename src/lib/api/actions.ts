@@ -50,11 +50,17 @@ export const listAllActions = (signal: AbortSignal) =>
 export const listActionAssignees = (signal: AbortSignal) =>
   loadAllPages((page) => listMembers({ page, pageSize: 100 }, signal))
 
-export const listActionDecisions = (signal: AbortSignal) =>
+export const listActionDecisions = (
+  signal: AbortSignal,
+  adoptedOnly: boolean
+) =>
   loadAllPages((page) =>
-    apiPageRequest<DecisionDto>(`/decisions?page=${page}&pageSize=100`, {
-      signal,
-    })
+    apiPageRequest<DecisionDto>(
+      `/decisions?page=${page}&pageSize=100${adoptedOnly ? "&status=ADOPTED" : ""}`,
+      {
+        signal,
+      }
+    )
   )
 
 export const getActionKanban = (signal: AbortSignal) =>
