@@ -5,11 +5,12 @@ Configure Prisma Client when instantiating.
 ## Basic Instantiation
 
 ```typescript
-import { PrismaClient } from '../generated/client'
-import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaPg } from "@prisma/adapter-pg"
+
+import { PrismaClient } from "../generated/client"
 
 const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL
+  connectionString: process.env.DATABASE_URL,
 })
 
 const prisma = new PrismaClient({ adapter })
@@ -22,10 +23,10 @@ const prisma = new PrismaClient({ adapter })
 Driver adapter instance:
 
 ```typescript
-import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaPg } from "@prisma/adapter-pg"
 
 const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL
+  connectionString: process.env.DATABASE_URL,
 })
 
 const prisma = new PrismaClient({ adapter })
@@ -34,10 +35,10 @@ const prisma = new PrismaClient({ adapter })
 ### accelerateUrl (For Accelerate users)
 
 ```typescript
-import { withAccelerate } from '@prisma/extension-accelerate'
+import { withAccelerate } from "@prisma/extension-accelerate"
 
 const prisma = new PrismaClient({
-  accelerateUrl: process.env.DATABASE_URL,  // prisma:// URL
+  accelerateUrl: process.env.DATABASE_URL, // prisma:// URL
 }).$extends(withAccelerate())
 ```
 
@@ -48,18 +49,18 @@ Configure logging:
 ```typescript
 const prisma = new PrismaClient({
   adapter,
-  log: ['query', 'info', 'warn', 'error'],
+  log: ["query", "info", "warn", "error"],
 })
 ```
 
 #### Log levels
 
-| Level | Description |
-|-------|-------------|
-| `query` | All SQL queries |
-| `info` | Informational messages |
-| `warn` | Warnings |
-| `error` | Errors |
+| Level   | Description            |
+| ------- | ---------------------- |
+| `query` | All SQL queries        |
+| `info`  | Informational messages |
+| `warn`  | Warnings               |
+| `error` | Errors                 |
 
 #### Log to events
 
@@ -67,14 +68,14 @@ const prisma = new PrismaClient({
 const prisma = new PrismaClient({
   adapter,
   log: [
-    { level: 'query', emit: 'event' },
-    { level: 'error', emit: 'stdout' },
+    { level: "query", emit: "event" },
+    { level: "error", emit: "stdout" },
   ],
 })
 
-prisma.$on('query', (e) => {
-  console.log('Query:', e.query)
-  console.log('Duration:', e.duration, 'ms')
+prisma.$on("query", (e) => {
+  console.log("Query:", e.query)
+  console.log("Duration:", e.duration, "ms")
 })
 ```
 
@@ -85,7 +86,7 @@ Control error formatting:
 ```typescript
 const prisma = new PrismaClient({
   adapter,
-  errorFormat: 'pretty',  // 'pretty' | 'colorless' | 'minimal'
+  errorFormat: "pretty", // 'pretty' | 'colorless' | 'minimal'
 })
 ```
 
@@ -94,19 +95,20 @@ const prisma = new PrismaClient({
 Attach SQL commenter plugins for observability, tracing, or query insights:
 
 ```typescript
-import { PrismaClient } from '../generated/client'
-import { PrismaPg } from '@prisma/adapter-pg'
-import { prismaQueryInsights } from '@prisma/sqlcommenter-query-insights'
-import { queryTags, withQueryTags } from '@prisma/sqlcommenter-query-tags'
-import { traceContext } from '@prisma/sqlcommenter-trace-context'
+import { PrismaPg } from "@prisma/adapter-pg"
+import { prismaQueryInsights } from "@prisma/sqlcommenter-query-insights"
+import { queryTags, withQueryTags } from "@prisma/sqlcommenter-query-tags"
+import { traceContext } from "@prisma/sqlcommenter-trace-context"
+
+import { PrismaClient } from "../generated/client"
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg(process.env.DATABASE_URL!),
   comments: [prismaQueryInsights(), traceContext(), queryTags()],
 })
 
-await withQueryTags({ route: '/api/users', requestId: 'req-123' }, () =>
-  prisma.user.findMany(),
+await withQueryTags({ route: "/api/users", requestId: "req-123" }, () =>
+  prisma.user.findMany()
 )
 ```
 
@@ -120,9 +122,9 @@ Default transaction settings:
 const prisma = new PrismaClient({
   adapter,
   transactionOptions: {
-    maxWait: 5000,      // Max wait to acquire transaction (ms)
-    timeout: 10000,     // Max transaction duration (ms)
-    isolationLevel: 'Serializable',
+    maxWait: 5000, // Max wait to acquire transaction (ms)
+    timeout: 10000, // Max transaction duration (ms)
+    isolationLevel: "Serializable",
   },
 })
 ```
@@ -146,8 +148,9 @@ Prevent multiple client instances in development:
 
 ```typescript
 // lib/prisma.ts
-import { PrismaClient } from '../generated/client'
-import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaPg } from "@prisma/adapter-pg"
+
+import { PrismaClient } from "../generated/client"
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
@@ -155,14 +158,14 @@ const globalForPrisma = globalThis as unknown as {
 
 function createPrismaClient() {
   const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL!
+    connectionString: process.env.DATABASE_URL!,
   })
   return new PrismaClient({ adapter })
 }
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient()
 
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma
 }
 ```
@@ -171,12 +174,13 @@ if (process.env.NODE_ENV !== 'production') {
 
 ```typescript
 // lib/prisma.ts
-import { PrismaClient } from '@/generated/client'
-import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient } from "@/generated/client"
+import { PrismaPg } from "@prisma/adapter-pg"
 
-const createAdapter = () => new PrismaPg({
-  connectionString: process.env.DATABASE_URL!
-})
+const createAdapter = () =>
+  new PrismaPg({
+    connectionString: process.env.DATABASE_URL!,
+  })
 
 const prismaClientSingleton = () => {
   return new PrismaClient({ adapter: createAdapter() })
@@ -190,7 +194,7 @@ const prisma = globalThis.prismaGlobal ?? prismaClientSingleton()
 
 export default prisma
 
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV !== "production") {
   globalThis.prismaGlobal = prisma
 }
 ```
@@ -202,20 +206,20 @@ Listen to query events:
 ```typescript
 const prisma = new PrismaClient({
   adapter,
-  log: [{ level: 'query', emit: 'event' }],
+  log: [{ level: "query", emit: "event" }],
 })
 
-prisma.$on('query', (e) => {
-  console.log('Query:', e.query)
-  console.log('Params:', e.params)
-  console.log('Duration:', e.duration)
+prisma.$on("query", (e) => {
+  console.log("Query:", e.query)
+  console.log("Params:", e.params)
+  console.log("Duration:", e.duration)
 })
 ```
 
 ## Log Events
 
 ```typescript
-prisma.$on('info', (e) => console.log(e.message))
-prisma.$on('warn', (e) => console.warn(e.message))
-prisma.$on('error', (e) => console.error(e.message))
+prisma.$on("info", (e) => console.log(e.message))
+prisma.$on("warn", (e) => console.warn(e.message))
+prisma.$on("error", (e) => console.error(e.message))
 ```

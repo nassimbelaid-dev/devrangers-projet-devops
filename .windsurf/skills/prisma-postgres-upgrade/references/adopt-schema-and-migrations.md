@@ -16,9 +16,10 @@ tables.
 ## The first `prisma.config.ts` (step 2)
 
 ```typescript
-import "dotenv/config"; // only if the app already uses dotenv
-import { defineConfig as orm, prisma7Schema } from "@prisma/orm-postgres/config";
-import { definePrismaConfig } from "prisma/config";
+import "dotenv/config" // only if the app already uses dotenv
+
+import { defineConfig as orm, prisma7Schema } from "@prisma/orm-postgres/config"
+import { definePrismaConfig } from "prisma/config"
 
 export default definePrismaConfig({
   orm: orm({
@@ -27,7 +28,7 @@ export default definePrismaConfig({
     db: { connection: process.env["DATABASE_URL"]! },
   }),
   skills: { agents: ["claude"] }, // only the agents the repository uses
-});
+})
 ```
 
 Then run `npx prisma skills sync`. Deploying on Compute later adds a `composer` section to the same
