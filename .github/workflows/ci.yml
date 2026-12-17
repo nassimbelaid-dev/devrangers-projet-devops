@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   push:
@@ -114,7 +114,7 @@ jobs:
     # Deploy only from our full-stack implementation branch.
     if: >-
       github.event_name != 'pull_request' &&
-      github.ref == 'refs/heads/backend-cd-setup'
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/backend-cd-setup')
 
     # Prevent overlapping deployments to the full-stack service.
     concurrency:
