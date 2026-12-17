@@ -38,4 +38,4 @@
 - Tester déplacements entre colonnes concurrents, réattribution avec audit et avis, refus de suppression dans un PV signé puis archivé, et suivi d’une action sans modification de la capture.
 - Exécuter `pnpm test:backend` sur la base isolée. Livrer les DTO, payloads, codes d’erreur et droits par commande. [Base de test](../../database/TESTS_BDD.md)
 
-[Décisions](SPEC_BACKEND_DECISIONS.md) · [PV et archives](../sprint02/SPEC_BACKEND_PV_ARCHIVES.md) · [MET-18 et MET-19](../../database/REGLES_INTEGRITE.md#44-actions-de-suivi) · [Dictionnaire des actions](../../database/DICTIONNAIRE_DONNEES.md#213-actions--committeeaction)
+[Contrat HTTP et livrable Actions/Kanban](../ACTIONS_KANBAN_BACKEND.md) · [Décisions](SPEC_BACKEND_DECISIONS.md) · [PV et archives](../sprint03/SPEC_BACKEND_PV_ARCHIVES.md) · [MET-18 et MET-19](../../database/REGLES_INTEGRITE.md#44-actions-de-suivi) · [Dictionnaire des actions](../../database/DICTIONNAIRE_DONNEES.md#213-actions--committeeaction)
