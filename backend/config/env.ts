@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 /**
- * Configuration serveur de l'authentification.
+ * Configuration serveur.
  * Aucune valeur de variable n'est jamais écrite dans un message d'erreur.
  */
 const schema = z.object({
@@ -26,6 +26,7 @@ const schema = z.object({
   SCRYPT_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
   /** true uniquement derrière un reverse proxy de confiance qui renseigne X-Forwarded-For. */
   TRUST_PROXY: z.enum(["true", "false"]).default("false"),
+  FILE_STORAGE_DIR: z.string().min(1).default(".private-files"),
 })
 
 export type Env = Readonly<{
@@ -38,6 +39,7 @@ export type Env = Readonly<{
   loginWindowSeconds: number
   scryptMaxConcurrency: number
   trustProxy: boolean
+  fileStorageDir: string
 }>
 
 let cached: Env | undefined
@@ -71,6 +73,7 @@ export function getEnv(): Env {
     loginWindowSeconds: parsed.data.LOGIN_WINDOW_SECONDS,
     scryptMaxConcurrency: parsed.data.SCRYPT_MAX_CONCURRENCY,
     trustProxy: parsed.data.TRUST_PROXY === "true",
+    fileStorageDir: parsed.data.FILE_STORAGE_DIR,
   })
   return cached
 }

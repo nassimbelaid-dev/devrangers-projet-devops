@@ -7,6 +7,8 @@ import type { DbClient, Tx } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
 import type { AgendaNoticeDto, AgendaProposalDto } from "./agenda.dto"
 
+import { hasCapability } from "../auth/permissions"
+import { fileMetadataSelect, toFileMetadataDto } from "../files/files.dto"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
 
 /* -------------------------------- Sélections & Mapping ---------------------- */
@@ -35,13 +37,7 @@ const agendaProposalSelect = {
     },
   },
   attachments: {
-    select: {
-      id: true,
-      originalName: true,
-      sizeBytes: true,
-      mimeType: true,
-      uploadedAt: true,
-    },
+    select: fileMetadataSelect,
     orderBy: [{ uploadedAt: "asc" as const }, { id: "asc" as const }],
   },
 } satisfies Prisma.AgendaProposalSelect
@@ -71,13 +67,7 @@ export function toAgendaProposalDto(row: AgendaProposalRow): AgendaProposalDto {
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     sortOrder: row.sortOrder,
-    attachments: row.attachments.map((file) => ({
-      id: file.id,
-      originalName: file.originalName,
-      sizeBytes: file.sizeBytes,
-      mimeType: file.mimeType,
-      uploadedAt: file.uploadedAt.toISOString(),
-    })),
+    attachments: row.attachments.map(toFileMetadataDto),
   }
 }
 
@@ -200,21 +190,28 @@ export async function findAgendaNotices(
 export async function findVisibleAgendaProposalById(
   db: DbClient,
   actor: Actor,
-  proposalId: string,
-  canReadAllProposals: boolean
+  proposalId: string
 ): Promise<AgendaProposalDto | null> {
-  const visibilityWhere = buildVisibilityWhere(actor)
-
   const row = await db.agendaProposal.findFirst({
     where: {
       id: proposalId,
-      meeting: visibilityWhere,
-      ...(canReadAllProposals ? {} : { status: "APPROVED" }),
+      ...buildAgendaProposalVisibilityWhere(actor),
     },
     select: agendaProposalSelect,
   })
 
   return row ? toAgendaProposalDto(row) : null
+}
+
+export function buildAgendaProposalVisibilityWhere(
+  actor: Actor
+): Prisma.AgendaProposalWhereInput {
+  return {
+    meeting: buildVisibilityWhere(actor),
+    ...(hasCapability(actor.role, "agenda.readProposals")
+      ? {}
+      : { status: "APPROVED" }),
+  }
 }
 
 /* -------------------------------- Lectures transactionnelles ---------------- */
