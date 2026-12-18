@@ -1,10 +1,13 @@
 import { protectedHandler } from "@backend/http/handler"
+import { Errors } from "@backend/shared/errors"
 
 import { listBallotsQuerySchema } from "@backend/modules/deliberations/ballots.dto"
 import { listBallots } from "@backend/modules/deliberations/ballots.service"
 
-export const GET = protectedHandler({}, async ({ request, actor }) => {
-  const raw = Object.fromEntries(new URL(request.url).searchParams.entries())
+const handleGET = protectedHandler({}, async ({ request, actor }) => {
+  const params = new URL(request.url).searchParams
+  const raw = Object.fromEntries(params)
+  if (params.size !== Object.keys(raw).length) throw Errors.validation()
   const query = listBallotsQuerySchema.parse(raw)
   const result = await listBallots(actor, query)
   return {
@@ -13,3 +16,7 @@ export const GET = protectedHandler({}, async ({ request, actor }) => {
     page: result.page,
   }
 })
+
+export function GET(request: Request) {
+  return handleGET(request)
+}

@@ -43,6 +43,142 @@ const pages = [
   ["profil", "/profile"],
 ] as const
 
+test("décisions : création en séance, vote, issue publiée et relecture par le secrétaire", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const origin = new URL(page.url()).origin
+  const json = { Origin: origin }
+  const token = randomUUID().slice(0, 8)
+  const title = `Décision QA ${token}`
+  const seats = await page.request.get("/api/v1/seats?asOf=2027-02-15")
+  expect(seats.ok()).toBeTruthy()
+  const { data } = await seats.json()
+  const members = data
+    .filter((seat: { label: string }) =>
+      ["Siège 01", "Siège 02"].includes(seat.label)
+    )
+    .map((seat: { titular: { memberId: string } }) => seat.titular.memberId)
+  expect(members).toHaveLength(2)
+  const meetingRes = await page.request.post("/api/v1/meetings", {
+    headers: json,
+    data: {
+      title: `Séance Décisions QA ${token}`,
+      meetingDate: "2027-02-15",
+      startTime: "09:00",
+      endTime: "11:00",
+      location: "Salle QA",
+      memberIds: members,
+    },
+  })
+  expect(meetingRes.status()).toBe(201)
+  const { data: meeting } = await meetingRes.json()
+  const agendaRes = await page.request.post(
+    `/api/v1/meetings/${meeting.id}/agenda-proposals`,
+    { headers: json, data: { title: "Point officiel QA" } }
+  )
+  expect(agendaRes.status()).toBe(201)
+  const { data: agenda } = await agendaRes.json()
+  await signIn(page, "president", "fr", `/meetings?meeting=${meeting.id}`)
+  const write = (url: string, data?: object) =>
+    page.request.post(url, { headers: json, data })
+  expect(
+    (
+      await write(`/api/v1/agenda-proposals/${agenda.id}/review`, {
+        decision: "APPROVED",
+      })
+    ).ok()
+  ).toBeTruthy()
+  expect(
+    (await write(`/api/v1/meetings/${meeting.id}/start`)).ok()
+  ).toBeTruthy()
+  expect(
+    (
+      await page.request.patch(`/api/v1/meetings/${meeting.id}/attendance`, {
+        headers: json,
+        data: {
+          entries: meeting.participants.map((participant: { id: string }) => ({
+            participantId: participant.id,
+            attendance: true,
+          })),
+        },
+      })
+    ).ok()
+  ).toBeTruthy()
+  await page.reload()
+  await page
+    .getByRole("dialog")
+    .getByRole("link", { name: "Nouvelle décision" })
+    .click()
+  const form = page.getByRole("dialog", { name: "Nouvelle décision" })
+  await form.locator("#decision-title").fill(title)
+  await form.locator("#decision-description").fill("Délibération de recette")
+  await form.locator("#decision-agenda").click()
+  await page.getByRole("option", { name: "Point officiel QA" }).click()
+  const creation = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/meetings/${meeting.id}/decisions`) &&
+      response.request().method() === "POST"
+  )
+  await form.getByRole("button", { name: "Créer la décision" }).click()
+  const response = await creation
+  expect(response.status()).toBe(201)
+  const { data: decision } = await response.json()
+  expect(decision).toMatchObject({
+    status: "PENDING",
+    agendaProposalId: agenda.id,
+    decisionDate: "2027-02-15",
+  })
+  const detail = page.getByRole("dialog", { name: new RegExp(title) })
+  await expect(detail.getByText("En attente", { exact: true })).toBeVisible()
+  await detail.getByLabel("Seuil de quorum (%)").fill("1")
+  await detail.getByRole("button", { name: "Ouvrir le scrutin" }).click()
+  await detail.getByRole("button", { name: "Pour", exact: true }).click()
+  await expect(
+    detail.getByRole("button", { name: "Pour", exact: true })
+  ).toHaveAttribute("aria-pressed", "true")
+  page.once("dialog", (confirmation) => confirmation.accept())
+  await detail.getByRole("button", { name: "Clôturer le scrutin" }).click()
+  await expect(
+    detail.getByText("Adoptée", { exact: true }).first()
+  ).toBeVisible()
+  const persisted = await page.request.get(`/api/v1/decisions/${decision.id}`)
+  expect((await persisted.json()).data).toMatchObject({
+    status: "ADOPTED",
+    finalSource: "BALLOT",
+  })
+  await signIn(page, "secretaire", "fr", "/notifications")
+  const notice = page
+    .locator("article")
+    .filter({ hasText: `Décision adoptée : ${decision.reference}` })
+  await notice.getByRole("link", { name: "Voir la décision" }).click()
+  await expect(
+    detail.getByText("Adoptée", { exact: true }).first()
+  ).toBeVisible()
+  await expect(
+    detail.getByRole("button", { name: "Clôturer le scrutin" })
+  ).toHaveCount(0)
+  await page.reload()
+  await expect(
+    detail.getByText("Délibération de recette", { exact: true })
+  ).toBeVisible()
+
+  await detail
+    .getByRole("link", { name: "Voir dans Votes et résultats" })
+    .click()
+  await expect(page).toHaveURL(/\/fr\/votes\?ballot=[0-9a-f-]+$/)
+  await expect(
+    detail.getByText("Adoptée", { exact: true }).first()
+  ).toBeVisible()
+  await detail.getByRole("button", { name: "Fermer", exact: true }).click()
+  await page
+    .getByRole("textbox", { name: "Rechercher" })
+    .fill(decision.reference)
+  await expect(
+    page.getByRole("heading", { name: title, exact: true })
+  ).toBeVisible()
+})
+
 for (const [name, route] of pages) {
   test(`${name} : chargement et responsive`, async ({ page }, testInfo) => {
     const crashes: string[] = []

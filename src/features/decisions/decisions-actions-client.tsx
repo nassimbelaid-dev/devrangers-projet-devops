@@ -17,20 +17,18 @@ import {
   TriangleAlert,
 } from "lucide-react"
 
+import type { DecisionDto } from "@/lib/api/decisions"
 import type { LucideIcon } from "lucide-react"
-import type {
-  ActionRecord,
-  ActionStatus,
-  BoardView,
-  DecisionRecord,
-  DecisionStatus,
-} from "./types"
-import { ACTION_PRIORITIES, ACTION_STATUSES, DECISION_STATUSES } from "./types"
+import type { ActionRecord, ActionStatus, BoardView } from "./types"
+import { ACTION_PRIORITIES, ACTION_STATUSES } from "./types"
 
+import { listDecisions } from "@/lib/api/decisions"
+import { listMeetings } from "@/lib/api/meetings"
 import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
 import { useDemoCollection, useDemoData } from "@/lib/demo-store"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -58,38 +56,23 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 import { ActionForm } from "./action-form"
 import { ActionsKanban } from "./actions-kanban"
+import { decisionLabels } from "./decision-badge"
+import { DecisionDetails } from "./decision-details"
 import { DecisionForm } from "./decision-form"
+import { DecisionsTable } from "./decisions-table"
 import {
   dateToday,
   formatDate,
   isOverdue,
   moveAction,
-  nextDecisionReference,
   normalizedOrder,
 } from "./utils"
 
 const actionFilters = ["Toutes les priorités", ...ACTION_PRIORITIES] as const
-const decisionFilters = ["Toutes les décisions", ...DECISION_STATUSES] as const
-
-type ToDelete = { kind: "decision" | "action"; id: string }
-
-function decisionBadge(status: DecisionStatus, t: (source: string) => string) {
-  return (
-    <Badge
-      variant={
-        status === "Rejetée"
-          ? "destructive"
-          : status === "Adoptée"
-            ? "default"
-            : "outline"
-      }
-    >
-      {t(status)}
-    </Badge>
-  )
-}
+const decisionFilters = ["all", "PENDING", "ADOPTED", "REJECTED"] as const
 
 function actionBadge(status: ActionStatus, t: (source: string) => string) {
   return (
@@ -113,7 +96,7 @@ function StatCard({
   icon: Icon,
 }: {
   label: string
-  value: number
+  value: number | string
   icon: LucideIcon
 }) {
   return (
@@ -139,78 +122,91 @@ export function DecisionsActionsClient() {
     hasPermission(user, "actions", "create") ||
     hasPermission(user, "actions", "delete")
   const isAssignedMember = user?.role === "member" && Boolean(user.memberId)
-  const { meetings: linkedMeetings, members: linkedMembers } = useDemoData()
-  const canCreateDecision =
-    hasPermission(user, "decisions", "create") &&
-    linkedMeetings.some((meeting) => meeting.status === "En cours")
+  const { decisions: demoDecisions, members: linkedMembers } = useDemoData()
+  const meetingId = searchParams.get("meeting") ?? undefined
+  const detailDecisionId = searchParams.get("decision")
+  const newDecision = searchParams.get("newDecision") === "1"
+  const canCreateDecision = hasPermission(user, "decisions", "create")
+  const [revision, setRevision] = useState(0)
+  const loadAdopted = useCallback(
+    (signal: AbortSignal) =>
+      listDecisions({ status: "ADOPTED", pageSize: 1 }, signal),
+    []
+  )
+  const loadLive = useCallback(
+    (signal: AbortSignal) =>
+      canCreateDecision
+        ? listMeetings({ status: "IN_PROGRESS", pageSize: 1 }, signal)
+        : Promise.resolve(null),
+    [canCreateDecision]
+  )
+  const adopted = useApiQuery(loadAdopted, revision)
+  const inProgress = useApiQuery(loadLive)
+  const hasLiveMeeting =
+    inProgress.status === "ready" && Boolean(inProgress.data?.page.total)
+
+  function setDecisionLocation(id?: string, create = false) {
+    const url = new URL(window.location.href)
+    url.searchParams.delete("action")
+    if (id) url.searchParams.set("decision", id)
+    else url.searchParams.delete("decision")
+    if (create) url.searchParams.set("newDecision", "1")
+    else url.searchParams.delete("newDecision")
+    window.history.replaceState(null, "", url)
+  }
+
+  function refreshDecisions() {
+    setRevision((value) => value + 1)
+  }
+
   const memberLabel = useCallback(
     (id: string) =>
       linkedMembers.find((member) => member.id === id)?.name ??
       "Membre inconnu",
     [linkedMembers]
   )
-  const meetingLabel = useCallback(
-    (id: string) =>
-      linkedMeetings.find((meeting) => meeting.id === id)?.title ??
-      "Réunion inconnue",
-    [linkedMeetings]
-  )
-  const [decisions, setDecisions] = useDemoCollection("decisions")
   const [actions, setActions] = useDemoCollection("actions")
   const [operationIssue, setOperationIssue] = useState("")
-  const [view, setView] = useState<BoardView>("kanban")
+  const [tab, setView] = useState<BoardView>("kanban")
+  const view =
+    meetingId ||
+    detailDecisionId ||
+    newDecision ||
+    searchParams.get("view") === "decisions"
+      ? "decisions"
+      : tab
   const [search, setSearch] = useState("")
   const [priorityFilter, setPriorityFilter] = useState<
     (typeof actionFilters)[number]
   >("Toutes les priorités")
-  const [decisionFilter, setDecisionFilter] = useState<
-    (typeof decisionFilters)[number]
-  >("Toutes les décisions")
+  const [decisionFilter, setDecisionFilter] =
+    useState<(typeof decisionFilters)[number]>("all")
   const [actionFormOpen, setActionFormOpen] = useState(false)
-  const [decisionFormOpen, setDecisionFormOpen] = useState(false)
-  const [decisionFormVersion, setDecisionFormVersion] = useState(0)
   const [editingAction, setEditingAction] = useState<ActionRecord | null>(null)
   const [actionFormVersion, setActionFormVersion] = useState(0)
   const [defaultActionStatus, setDefaultActionStatus] =
     useState<ActionStatus>("À faire")
-  const [defaultDecisionId, setDefaultDecisionId] = useState("")
-  const [detailDecisionId, setDetailDecisionId] = useState<string | null>(null)
   const [detailActionId, setDetailActionId] = useState<string | null>(null)
-  const [toDelete, setToDelete] = useState<ToDelete | null>(null)
+  const [toDelete, setToDelete] = useState<string | null>(null)
 
   const today = dateToday()
-  const selectedDecision =
-    decisions.find((item) => item.id === detailDecisionId) ?? null
   const selectedAction =
     actions.find((item) => item.id === detailActionId) ?? null
-  const deleteDecision =
-    toDelete?.kind === "decision"
-      ? decisions.find((item) => item.id === toDelete.id)
-      : undefined
-  const deleteAction =
-    toDelete?.kind === "action"
-      ? actions.find((item) => item.id === toDelete.id)
-      : undefined
-  const dependentActionCount = deleteDecision
-    ? actions.filter((item) => item.decisionId === deleteDecision.id).length
-    : 0
+  const deleteAction = actions.find((item) => item.id === toDelete)
 
   useEffect(() => {
     const actionId = searchParams.get("action")
-    const decisionId = searchParams.get("decision")
-    if (actionId && actions.some((item) => item.id === actionId))
+    if (
+      actionId &&
+      actions.some(
+        (item) =>
+          item.id === actionId &&
+          (!isAssignedMember || item.assigneeId === user?.memberId)
+      )
+    ) {
       setDetailActionId(actionId)
-    else if (
-      decisionId &&
-      decisions.some((item) => item.id === decisionId) &&
-      (!isAssignedMember ||
-        actions.some(
-          (item) =>
-            item.decisionId === decisionId && item.assigneeId === user?.memberId
-        ))
-    )
-      setDetailDecisionId(decisionId)
-  }, [searchParams, actions, decisions, isAssignedMember, user?.memberId])
+    }
+  }, [searchParams, actions, isAssignedMember, user?.memberId])
 
   const roleActions = useMemo(
     () =>
@@ -222,7 +218,7 @@ export function DecisionsActionsClient() {
   const filteredActions = useMemo(() => {
     const query = search.toLocaleLowerCase("fr").trim()
     return roleActions.filter((action) => {
-      const related = decisions.find(
+      const related = demoDecisions.find(
         (decision) => decision.id === action.decisionId
       )
       const haystack =
@@ -235,26 +231,7 @@ export function DecisionsActionsClient() {
           action.priority === priorityFilter)
       )
     })
-  }, [roleActions, decisions, search, priorityFilter, memberLabel])
-
-  const filteredDecisions = useMemo(() => {
-    const query = search.toLocaleLowerCase("fr").trim()
-    return decisions
-      .filter((decision) => {
-        if (user?.role === "member" && decision.status !== "Adoptée")
-          return false
-        const haystack =
-          `${decision.reference} ${decision.title} ${decision.description} ${meetingLabel(decision.meetingId)}`.toLocaleLowerCase(
-            "fr"
-          )
-        return (
-          (!query || haystack.includes(query)) &&
-          (decisionFilter === "Toutes les décisions" ||
-            decision.status === decisionFilter)
-        )
-      })
-      .sort((a, b) => b.date.localeCompare(a.date))
-  }, [decisions, search, decisionFilter, meetingLabel, user?.role])
+  }, [roleActions, demoDecisions, search, priorityFilter, memberLabel])
 
   const ongoing = actions.filter(
     (action) => action.status === "En cours"
@@ -266,48 +243,14 @@ export function DecisionsActionsClient() {
 
   function openActionForm(
     item: ActionRecord | null = null,
-    status: ActionStatus = "À faire",
-    decisionId = ""
+    status: ActionStatus = "À faire"
   ) {
     if (!canManageActions) return
-    setDetailDecisionId(null)
     setDetailActionId(null)
     setEditingAction(item)
     setDefaultActionStatus(status)
-    setDefaultDecisionId(decisionId)
     setActionFormVersion((n) => n + 1)
     setActionFormOpen(true)
-  }
-
-  function openDecisionForm() {
-    if (!canCreateDecision) return
-    setDecisionFormVersion((version) => version + 1)
-    setDecisionFormOpen(true)
-  }
-
-  function saveDecision(item: DecisionRecord): string | null {
-    if (!canCreateDecision)
-      return t("Votre rôle ne permet pas de créer une décision.")
-    if (
-      item.status !== "En attente" ||
-      !linkedMeetings.some(
-        (meeting) =>
-          meeting.id === item.meetingId && meeting.status === "En cours"
-      )
-    )
-      return t(
-        "Une décision doit être liée à une réunion en cours et rester en attente."
-      )
-    if (
-      decisions.some(
-        (decision) =>
-          decision.reference.trim().toLocaleLowerCase() ===
-          item.reference.trim().toLocaleLowerCase()
-      )
-    )
-      return t("Cette référence de décision existe déjà.")
-    const issue = setDecisions((current) => [...current, item])
-    return issue ? t(issue) : null
   }
 
   function saveAction(item: ActionRecord) {
@@ -331,24 +274,11 @@ export function DecisionsActionsClient() {
 
   function confirmDelete() {
     if (!canManageActions || !toDelete) return
-    if (toDelete.kind === "decision") {
-      if (actions.some((action) => action.decisionId === toDelete.id)) return
-      setDecisions((current) =>
-        current.filter((item) => item.id !== toDelete.id)
-      )
-      setDetailDecisionId(null)
-    } else {
-      const issue = setActions((current) =>
-        normalizedOrder(current.filter((item) => item.id !== toDelete.id))
-      )
-      if (issue) {
-        setOperationIssue(t(issue))
-        setToDelete(null)
-        return
-      }
-      setOperationIssue("")
-      setDetailActionId(null)
-    }
+    const issue = setActions((current) =>
+      normalizedOrder(current.filter((item) => item.id !== toDelete))
+    )
+    setOperationIssue(issue ? t(issue) : "")
+    if (!issue) setDetailActionId(null)
     setToDelete(null)
   }
 
@@ -356,7 +286,13 @@ export function DecisionsActionsClient() {
     setView(next)
     setSearch("")
     setPriorityFilter("Toutes les priorités")
-    setDecisionFilter("Toutes les décisions")
+    setDecisionFilter("all")
+    const url = new URL(window.location.href)
+    url.searchParams.delete("meeting")
+    url.searchParams.delete("decision")
+    url.searchParams.delete("newDecision")
+    url.searchParams.delete("view")
+    window.history.replaceState(null, "", url)
   }
 
   function updateAssignedActionStatus(id: string, status: ActionStatus) {
@@ -383,18 +319,22 @@ export function DecisionsActionsClient() {
             {t("Décisions et suivi des actions")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t(
-              "Consultez les décisions adoptées et suivez les responsabilités et les échéances sur un tableau Kanban."
-            )}
+            {t("Consultez les décisions du comité et suivez les actions.")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canCreateDecision && (
-            <Button variant="outline" onClick={openDecisionForm}>
+          {canCreateDecision && hasLiveMeeting && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setView("decisions")
+                setDecisionLocation(undefined, true)
+              }}
+            >
               <Plus className="mr-2 size-4" /> {t("Nouvelle décision")}
             </Button>
           )}
-          {canManageActions && (
+          {canManageActions && view !== "decisions" && (
             <Button onClick={() => openActionForm()}>
               <Plus className="mr-2 size-4" /> {t("Nouvelle action")}
             </Button>
@@ -402,29 +342,44 @@ export function DecisionsActionsClient() {
         </div>
       </div>
 
+      {view !== "decisions" && (
+        <p className="text-sm text-muted-foreground">
+          {t("Actions de suivi de démonstration")}
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label={t("Décisions adoptées")}
-          value={decisions.filter((item) => item.status === "Adoptée").length}
+          value={adopted.status === "ready" ? adopted.data.page.total : "—"}
           icon={ClipboardCheck}
         />
-        <StatCard
-          label={t("Actions en cours")}
-          value={ongoing}
-          icon={CalendarClock}
-        />
-        <StatCard
-          label={t("Actions terminées")}
-          value={completed}
-          icon={CheckCircle2}
-        />
-        <StatCard
-          label={t("Actions en retard")}
-          value={overdue}
-          icon={TriangleAlert}
-        />
+        {view !== "decisions" && (
+          <>
+            <StatCard
+              label={t("Actions en cours")}
+              value={ongoing}
+              icon={CalendarClock}
+            />
+            <StatCard
+              label={t("Actions terminées")}
+              value={completed}
+              icon={CheckCircle2}
+            />
+            <StatCard
+              label={t("Actions en retard")}
+              value={overdue}
+              icon={TriangleAlert}
+            />
+          </>
+        )}
       </div>
 
+      {adopted.status === "error" && (
+        <ApiFeedback error={adopted.error} retry={adopted.retry} />
+      )}
+      {inProgress.status === "error" && (
+        <ApiFeedback error={inProgress.error} retry={inProgress.retry} />
+      )}
       <Card>
         <div className="flex flex-col justify-between gap-3 border-b p-4 lg:flex-row lg:items-center">
           <div className="flex flex-wrap gap-2">
@@ -463,6 +418,7 @@ export function DecisionsActionsClient() {
                     : "Chercher une action..."
                 )}
                 aria-label={t("Rechercher")}
+                maxLength={view === "decisions" ? 200 : undefined}
               />
             </div>
             {view === "decisions" ? (
@@ -478,7 +434,11 @@ export function DecisionsActionsClient() {
                 <SelectContent>
                   {decisionFilters.map((status) => (
                     <SelectItem key={status} value={status}>
-                      {t(status)}
+                      {t(
+                        status === "all"
+                          ? "Toutes les décisions"
+                          : decisionLabels[status]
+                      )}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -509,7 +469,7 @@ export function DecisionsActionsClient() {
           <div className="p-3">
             <ActionsKanban
               actions={filteredActions}
-              decisions={decisions}
+              decisions={demoDecisions}
               onMove={(id, status, beforeId) => {
                 if (canManageActions)
                   setActions((current) =>
@@ -554,7 +514,7 @@ export function DecisionsActionsClient() {
                   </TableRow>
                 ) : (
                   filteredActions.map((action) => {
-                    const linked = decisions.find(
+                    const linked = demoDecisions.find(
                       (decision) => decision.id === action.decisionId
                     )
                     return (
@@ -635,12 +595,7 @@ export function DecisionsActionsClient() {
                                   size="icon"
                                   variant="ghost"
                                   aria-label={t("Supprimer l'action")}
-                                  onClick={() =>
-                                    setToDelete({
-                                      kind: "action",
-                                      id: action.id,
-                                    })
-                                  }
+                                  onClick={() => setToDelete(action.id)}
                                 >
                                   <Trash2 className="size-4" />
                                 </Button>
@@ -664,76 +619,31 @@ export function DecisionsActionsClient() {
         )}
 
         {view === "decisions" && (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("Référence")}</TableHead>
-                  <TableHead>{t("Décision")}</TableHead>
-                  <TableHead>{t("Réunion")}</TableHead>
-                  <TableHead>{t("Date")}</TableHead>
-                  <TableHead>{t("Actions liées")}</TableHead>
-                  <TableHead>{t("Statut")}</TableHead>
-                  <TableHead className="text-right">{t("Actions")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredDecisions.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="py-12 text-center text-muted-foreground"
-                    >
-                      {t("Aucune décision trouvée.")}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredDecisions.map((decision) => (
-                    <TableRow key={decision.id}>
-                      <TableCell className="whitespace-nowrap font-mono text-xs">
-                        {decision.reference}
-                      </TableCell>
-                      <TableCell className="min-w-56 font-medium">
-                        {decision.title}
-                      </TableCell>
-                      <TableCell className="min-w-40 text-sm">
-                        {meetingLabel(decision.meetingId)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {formatDate(decision.date)}
-                      </TableCell>
-                      <TableCell>
-                        {
-                          actions.filter(
-                            (action) => action.decisionId === decision.id
-                          ).length
-                        }
-                      </TableCell>
-                      <TableCell>{decisionBadge(decision.status, t)}</TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={t("Voir la décision")}
-                            onClick={() => setDetailDecisionId(decision.id)}
-                          >
-                            <Eye className="size-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-            <p className="p-4 text-xs text-muted-foreground">
-              {t("{count} décision(s) affichée(s) sur {total}.", {
-                count: filteredDecisions.length,
-                total: decisions.length,
-              })}
-            </p>
-          </div>
+          <>
+            {meetingId && (
+              <div className="border-b p-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => changeTab("decisions")}
+                >
+                  {t("Toutes les réunions")}
+                </Button>
+              </div>
+            )}
+            <DecisionsTable
+              key={JSON.stringify([meetingId, decisionFilter, search])}
+              meetingId={meetingId}
+              status={decisionFilter === "all" ? undefined : decisionFilter}
+              search={search}
+              revision={revision}
+              view={(id) => {
+                setView("decisions")
+                setDecisionLocation(id)
+              }}
+            />
+          </>
         )}
       </Card>
 
@@ -742,113 +652,38 @@ export function DecisionsActionsClient() {
           key={actionFormVersion}
           open={actionFormOpen}
           initial={editingAction}
-          decisions={decisions}
+          decisions={demoDecisions}
+          defaultDecisionId=""
           defaultStatus={defaultActionStatus}
-          defaultDecisionId={defaultDecisionId}
           onOpenChange={setActionFormOpen}
           onSave={saveAction}
         />
       )}
 
-      {decisionFormOpen && (
+      {newDecision && canCreateDecision && (
         <DecisionForm
-          key={decisionFormVersion}
-          open={decisionFormOpen}
-          initial={null}
-          reference={nextDecisionReference(decisions)}
-          onOpenChange={setDecisionFormOpen}
-          onSave={saveDecision}
+          initialMeetingId={meetingId}
+          close={() => setDecisionLocation()}
+          saved={(decision: DecisionDto) => {
+            setView("decisions")
+            setDecisionFilter("all")
+            setSearch("")
+            refreshDecisions()
+            setDecisionLocation(decision.id)
+          }}
         />
       )}
-
-      <Dialog
-        open={Boolean(selectedDecision)}
-        onOpenChange={(open) => {
-          if (!open) setDetailDecisionId(null)
-        }}
-      >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>
-              {selectedDecision?.reference} — {selectedDecision?.title}
-            </DialogTitle>
-            <DialogDescription>
-              {t("Détails de la décision et actions de suivi associées.")}
-            </DialogDescription>
-          </DialogHeader>
-          {selectedDecision && (
-            <div className="space-y-4 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                {decisionBadge(selectedDecision.status, t)}
-                <span className="text-muted-foreground">
-                  {formatDate(selectedDecision.date)}
-                </span>
-              </div>
-              <div>
-                <p className="font-medium">{t("Réunion associée")}</p>
-                <p className="mt-1 text-muted-foreground">
-                  {meetingLabel(selectedDecision.meetingId)}
-                </p>
-              </div>
-              <div>
-                <p className="font-medium">{t("Description")}</p>
-                <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
-                  {selectedDecision.description || t("Aucune description.")}
-                </p>
-              </div>
-              <div className="space-y-2 border-t pt-4">
-                <p className="font-medium">
-                  {t("Actions de suivi")} (
-                  {
-                    actions.filter(
-                      (item) => item.decisionId === selectedDecision.id
-                    ).length
-                  }
-                  )
-                </p>
-                {actions.filter(
-                  (item) => item.decisionId === selectedDecision.id
-                ).length === 0 && (
-                  <p className="text-muted-foreground">
-                    {t("Aucune action associée.")}
-                  </p>
-                )}
-                {actions
-                  .filter((item) => item.decisionId === selectedDecision.id)
-                  .map((action) => (
-                    <div
-                      key={action.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border p-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium">{action.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {memberLabel(action.assigneeId)} ·{" "}
-                          {formatDate(action.dueDate)}
-                        </p>
-                      </div>
-                      {actionBadge(action.status, t)}
-                    </div>
-                  ))}
-              </div>
-            </div>
-          )}
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setDetailDecisionId(null)}>
-              {t("Fermer")}
-            </Button>
-            {canManageActions && selectedDecision?.status === "Adoptée" && (
-              <Button
-                onClick={() =>
-                  openActionForm(null, "À faire", selectedDecision.id)
-                }
-              >
-                <Plus className="mr-2 size-4" /> {t("Ajouter une action")}
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {detailDecisionId && (
+        <DecisionDetails
+          id={detailDecisionId}
+          revision={revision}
+          onChanged={refreshDecisions}
+          close={() => {
+            setView("decisions")
+            setDecisionLocation()
+          }}
+        />
+      )}
 
       <Dialog
         open={Boolean(selectedAction)}
@@ -900,7 +735,7 @@ export function DecisionsActionsClient() {
               <div>
                 <p className="font-medium">{t("Décision rattachée")}</p>
                 <p className="mt-1 text-muted-foreground">
-                  {decisions.find(
+                  {demoDecisions.find(
                     (item) => item.id === selectedAction.decisionId
                   )?.reference ?? t("Aucune")}
                 </p>
@@ -957,30 +792,18 @@ export function DecisionsActionsClient() {
           <DialogHeader>
             <DialogTitle>{t("Confirmer la suppression ?")}</DialogTitle>
             <DialogDescription>
-              {deleteDecision
-                ? t("Supprimer la décision {reference} ?", {
-                    reference: deleteDecision.reference,
+              {deleteAction
+                ? t("Supprimer l'action « {title} » ?", {
+                    title: deleteAction.title,
                   })
-                : deleteAction
-                  ? t("Supprimer l'action « {title} » ?", {
-                      title: deleteAction.title,
-                    })
-                  : ""}
-              {dependentActionCount > 0 &&
-                ` ${t("Cette décision comporte {count} action(s) liée(s). Dissocie ou supprime-les avant de supprimer cette décision.", { count: dependentActionCount })}`}
-              {dependentActionCount === 0 &&
-                ` ${t("L'opération est uniquement locale et peut être annulée en rechargeant la page.")}`}
+                : ""}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setToDelete(null)}>
               {t("Annuler")}
             </Button>
-            <Button
-              variant="destructive"
-              disabled={dependentActionCount > 0}
-              onClick={confirmDelete}
-            >
+            <Button variant="destructive" onClick={confirmDelete}>
               {t("Supprimer")}
             </Button>
           </DialogFooter>

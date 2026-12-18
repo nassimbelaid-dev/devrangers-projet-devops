@@ -12,11 +12,13 @@ import { prisma } from "@/lib/prisma"
 
 import { runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
+import { revalidateActor } from "../auth/auth.service"
 import { requireCapability } from "../auth/permissions"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
 import {
   allocateNextDecisionReference,
   findAgendaProposalForDecision,
+  findDecisionNotices,
   findMeetingForDecisionLock,
   findVisibleAdoptedDecisionForAction,
   findVisibleDecisionById,
@@ -62,26 +64,14 @@ function isReferenceUniqueConflict(error: unknown): boolean {
 /* -------------------------------- Lectures ---------------------------------- */
 
 export async function listDecisions(actor: Actor, query: ListDecisionsQuery) {
-  if (query.meetingId) {
-    const visibilityWhere = buildVisibilityWhere(actor)
-    const meeting = await prisma.meeting.findFirst({
-      where: {
-        AND: [{ id: query.meetingId }, visibilityWhere],
-      },
-      select: { id: true },
-    })
-    if (!meeting) {
-      throw Errors.notFound("Réunion introuvable")
-    }
-  }
-
-  const { total, rows } = await findVisibleDecisions(prisma, actor, {
-    meetingId: query.meetingId,
-    status: query.status,
-    q: query.q,
-    page: query.page,
-    pageSize: query.pageSize,
-  })
+  const { total, rows } = await prisma.$transaction(
+    async (tx) => {
+      if (query.meetingId)
+        await assertMeetingAccessibleInTx(tx, actor, query.meetingId)
+      return findVisibleDecisions(tx, actor, query)
+    },
+    { isolationLevel: "RepeatableRead" }
+  )
 
   return {
     data: rows,
@@ -91,6 +81,16 @@ export async function listDecisions(actor: Actor, query: ListDecisionsQuery) {
       total,
     },
   }
+}
+
+export function listDecisionNotices(actor: Actor, page: number) {
+  requireCapability(actor, "notifications.self")
+  return prisma.$transaction(
+    (tx) => findDecisionNotices(tx, actor.accountId, page),
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  )
 }
 
 export async function getDecision(
@@ -133,7 +133,9 @@ export async function createDecision(
   requireCapability(actor, "decisions.manage")
 
   return runInCommitteeTransaction(async (tx) => {
-    await assertMeetingAccessibleInTx(tx, actor, meetingId)
+    const freshActor = await revalidateActor(tx, actor)
+    requireCapability(freshActor, "decisions.manage")
+    await assertMeetingAccessibleInTx(tx, freshActor, meetingId)
 
     const meeting = await findMeetingForDecisionLock(tx, meetingId)
     if (!meeting) {
@@ -156,7 +158,7 @@ export async function createDecision(
       }
 
       if (proposal.meetingId !== meetingId) {
-        const visibilityWhere = buildVisibilityWhere(actor)
+        const visibilityWhere = buildVisibilityWhere(freshActor)
         const proposalMeetingVisible = await tx.meeting.findFirst({
           where: {
             AND: [{ id: proposal.meetingId }, visibilityWhere],
@@ -171,6 +173,13 @@ export async function createDecision(
           422,
           "DECISION_AGENDA_MISMATCH",
           "Le point d'ordre du jour sélectionné n'appartient pas à cette réunion"
+        )
+      }
+      if (proposal.status !== "APPROVED") {
+        throw new AppError(
+          422,
+          "DECISION_AGENDA_NOT_APPROVED",
+          "Le point d'ordre du jour doit être validé."
         )
       }
     }
@@ -200,7 +209,7 @@ export async function createDecision(
     }
 
     await insertDecisionAuditEvent(tx, {
-      actorAccountId: actor.accountId,
+      actorAccountId: freshActor.accountId,
       operation: "DECISION_CREATED",
       entityId: created.id,
       details: {

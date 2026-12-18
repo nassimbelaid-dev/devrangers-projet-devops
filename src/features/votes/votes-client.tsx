@@ -1,36 +1,22 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { useSearchParams } from "next/navigation"
-import { committeeSeats } from "@/features/members/mock-data"
+import { useCallback, useDeferredValue, useState } from "react"
+import Link from "next/link"
+import { useParams, useSearchParams } from "next/navigation"
+import { DecisionDetails } from "@/features/decisions/decision-details"
 import { useUiText } from "@/features/ui-text"
-import {
-  CalendarDays,
-  LockKeyhole,
-  LockOpen,
-  Plus,
-  RotateCcw,
-  Search,
-  Vote,
-} from "lucide-react"
+import { Plus, Search, Vote } from "lucide-react"
 
-import type { DecisionRecord } from "@/features/decisions/types"
-import type { BallotSession, VoteChoice } from "./types"
+import type { BallotSummaryDto } from "@/lib/api/ballots"
 
-import { hasPermission } from "@/lib/auth/permissions"
+import { getBallot, listBallots } from "@/lib/api/ballots"
+import { hasCapability } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
-import { useDemoCollection, useDemoData } from "@/lib/demo-store"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -39,539 +25,202 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { BallotPanel } from "./ballot-panel"
-import { CreateBallotDialog } from "./create-ballot-dialog"
-import { ResultsPanel } from "./results-panel"
-import { calculateBallot, seatRepresentations } from "./utils"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 
-const readableDate = (date: string) =>
-  date
-    ? new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : "Date non définie"
+const stateLabels = { OPEN: "Ouvert", CLOSED: "Clôturé" } as const
+const outcomeLabels = {
+  ADOPTED: "Adoptée",
+  REJECTED: "Rejetée",
+  QUORUM_NOT_REACHED: "Quorum non atteint",
+} as const
 
 export function VotesClient() {
-  const searchParams = useSearchParams()
   const t = useUiText()
+  const { lang } = useParams<{ lang: string }>()
   const { user } = useAuth()
-  const canVote =
-    hasPermission(user, "votes", "vote") && Boolean(user?.memberId)
-  const canManageBallot = hasPermission(user, "votes", "approve")
-  const { meetings, members, decisions } = useDemoData()
-  const decisionById = useCallback(
-    (id: string): DecisionRecord | undefined =>
-      decisions.find((item) => item.id === id),
-    [decisions]
-  )
-  const meetingById = (id: string) => meetings.find((item) => item.id === id)
-  const meetingDateFor = (decisionId: string) =>
-    meetingById(decisionById(decisionId)?.meetingId ?? "")?.date ?? ""
-  const [ballots, setBallots] = useDemoCollection("ballots")
-  const [selectedId, setSelectedId] = useState("")
+  const params = useSearchParams()
+  const ballotId = params.get("ballot")
+  const [page, setPage] = useState(1)
+  const [state, setState] = useState<BallotSummaryDto["state"] | "all">("all")
   const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState("all")
-  const [createOpen, setCreateOpen] = useState(false)
-  const [closeOpen, setCloseOpen] = useState(false)
-  const [tab, setTab] = useState("vote")
-
-  const selected = ballots.find((item) => item.id === selectedId) ?? ballots[0]
-  const decision = selected ? decisionById(selected.decisionId) : undefined
-  const meeting = decision ? meetingById(decision.meetingId) : undefined
-  const summary = selected
-    ? calculateBallot(selected, members, committeeSeats, meeting?.date ?? "")
-    : null
-
-  const availableDecisions = decisions.filter(
-    (item) =>
-      item.status === "En attente" &&
-      meetingById(item.meetingId)?.status === "En cours" &&
-      !ballots.some((ballot) => ballot.decisionId === item.id)
+  const [revision, setRevision] = useState(0)
+  const q = useDeferredValue(search.trim())
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      listBallots(
+        { state: state === "all" ? undefined : state, q, page },
+        signal
+      ),
+    [state, q, page]
   )
-  const visible = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("fr")
-    return ballots.filter((ballot) => {
-      if (filter !== "all" && ballot.state !== filter) return false
-      const linked = decisionById(ballot.decisionId)
-      const haystack =
-        `${linked?.reference ?? ""} ${linked?.title ?? ""}`.toLocaleLowerCase(
-          "fr"
-        )
-      return !query || haystack.includes(query)
-    })
-  }, [ballots, search, filter, decisionById])
+  const loadBallot = useCallback(
+    (signal: AbortSignal) =>
+      ballotId ? getBallot(ballotId, signal) : Promise.resolve(null),
+    [ballotId]
+  )
+  const query = useApiQuery(load, revision)
+  const selected = useApiQuery(loadBallot, revision)
 
-  const adoptedCount = ballots.filter(
-    (ballot) =>
-      calculateBallot(
-        ballot,
-        members,
-        committeeSeats,
-        meetingDateFor(ballot.decisionId)
-      ).outcome === "Adoptée"
-  ).length
-  const openCount = ballots.filter((ballot) => ballot.state === "Ouvert").length
-
-  useEffect(() => {
-    const ballotId = searchParams.get("ballot")
-    if (ballotId && ballots.some((item) => item.id === ballotId)) {
-      setSelectedId(ballotId)
-      setTab("vote")
-    }
-  }, [searchParams, ballots])
-
-  function updateSelected(updater: (ballot: BallotSession) => BallotSession) {
-    if (!selected) return
-    setBallots((current) =>
-      current.map((ballot) =>
-        ballot.id === selected.id ? updater(ballot) : ballot
-      )
-    )
-  }
-
-  function changeVote(
-    seatId: string,
-    memberId: string,
-    choice: VoteChoice | null
-  ) {
-    if (!canVote || user?.memberId !== memberId) return
-    updateSelected((ballot) => {
-      if (ballot.state === "Clôturé") return ballot
-      const seats = seatRepresentations(
-        members,
-        committeeSeats,
-        meetingDateFor(ballot.decisionId),
-        ballot.presentMemberIds
-      )
-      if (
-        !seats.some(
-          (seat) => seat.seatId === seatId && seat.representativeId === memberId
-        )
-      )
-        return ballot
-      const votes = { ...ballot.votes }
-      if (choice === null) delete votes[seatId]
-      else votes[seatId] = { seatId, memberId, choice }
-      return { ...ballot, votes }
-    })
-  }
-
-  function createBallot(decisionId: string) {
-    if (!canManageBallot) return
-    if (!availableDecisions.some((item) => item.id === decisionId)) return
-    const relatedDecision = decisionById(decisionId)
-    const relatedMeeting = relatedDecision
-      ? meetingById(relatedDecision.meetingId)
-      : undefined
-    const recordedPresence =
-      relatedMeeting?.participantIds.filter(
-        (memberId) => relatedMeeting.attendance?.[memberId] === true
-      ) ?? []
-    const id = `vote-${Date.now()}`
-    const newBallot: BallotSession = {
-      id,
-      decisionId,
-      state: "Ouvert",
-      quorumPercent: 60,
-      majorityPercent: 50,
-      presentMemberIds: recordedPresence,
-      votes: {},
-    }
-    const issue = setBallots((current) => [newBallot, ...current])
-    if (issue) return
-    setSelectedId(id)
-    setSearch("")
-    setFilter("all")
-    setTab("vote")
+  function select(id?: string) {
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set("ballot", id)
+    else url.searchParams.delete("ballot")
+    window.history.replaceState(null, "", url)
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-12 pb-16 sm:space-y-14">
-      {/* Header : une seule action principale, aucune carte décorative. */}
-      <header className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
-        <div className="max-w-2xl space-y-3">
-          <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
-            <Vote aria-hidden="true" className="size-7 text-primary" />
-            {t("Votes et résultats")}
-          </h1>
-          <p className="text-sm leading-7 text-muted-foreground sm:text-base">
-            {t("Organisez les scrutins et consultez leurs résultats.")}
-          </p>
-        </div>
-        {canManageBallot && (
-          <Button onClick={() => setCreateOpen(true)} className="shrink-0">
-            <Plus className="mr-2 size-4" /> {t("Nouveau scrutin")}
+    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <Vote className="size-6" />
+          {t("Votes et résultats")}
+        </h1>
+        {hasCapability(user, "decisions.manage") && (
+          <Button asChild>
+            <Link href={`/${lang}/actions?view=decisions`}>
+              <Plus className="size-4" />
+              {t("Choisir une décision à soumettre au vote")}
+            </Link>
           </Button>
         )}
       </header>
-
-      {/* Chiffres utiles, présentés sans succession de cartes. */}
-      <section
-        aria-label={t("Aperçu des scrutins")}
-        className="grid grid-cols-3 divide-x rounded-xl border bg-card py-6 sm:py-8"
-      >
-        <SmallMetric label={t("Total")} value={ballots.length} />
-        <SmallMetric label={t("En cours")} value={openCount} />
-        <SmallMetric label={t("Adoptés")} value={adoptedCount} />
-      </section>
-
-      {/* Tous les scrutins : grille lisible qui remplace le panneau latéral serré. */}
-      <section aria-labelledby="ballots-heading" className="space-y-6">
-        <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-          <div className="space-y-2">
-            <h2
-              id="ballots-heading"
-              className="text-xl font-semibold tracking-tight"
-            >
-              {t("Scrutins")}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                "Sélectionnez une décision pour consulter ou modifier son vote."
-              )}
-            </p>
-          </div>
-          <div className="flex w-full flex-col gap-3 sm:flex-row md:w-auto">
-            <div className="relative min-w-0 sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                aria-label={t("Rechercher un scrutin")}
-                placeholder={t("Rechercher…")}
-                className="pl-9"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger
-                aria-label={t("Filtrer les scrutins")}
-                className="w-full sm:w-40"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("Tous")}</SelectItem>
-                <SelectItem value="Ouvert">{t("En cours")}</SelectItem>
-                <SelectItem value="Clôturé">{t("Clôturés")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+      <div className="flex flex-wrap gap-3">
+        <div className="relative w-full sm:max-w-sm">
+          <Search
+            className="absolute start-3 top-2.5 size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            className="ps-9"
+            aria-label={t("Rechercher")}
+            value={search}
+            maxLength={200}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+          />
         </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visible.map((ballot) => {
-            const linked = decisionById(ballot.decisionId)
-            const active = selected?.id === ballot.id
-            return (
-              <button
-                key={ballot.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setSelectedId(ballot.id)
-                  setTab("vote")
-                }}
-                className={`min-w-0 rounded-xl border bg-card p-5 text-left transition-colors hover:border-foreground/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "border-primary/60 ring-1 ring-primary/20" : ""}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium tracking-wide text-muted-foreground">
-                    {linked?.reference ?? ballot.id}
-                  </span>
-                  <Badge
-                    variant={
-                      ballot.state === "Ouvert" ? "outline" : "secondary"
-                    }
-                    className="font-normal"
-                  >
-                    {t(ballot.state)}
-                  </Badge>
-                </div>
-                <p className="mt-4 line-clamp-2 min-h-10 text-sm font-medium leading-5">
-                  {linked?.title ?? t("Décision sans titre")}
-                </p>
-                <p className="mt-4 text-xs text-muted-foreground">
-                  {readableDate(meetingDateFor(ballot.decisionId))}
-                </p>
-              </button>
-            )
-          })}
-          {visible.length === 0 && (
-            <p className="col-span-full rounded-xl border border-dashed px-6 py-12 text-center text-sm text-muted-foreground">
-              {t("Aucun scrutin ne correspond à cette recherche.")}
+        <Select
+          value={state}
+          onValueChange={(value: typeof state) => {
+            setState(value)
+            setPage(1)
+          }}
+        >
+          <SelectTrigger
+            aria-label={t("Filtrer par statut")}
+            className="w-full sm:w-48"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("Tous les scrutins")}</SelectItem>
+            <SelectItem value="OPEN">{t("Ouvert")}</SelectItem>
+            <SelectItem value="CLOSED">{t("Clôturé")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {query.status === "loading" && (
+        <p role="status" className="text-sm">
+          {t("Chargement…")}
+        </p>
+      )}
+      {query.status === "error" && (
+        <ApiFeedback error={query.error} retry={query.retry} />
+      )}
+      {query.status === "ready" && (
+        <>
+          {!query.data.data.length && (
+            <p className="text-sm text-muted-foreground">
+              {t("Aucun scrutin trouvé.")}
             </p>
           )}
-        </div>
-      </section>
-
-      {selected && summary ? (
-        <section
-          aria-labelledby="active-ballot-heading"
-          className="space-y-9 border-t pt-10 sm:pt-12"
-        >
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
-            <div className="max-w-3xl space-y-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  {t("Scrutin sélectionné")}
-                </span>
-                <Badge
-                  variant={
-                    selected.state === "Ouvert" ? "outline" : "secondary"
-                  }
-                >
-                  {t(selected.state)}
-                </Badge>
-                <span className="text-xs text-muted-foreground">
-                  {decision?.reference ?? t("Décision")}
-                </span>
-              </div>
-              <h2
-                id="active-ballot-heading"
-                className="text-2xl font-semibold leading-snug tracking-tight"
-              >
-                {decision?.title ?? t("Décision inconnue")}
-              </h2>
-              {decision?.description && (
-                <p className="max-w-2xl text-sm leading-7 text-muted-foreground">
-                  {decision.description}
-                </p>
-              )}
-              <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <CalendarDays className="size-4" />
-                {meeting?.title ?? t("Réunion inconnue")} ·{" "}
-                {readableDate(meeting?.date ?? "")}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2 lg:justify-end">
-              {canManageBallot && selected.state === "Ouvert" ? (
-                <>
+          <div className="grid gap-3 md:grid-cols-2">
+            {query.data.data.map((ballot) => (
+              <Card key={ballot.id}>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs text-muted-foreground">
+                      {ballot.decisionReference}
+                    </p>
+                    <h2 className="break-words font-medium">
+                      {ballot.decisionTitle}
+                    </h2>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant="outline">
+                        {t(stateLabels[ballot.state])}
+                      </Badge>
+                      {ballot.outcome && (
+                        <Badge variant="secondary">
+                          {t(outcomeLabels[ballot.outcome])}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
                   <Button
+                    type="button"
                     variant="outline"
-                    onClick={() =>
-                      updateSelected((ballot) => ({ ...ballot, votes: {} }))
-                    }
+                    size="sm"
+                    onClick={() => select(ballot.id)}
                   >
-                    <RotateCcw className="mr-2 size-4" />{" "}
-                    {t("Effacer les votes")}
+                    {t("Voir le scrutin")}
                   </Button>
-                  <Button onClick={() => setCloseOpen(true)}>
-                    <LockKeyhole className="mr-2 size-4" /> {t("Clôturer")}
-                  </Button>
-                </>
-              ) : canManageBallot ? (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    updateSelected((ballot) => ({ ...ballot, state: "Ouvert" }))
-                  }
-                >
-                  <LockOpen className="mr-2 size-4" /> {t("Rouvrir le scrutin")}
-                </Button>
-              ) : null}
-            </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
-
-          {/* Un seul panneau de quorum au lieu de trois cartes de chiffres. */}
-          <div className="rounded-2xl border bg-card px-6 py-7 sm:px-8 sm:py-8">
-            <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-center">
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <h3 className="text-base font-semibold">
-                    {t("Quorum de participation")}
-                  </h3>
-                  <span
-                    className={`text-xs font-medium ${summary.quorumReached ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}
-                  >
-                    {t(summary.quorumReached ? "● Atteint" : "○ Non atteint")}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {summary.representedSeatCount} / {summary.activeSeatCount}
-                  </span>{" "}
-                  {t("sièges représentés")}
-                  <span className="mx-2">·</span>
-                  {t("minimum requis :")} {summary.quorumMinSeats}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-4 lg:justify-end">
-                <div className="space-y-2 lg:text-right">
-                  <label
-                    htmlFor="quorum-percentage"
-                    className="block text-xs font-medium text-muted-foreground"
-                  >
-                    {t("Quorum requis")}
-                  </label>
-                  <Select
-                    value={String(selected.quorumPercent)}
-                    disabled={!canManageBallot || selected.state === "Clôturé"}
-                    onValueChange={(value) => {
-                      if (canManageBallot)
-                        updateSelected((ballot) => ({
-                          ...ballot,
-                          quorumPercent: Number(value),
-                        }))
-                    }}
-                  >
-                    <SelectTrigger id="quorum-percentage" className="w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="50">50 {t("% des sièges")}</SelectItem>
-                      <SelectItem value="60">60 {t("% des sièges")}</SelectItem>
-                      <SelectItem value="67">67 {t("% des sièges")}</SelectItem>
-                      <SelectItem value="75">75 {t("% des sièges")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2 lg:text-right">
-                  <label
-                    htmlFor="majority-percentage"
-                    className="block text-xs font-medium text-muted-foreground"
-                  >
-                    {t("Majorité requise")}
-                  </label>
-                  <Select
-                    value={String(selected.majorityPercent ?? 50)}
-                    disabled={!canManageBallot || selected.state === "Clôturé"}
-                    onValueChange={(value) => {
-                      if (canManageBallot)
-                        updateSelected((ballot) => ({
-                          ...ballot,
-                          majorityPercent: Number(value),
-                        }))
-                    }}
-                  >
-                    <SelectTrigger id="majority-percentage" className="w-44">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[50, 60, 67, 75].map((percent) => (
-                        <SelectItem key={percent} value={String(percent)}>
-                          {percent} {t("% des suffrages exprimés")}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-            <div
-              className="mt-7 h-2 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-label={t("Participation au quorum")}
-              aria-valuenow={summary.participationPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${summary.participationPercent}%` }}
-              />
-            </div>
-            <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-              <span>
-                {t("Participation : {percent} %", {
-                  percent: summary.participationPercent,
-                })}
-              </span>
-              <span>
-                {t("{count} vote(s) enregistré(s)", {
-                  count: summary.votesCast,
-                })}
-              </span>
-            </div>
-          </div>
-
-          <Tabs value={tab} onValueChange={setTab} className="space-y-8">
-            <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b bg-transparent p-0 sm:gap-10">
-              <TabsTrigger
-                value="vote"
-                className="rounded-none border-b-2 border-transparent bg-transparent px-0 py-4 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+          {(page > 1 || query.data.page.total > query.data.page.size) && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
               >
-                {t("Présences et votes")}
-              </TabsTrigger>
-              <TabsTrigger
-                value="resultats"
-                className="rounded-none border-b-2 border-transparent bg-transparent px-0 py-4 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-              >
-                {t("Résultats")}
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="vote" className="mt-0">
-              <BallotPanel
-                ballot={selected}
-                summary={summary}
-                members={members}
-                attendance={meeting?.attendance}
-                onVote={changeVote}
-                votingMemberId={canVote ? user?.memberId : undefined}
-              />
-            </TabsContent>
-            <TabsContent value="resultats" className="mt-0">
-              <ResultsPanel
-                ballot={selected}
-                summary={summary}
-                members={members}
-              />
-            </TabsContent>
-          </Tabs>
-        </section>
-      ) : (
-        <div className="rounded-xl border border-dashed px-8 py-16 text-center text-sm text-muted-foreground">
-          {t("Créez un scrutin pour commencer.")}
-        </div>
-      )}
-
-      {canManageBallot && (
-        <CreateBallotDialog
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          availableDecisions={availableDecisions}
-          onCreate={createBallot}
-        />
-      )}
-      {canManageBallot && (
-        <Dialog open={closeOpen} onOpenChange={setCloseOpen}>
-          <DialogContent className="gap-6 p-7 sm:max-w-lg sm:p-8">
-            <DialogHeader className="space-y-3">
-              <DialogTitle>{t("Clôturer le scrutin ?")}</DialogTitle>
-              <DialogDescription className="leading-6">
-                {t(
-                  "Le résultat sera calculé à partir des présences et des votes enregistrés. Un quorum non atteint empêchera l'adoption. Cette simulation pourra être rouverte."
-                )}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="gap-2">
-              <Button variant="outline" onClick={() => setCloseOpen(false)}>
-                {t("Annuler")}
+                {t("Précédent")}
               </Button>
               <Button
-                onClick={() => {
-                  updateSelected((ballot) => ({ ...ballot, state: "Clôturé" }))
-                  setCloseOpen(false)
-                  setTab("resultats")
-                }}
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={page * query.data.page.size >= query.data.page.total}
+                onClick={() => setPage(page + 1)}
               >
-                <LockKeyhole className="mr-2 size-4" /> {t("Clôturer")}
+                {t("Suivant")}
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </div>
+          )}
+        </>
       )}
-    </div>
-  )
-}
-
-function SmallMetric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="space-y-2 px-3 text-center sm:px-6">
-      <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
-      <p className="text-2xl font-semibold tracking-tight sm:text-3xl">
-        {value}
-      </p>
+      {ballotId && selected.status === "loading" && (
+        <p role="status" className="text-sm">
+          {t("Chargement…")}
+        </p>
+      )}
+      {ballotId && selected.status === "error" && (
+        <div className="space-y-2">
+          <ApiFeedback error={selected.error} retry={selected.retry} />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => select()}
+          >
+            {t("Fermer")}
+          </Button>
+        </div>
+      )}
+      {ballotId && selected.status === "ready" && selected.data && (
+        <DecisionDetails
+          id={selected.data.decisionId}
+          revision={revision}
+          fromVotes
+          onChanged={() => setRevision((value) => value + 1)}
+          close={() => select()}
+        />
+      )}
     </div>
   )
 }

@@ -25,6 +25,7 @@ import type { MeetingSummaryDto } from "@/lib/api/meetings"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { listDecisions } from "@/lib/api/decisions"
 import { listMeetings } from "@/lib/api/meetings"
 
 import { useApiQuery } from "@/hooks/use-api-query"
@@ -383,21 +384,44 @@ function PriorityActions({ lang }: DashboardProps) {
   )
 }
 
-function DecisionBreakdown({ lang }: DashboardProps) {
+async function loadDecisionCounts(signal: AbortSignal) {
+  const [adopted, pending, rejected] = await Promise.all(
+    (["ADOPTED", "PENDING", "REJECTED"] as const).map((status) =>
+      listDecisions({ status, pageSize: 1 }, signal)
+    )
+  )
+  return {
+    adopted: adopted.page.total,
+    pending: pending.page.total,
+    rejected: rejected.page.total,
+  }
+}
+
+function DecisionBreakdown({
+  lang,
+  dashboardDecisionCounts,
+}: DashboardProps & {
+  dashboardDecisionCounts: Awaited<ReturnType<typeof loadDecisionCounts>>
+}) {
   const t = useUiText()
-  const { dashboardDecisionTotal, dashboardDecisionCounts } = useDashboardData()
+  const dashboardDecisionTotal = Object.values(dashboardDecisionCounts).reduce(
+    (total, count) => total + count,
+    0
+  )
   const total = dashboardDecisionTotal || 1
   const adopted = (dashboardDecisionCounts.adopted / total) * 360
   const pending = adopted + (dashboardDecisionCounts.pending / total) * 360
-  const background = `conic-gradient(#10b981 0deg ${adopted}deg, #fbbf24 ${adopted}deg ${pending}deg, #fb7185 ${pending}deg 360deg)`
+  const background = dashboardDecisionTotal
+    ? `conic-gradient(#10b981 0deg ${adopted}deg, #fbbf24 ${adopted}deg ${pending}deg, #fb7185 ${pending}deg 360deg)`
+    : "var(--muted)"
 
   return (
     <Panel>
       <SectionHeading
         title={t("Décisions du comité")}
         hint={t("Bilan des décisions enregistrées")}
-        href={`/${lang}/votes`}
-        linkLabel={t("Votes")}
+        href={`/${lang}/actions?view=decisions`}
+        linkLabel={t("Décisions")}
       />
       <div className="flex flex-wrap items-center justify-center gap-7 py-2 sm:flex-nowrap">
         <div
@@ -595,9 +619,13 @@ function QuickAccess({ lang }: DashboardProps) {
 
 export function DashboardOverview({ lang }: DashboardProps) {
   const t = useUiText()
-  const { dashboardMetrics, dashboardDecisionTotal, dashboardNotifications } =
-    useDashboardData()
+  const { dashboardMetrics, dashboardNotifications } = useDashboardData()
   const upcoming = useApiQuery(loadUpcomingMeetings)
+  const decisions = useApiQuery(loadDecisionCounts)
+  const totalDecisions =
+    decisions.status === "ready"
+      ? Object.values(decisions.data).reduce((total, count) => total + count, 0)
+      : null
 
   const stats: {
     title: string
@@ -625,13 +653,14 @@ export function DashboardOverview({ lang }: DashboardProps) {
     },
     {
       title: t("Décisions adoptées"),
-      value: dashboardMetrics.adoptedDecisions,
-      description: t("Parmi {count} décisions", {
-        count: dashboardDecisionTotal,
-      }),
+      value: decisions.status === "ready" ? decisions.data.adopted : "—",
+      description:
+        totalDecisions === null
+          ? t("Décisions du comité")
+          : t("Parmi {count} décisions", { count: totalDecisions }),
       icon: CheckCircle2,
       tone: "emerald",
-      href: `/${lang}/votes`,
+      href: `/${lang}/actions?view=decisions`,
     },
     {
       title: t("Notifications non lues"),
@@ -736,7 +765,22 @@ export function DashboardOverview({ lang }: DashboardProps) {
           <PriorityActions lang={lang} />
         </div>
         <div className="lg:col-span-5">
-          <DecisionBreakdown lang={lang} />
+          {decisions.status === "ready" && (
+            <DecisionBreakdown
+              lang={lang}
+              dashboardDecisionCounts={decisions.data}
+            />
+          )}
+          {decisions.status === "loading" && (
+            <Panel>
+              <p role="status">{t("Chargement…")}</p>
+            </Panel>
+          )}
+          {decisions.status === "error" && (
+            <Panel>
+              <ApiFeedback error={decisions.error} retry={decisions.retry} />
+            </Panel>
+          )}
         </div>
       </div>
 

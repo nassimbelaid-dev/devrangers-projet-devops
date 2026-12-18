@@ -30,7 +30,13 @@ export const listBallotsQuerySchema = z
   .object({
     meetingId: uuidSchema.optional(),
     state: z.enum(["OPEN", "CLOSED"]).optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    q: z.string().trim().min(1).max(200).optional(),
+    page: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(Number.MAX_SAFE_INTEGER)
+      .default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
   })
   .strict()

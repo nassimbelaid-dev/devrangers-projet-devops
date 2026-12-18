@@ -8,7 +8,7 @@ export const DEMO_REFERENCE_DATE = `${now.getFullYear()}-${String(now.getMonth()
 
 export function useDashboardData() {
   const { user } = useAuth()
-  const { members, decisions, actions, notifications } = useDemoData()
+  const { members, actions, notifications } = useDemoData()
 
   const dashboardMembers = members
 
@@ -18,17 +18,7 @@ export function useDashboardData() {
     done: actions.filter((action) => action.status === "Terminée").length,
   }
 
-  const dashboardDecisionCounts = {
-    adopted: decisions.filter((decision) => decision.status === "Adoptée")
-      .length,
-    pending: decisions.filter((decision) => decision.status === "En attente")
-      .length,
-    rejected: decisions.filter((decision) => decision.status === "Rejetée")
-      .length,
-  }
-
   const dashboardActionTotal = actions.length
-  const dashboardDecisionTotal = decisions.length
 
   const dashboardPendingActions = [...actions]
     .filter((action) => action.status !== "Terminée")
@@ -63,7 +53,6 @@ export function useDashboardData() {
 
   const dashboardMetrics = {
     openActions: dashboardActionCounts.todo + dashboardActionCounts.inProgress,
-    adoptedDecisions: dashboardDecisionCounts.adopted,
     unreadNotifications: dashboardUnreadCount,
     activeMembers: dashboardActiveMembers,
   }
@@ -71,9 +60,7 @@ export function useDashboardData() {
   return {
     dashboardMembers,
     dashboardActionCounts,
-    dashboardDecisionCounts,
     dashboardActionTotal,
-    dashboardDecisionTotal,
     dashboardPendingActions,
     dashboardActiveMembers,
     dashboardNotifications,

@@ -1,4 +1,4 @@
-import type { ActionRecord, ActionStatus, DecisionRecord } from "./types"
+import type { ActionRecord, ActionStatus } from "./types"
 import { ACTION_STATUSES } from "./types"
 
 export function formatDate(value: string): string {
@@ -25,16 +25,6 @@ export function isOverdue(action: ActionRecord, today: string): boolean {
     action.status !== "Terminée" &&
     action.dueDate < today
   )
-}
-
-export function nextDecisionReference(items: DecisionRecord[]): string {
-  const year = new Date().getFullYear()
-  const prefix = `DEC-${year}-`
-  const max = items.reduce((result, item) => {
-    if (!item.reference.startsWith(prefix)) return result
-    return Math.max(result, Number(item.reference.slice(prefix.length)) || 0)
-  }, 0)
-  return `${prefix}${String(max + 1).padStart(3, "0")}`
 }
 
 export function normalizedOrder(items: ActionRecord[]): ActionRecord[] {

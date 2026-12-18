@@ -6,7 +6,7 @@ import {
 } from "@backend/modules/deliberations/decisions.dto"
 import { createDecision } from "@backend/modules/deliberations/decisions.service"
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { capability: "decisions.manage", body: createDecisionSchema },
   async ({ params, actor, body }) => {
     const meetingId = meetingIdSchema.parse(params.id)
@@ -17,3 +17,10 @@ export const POST = protectedHandler(
     }
   }
 )
+
+export function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePOST(request, context)
+}

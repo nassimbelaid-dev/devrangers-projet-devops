@@ -2454,6 +2454,91 @@ Object.assign(translations.ar, {
     "تمت مراجعة هذا المقترح من قبل.",
 })
 
+Object.assign(translations.en, {
+  "La référence, la date et le statut initial sont attribués par le serveur.":
+    "The server assigns the reference, date and initial status.",
+  "Aucune réunion en cours.": "No meeting is in progress.",
+  "Une décision ne peut être créée que pendant une réunion en cours":
+    "A decision can only be created during a meeting in progress.",
+  "Le point d'ordre du jour doit être validé.":
+    "The agenda item must be approved.",
+  "Consultez les décisions du comité et suivez les actions.":
+    "View committee decisions and track actions.",
+  "Actions de suivi de démonstration": "Demo follow-up actions",
+  "Délibération, provenance et résultat du scrutin.":
+    "Deliberation, source and ballot result.",
+  "Reprise historique": "Historical import",
+  "Voir le point d’ordre du jour": "View agenda item",
+  "Sans quorum, la décision reste en attente et aucun second scrutin ne peut être ouvert.":
+    "Without quorum, the decision stays pending and another ballot cannot be opened.",
+  "Aucun scrutin associé.": "No associated ballot.",
+  "Scrutin mis à jour.": "Ballot updated.",
+  "Le vote est réservé aux membres présents qui représentent leur siège.":
+    "Only present members representing their seat can vote.",
+  "Voir dans Votes et résultats": "View in Votes and results",
+  "Choisir une décision à soumettre au vote": "Select a decision for a vote",
+  "Voir le scrutin": "View ballot",
+  "Aucun scrutin trouvé.": "No ballots found.",
+  "Sièges requis pour le quorum": "Seats required for quorum",
+  "Consulter les décisions": "View decisions",
+  "L’archivage des décisions dépend du service Archives.":
+    "Decision archiving requires the Archives service.",
+  "Aucun avis de décision.": "No decision notices.",
+  "Décision introuvable": "Decision not found",
+  "Scrutin introuvable": "Ballot not found",
+  "Votes déposés": "Votes cast",
+  "Votes non déposés": "Votes not cast",
+  "Aucun siège représenté.": "No seats represented.",
+  "Aucun vote": "No vote",
+  "Mon vote": "My vote",
+  "Seuil de quorum (%)": "Quorum threshold (%)",
+  "Seuil de majorité (%)": "Majority threshold (%)",
+  "Confirmer la clôture du scrutin ?": "Close this ballot?",
+  "Enregistrer les seuils": "Save thresholds",
+})
+
+Object.assign(translations.ar, {
+  "La référence, la date et le statut initial sont attribués par le serveur.":
+    "يعيّن الخادم المرجع والتاريخ والحالة الأولية.",
+  "Aucune réunion en cours.": "لا يوجد اجتماع جارٍ.",
+  "Une décision ne peut être créée que pendant une réunion en cours":
+    "لا يمكن إنشاء قرار إلا أثناء اجتماع جارٍ.",
+  "Le point d'ordre du jour doit être validé.": "يجب اعتماد بند جدول الأعمال.",
+  "Consultez les décisions du comité et suivez les actions.":
+    "اطّلع على قرارات اللجنة وتابع الإجراءات.",
+  "Actions de suivi de démonstration": "إجراءات المتابعة التجريبية",
+  "Délibération, provenance et résultat du scrutin.":
+    "المداولة والمصدر ونتيجة الاقتراع.",
+  "Reprise historique": "استيراد تاريخي",
+  "Voir le point d’ordre du jour": "عرض بند جدول الأعمال",
+  "Sans quorum, la décision reste en attente et aucun second scrutin ne peut être ouvert.":
+    "عند عدم اكتمال النصاب يبقى القرار معلقًا ولا يمكن فتح اقتراع آخر.",
+  "Aucun scrutin associé.": "لا يوجد اقتراع مرتبط.",
+  "Scrutin mis à jour.": "تم تحديث الاقتراع.",
+  "Le vote est réservé aux membres présents qui représentent leur siège.":
+    "يقتصر التصويت على الأعضاء الحاضرين الذين يمثلون مقاعدهم.",
+  "Voir dans Votes et résultats": "عرض في التصويت والنتائج",
+  "Choisir une décision à soumettre au vote": "اختر قرارًا للتصويت عليه",
+  "Voir le scrutin": "عرض الاقتراع",
+  "Aucun scrutin trouvé.": "لم يتم العثور على اقتراعات.",
+  "Sièges requis pour le quorum": "المقاعد المطلوبة لاكتمال النصاب",
+  "Consulter les décisions": "عرض القرارات",
+  "L’archivage des décisions dépend du service Archives.":
+    "تتطلب أرشفة القرارات خدمة الأرشيف.",
+  "Aucun avis de décision.": "لا توجد إشعارات بالقرارات.",
+  "Décision introuvable": "القرار غير موجود",
+  "Scrutin introuvable": "الاقتراع غير موجود",
+  "Votes déposés": "الأصوات المدلى بها",
+  "Votes non déposés": "الأصوات التي لم يُدلَ بها",
+  "Aucun siège représenté.": "لا توجد مقاعد ممثلة.",
+  "Aucun vote": "لا يوجد صوت",
+  "Mon vote": "صوتي",
+  "Seuil de quorum (%)": "نسبة النصاب (%)",
+  "Seuil de majorité (%)": "نسبة الأغلبية (%)",
+  "Confirmer la clôture du scrutin ?": "هل تريد إغلاق الاقتراع؟",
+  "Enregistrer les seuils": "حفظ النسب",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

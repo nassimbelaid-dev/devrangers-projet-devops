@@ -87,6 +87,8 @@ export function MeetingDetails({
   const { participants, status } = current
   const isPlanned = status === "PLANNED"
   const inProgress = status === "IN_PROGRESS"
+  const canCreateDecision =
+    inProgress && hasCapability(user, "decisions.manage")
   const manage = hasCapability(user, "meetings.manage")
   const run = hasCapability(user, "meetings.run")
   const canTakeAttendance =
@@ -260,6 +262,22 @@ export function MeetingDetails({
             )}
           </p>
         )}
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/${lang}/actions?meeting=${current.id}`}>
+              {t("Décisions")}
+            </Link>
+          </Button>
+          {canCreateDecision && (
+            <Button asChild size="sm">
+              <Link
+                href={`/${lang}/actions?meeting=${current.id}&newDecision=1`}
+              >
+                {t("Nouvelle décision")}
+              </Link>
+            </Button>
+          )}
+        </div>
         <Tabs defaultValue="infos">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="infos">{t("Informations")}</TabsTrigger>

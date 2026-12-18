@@ -1,6 +1,7 @@
 ﻿"use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useUiText } from "@/features/ui-text"
 import {
@@ -66,6 +67,7 @@ export function DocumentsClient() {
   const t = useUiText()
   const router = useRouter()
   const pathname = usePathname()
+  const locale = pathname.split("/")[1] || "fr"
   const { decisions } = useDemoData()
   const { user } = useAuth()
   const canEditDocuments =
@@ -256,7 +258,6 @@ export function DocumentsClient() {
         type: t("Décision"),
         searchText: [item.reference, item.title, item.description].join(" "),
         action: () => {
-          const locale = pathname.split("/")[1] || "fr"
           router.push(
             `/${locale}/actions?decision=${encodeURIComponent(item.id)}`
           )
@@ -346,12 +347,6 @@ export function DocumentsClient() {
     const issue = archiveDemoRecord("documents", selectedDocument.id)
     setOperationNotice(t(issue ?? "Le document a été archivé."))
     if (!issue) setSelectedDocId(null)
-  }
-  function archiveDecision(id: string) {
-    if (!canArchiveDocuments || !window.confirm(t("Archiver cette décision ?")))
-      return
-    const issue = archiveDemoRecord("decisions", id)
-    setOperationNotice(t(issue ?? "La décision a été archivée."))
   }
   function createMinutes() {
     if (!canDraftMinutes) return
@@ -803,34 +798,16 @@ export function DocumentsClient() {
               )}
           </div>
           {canArchiveDocuments && (
-            <section className="space-y-3 border-t pt-6">
-              <h3 className="font-semibold">{t("Décisions à archiver")}</h3>
-              {decisions
-                .filter((item) => !item.archivedAt)
-                .map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3"
-                  >
-                    <div>
-                      <p className="text-sm font-medium">
-                        {item.reference} · {item.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {meetingLabel(item.meetingId, meetings)} ·{" "}
-                        {formatDate(item.date)}
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => archiveDecision(item.id)}
-                    >
-                      {t("Archiver")}
-                    </Button>
-                  </div>
-                ))}
-            </section>
+            <div className="flex flex-wrap items-center gap-3 border-t pt-6">
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/${locale}/actions?view=decisions`}>
+                  {t("Consulter les décisions")}
+                </Link>
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                {t("L’archivage des décisions dépend du service Archives.")}
+              </p>
+            </div>
           )}
         </TabsContent>
       </Tabs>

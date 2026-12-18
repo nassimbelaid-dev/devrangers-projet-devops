@@ -3,7 +3,7 @@ import { protectedHandler } from "@backend/http/handler"
 import { ballotIdSchema } from "@backend/modules/deliberations/ballots.dto"
 import { closeBallot } from "@backend/modules/deliberations/ballots.service"
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { capability: "decisions.manage" },
   async ({ params, actor }) => {
     const ballotId = ballotIdSchema.parse(params.id)
@@ -14,3 +14,10 @@ export const POST = protectedHandler(
     }
   }
 )
+
+export function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePOST(request, context)
+}

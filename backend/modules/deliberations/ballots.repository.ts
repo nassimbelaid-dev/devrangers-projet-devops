@@ -327,6 +327,7 @@ export async function findVisibleBallots(
   params: {
     meetingId?: string
     state?: "OPEN" | "CLOSED"
+    q?: string
     page: number
     pageSize: number
   }
@@ -344,29 +345,40 @@ export async function findVisibleBallots(
     filters.push({ state: params.state })
   }
 
+  if (params.q) {
+    filters.push({
+      decision: {
+        OR: [
+          { reference: { contains: params.q, mode: "insensitive" } },
+          { title: { contains: params.q, mode: "insensitive" } },
+        ],
+      },
+    })
+  }
+
   const where: Prisma.BallotWhereInput = { AND: filters }
 
-  const [total, rows] = await Promise.all([
-    db.ballot.count({ where }),
-    db.ballot.findMany({
-      where,
-      select: {
-        ...ballotSelect,
-        ...(actor.member?.id
-          ? {
-              votes: {
-                where: { participation: { memberId: actor.member.id } },
-                select: { choice: true, votedAt: true },
-                take: 1,
-              },
-            }
-          : {}),
-      },
-      orderBy: [{ openedAt: "desc" }, { id: "asc" }],
-      skip: (params.page - 1) * params.pageSize,
-      take: params.pageSize,
-    }),
-  ])
+  const total = await db.ballot.count({ where })
+  if (params.page > Math.ceil(total / params.pageSize))
+    return { total, rows: [] }
+  const rows = await db.ballot.findMany({
+    where,
+    select: {
+      ...ballotSelect,
+      ...(actor.member?.id
+        ? {
+            votes: {
+              where: { participation: { memberId: actor.member.id } },
+              select: { choice: true, votedAt: true },
+              take: 1,
+            },
+          }
+        : {}),
+    },
+    orderBy: [{ openedAt: "desc" }, { id: "asc" }],
+    skip: (params.page - 1) * params.pageSize,
+    take: params.pageSize,
+  })
 
   return {
     total,
