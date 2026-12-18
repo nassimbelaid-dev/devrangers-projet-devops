@@ -2,6 +2,11 @@
 
 import Link from "next/link"
 import { actionStatusLabels } from "@/features/decisions/action-labels"
+import { useNotifications } from "@/features/notifications/notification-provider"
+import {
+  notificationMessage,
+  notificationTitle,
+} from "@/features/notifications/utils"
 import { useUiText } from "@/features/ui-text"
 import {
   ArrowRight,
@@ -33,11 +38,7 @@ import { listMeetings } from "@/lib/api/meetings"
 
 import { useApiQuery } from "@/hooks/use-api-query"
 import { ApiFeedback } from "@/components/auth/api-feedback"
-import {
-  frenchDate,
-  loadDashboardMemberCount,
-  loadDashboardNotices,
-} from "./dashboard-data"
+import { frenchDate, loadDashboardMemberCount } from "./dashboard-data"
 
 type DashboardProps = { lang: string }
 type Tone = "blue" | "amber" | "emerald" | "violet"
@@ -527,9 +528,7 @@ function RecentActivity({
   lang,
   notices,
 }: DashboardProps & {
-  notices: ReturnType<
-    typeof useApiQuery<Awaited<ReturnType<typeof loadDashboardNotices>>>
-  >
+  notices: ReturnType<typeof useNotifications>["summary"]
 }) {
   const t = useUiText()
   return (
@@ -550,17 +549,17 @@ function RecentActivity({
       )}
       <div className="divide-y divide-border/70">
         {notices.status === "ready" &&
-          notices.data.recent.map((notification) => {
+          notices.data.recent.slice(0, 3).map((notification) => {
             const kindColor =
-              notification.kind === "convocation"
+              notification.category === "MEETINGS"
                 ? "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
-                : notification.kind === "avis-decision"
+                : notification.category === "DECISIONS"
                   ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                   : "bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"
             const Icon =
-              notification.kind === "convocation"
+              notification.category === "MEETINGS"
                 ? CalendarDays
-                : notification.kind === "avis-decision"
+                : notification.category === "DECISIONS"
                   ? CheckCircle2
                   : Bell
             return (
@@ -576,10 +575,10 @@ function RecentActivity({
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
-                    {notification.title}
+                    {notificationTitle(notification, t)}
                   </p>
                   <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-                    {notification.detail}
+                    {notificationMessage(notification, t)}
                   </p>
                 </div>
                 <span className="shrink-0 text-[11px] text-muted-foreground">
@@ -672,7 +671,7 @@ function QuickAccess({ lang }: DashboardProps) {
 export function DashboardOverview({ lang }: DashboardProps) {
   const t = useUiText()
   const members = useApiQuery(loadDashboardMemberCount)
-  const notices = useApiQuery(loadDashboardNotices)
+  const { summary: notices } = useNotifications()
   const upcoming = useApiQuery(loadUpcomingMeetings)
   const decisions = useApiQuery(loadDecisionCounts)
   const totalDecisions =
@@ -726,8 +725,8 @@ export function DashboardOverview({ lang }: DashboardProps) {
     },
     {
       title: t("Avis personnels"),
-      value: notices.status === "ready" ? notices.data.total : "—",
-      description: t("Réunions, ordre du jour et décisions"),
+      value: notices.status === "ready" ? notices.data.unreadCount : "—",
+      description: t("Notifications non lues"),
       icon: Bell,
       tone: "violet",
       href: `/${lang}/notifications`,

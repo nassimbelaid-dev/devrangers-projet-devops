@@ -8,7 +8,11 @@ type QueryResult<T> =
   | { status: "error"; error: unknown }
   | { status: "ready"; data: T }
 
-export function useApiQuery<T>(load: Loader<T>, revision = 0) {
+export function useApiQuery<T>(
+  load: Loader<T>,
+  revision = 0,
+  keepDataWhileRefreshing = false
+) {
   const [attempt, setAttempt] = useState(0)
   const [response, setResponse] = useState<{
     load: Loader<T>
@@ -33,7 +37,8 @@ export function useApiQuery<T>(load: Loader<T>, revision = 0) {
 
   const result: QueryResult<T> =
     response?.load === load &&
-    response.revision === revision &&
+    (response.revision === revision ||
+      (keepDataWhileRefreshing && response.result.status === "ready")) &&
     response.attempt === attempt
       ? response.result
       : { status: "loading" }

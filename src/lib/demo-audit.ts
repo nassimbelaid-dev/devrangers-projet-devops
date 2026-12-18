@@ -208,7 +208,6 @@ export function auditBusinessChange(
   command?: string
 ) {
   for (const key of keys) {
-    if (key === "notifications") continue
     logAuditChanges(
       actor,
       auditedCollections[key],

@@ -10,27 +10,27 @@ import {
   UserRound,
 } from "lucide-react"
 
-import type { NotificationKind } from "./types"
+import type { NotificationDto } from "@/lib/api/notifications"
 
-export function NotificationIcon({ kind }: { kind: NotificationKind }) {
+export function NotificationIcon({ kind }: { kind: NotificationDto["kind"] }) {
   const Icon = {
-    convocation: CalendarDays,
-    "reunion-modifiee": CalendarDays,
-    "reunion-annulee": CircleX,
-    "rappel-reunion": Clock3,
-    "proposition-agenda": Bell,
-    "revue-agenda": FileCheck2,
-    "echeance-action": ListTodo,
-    "action-attribuee": UserRound,
-    "action-reattribuee": UserRound,
-    "action-echeance-modifiee": CalendarClock,
-    "rappel-action": Clock3,
-    "action-en-retard": CircleX,
-    "avis-decision": FileCheck2,
-    "pv-signature": FileCheck2,
-    "pv-correction": FileCheck2,
-    "pv-signe": FileCheck2,
-    "pv-archives": Archive,
+    CONVOCATION: CalendarDays,
+    REUNION_MODIFIEE: CalendarDays,
+    REUNION_ANNULEE: CircleX,
+    RAPPEL_REUNION: Clock3,
+    PROPOSITION_AGENDA: Bell,
+    REVUE_AGENDA: FileCheck2,
+    ECHEANCE_ACTION: ListTodo,
+    ACTION_ATTRIBUEE: UserRound,
+    ACTION_REATTRIBUEE: UserRound,
+    ACTION_ECHEANCE_MODIFIEE: CalendarClock,
+    RAPPEL_ACTION: Clock3,
+    ACTION_EN_RETARD: CircleX,
+    AVIS_DECISION: FileCheck2,
+    PV_SIGNATURE: FileCheck2,
+    PV_CORRECTION: FileCheck2,
+    PV_SIGNE: FileCheck2,
+    PV_ARCHIVES: Archive,
   }[kind]
 
   return (

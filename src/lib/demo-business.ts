@@ -19,20 +19,10 @@ import type {
 } from "@/features/documents/types"
 import type { AgendaItem, Meeting } from "@/features/meetings/types"
 import type { CommitteeMemberRecord } from "@/features/members/types"
-import type {
-  CommitteeNotification,
-  NotificationKind,
-  NotificationTarget,
-} from "@/features/notifications/types"
 import type { BallotSession } from "@/features/votes/types"
 import type { AuthUser } from "@/lib/auth/permissions"
 import { ACTION_PRIORITIES, ACTION_STATUSES } from "@/features/decisions/types"
 
-export const NOTIFICATION_REMINDER_WINDOWS = {
-  meetingBeforeStartMs: 24 * 60 * 60 * 1000,
-  actionBeforeDueMs: 48 * 60 * 60 * 1000,
-  checkEveryMs: 60 * 1000,
-} as const
 export type NotificationRecipient = Pick<
   AuthUser,
   "id" | "role" | "memberId" | "isActive"
@@ -52,81 +42,6 @@ function isClockTime(value: string): boolean {
   return Boolean(match && Number(match[1]) < 24 && Number(match[2]) < 60)
 }
 
-/** Rappels simulés côté navigateur : aucune exécution n'est garantie application fermée. */
-export function createReminderNotifications(
-  state: DemoState,
-  recipients: NotificationRecipient[],
-  now = new Date()
-): DemoState {
-  const events: CommitteeNotification[] = []
-  for (const meeting of state.meetings) {
-    if (meeting.status !== "Planifiée") continue
-    const startsAt = new Date(
-      `${meeting.date}T${meeting.startTime}:00+01:00`
-    ).getTime()
-    const remaining = startsAt - now.getTime()
-    if (
-      remaining <= 0 ||
-      remaining > NOTIFICATION_REMINDER_WINDOWS.meetingBeforeStartMs
-    )
-      continue
-    for (const memberId of meeting.participantIds)
-      for (const recipient of recipients.filter(
-        (item) => item.isActive !== false && item.memberId === memberId
-      )) {
-        events.push(
-          notification(
-            "rappel-reunion",
-            `Rappel : ${meeting.title}`,
-            `La réunion commence le ${meeting.date} à ${meeting.startTime}, à ${meeting.location}.`,
-            `Réunion ${meeting.id}`,
-            "/meetings",
-            recipient.id,
-            {
-              category: "meetings",
-              entityType: "meeting",
-              entityId: meeting.id,
-              dedupeKey: `meeting-reminder:${meeting.id}:${meeting.date}:${meeting.startTime}:${recipient.id}`,
-            }
-          )
-        )
-      }
-  }
-  for (const action of state.actions) {
-    if (action.status === "Terminée") continue
-    const deadline = new Date(`${action.dueDate}T23:59:59+01:00`).getTime()
-    const remaining = deadline - now.getTime()
-    const kind =
-      remaining < 0
-        ? "action-en-retard"
-        : remaining <= NOTIFICATION_REMINDER_WINDOWS.actionBeforeDueMs
-          ? "rappel-action"
-          : null
-    if (!kind) continue
-    const recipient = recipients.find(
-      (item) => item.isActive !== false && item.memberId === action.assigneeId
-    )
-    if (!recipient) continue
-    events.push(
-      notification(
-        kind,
-        `${kind === "action-en-retard" ? "Action en retard" : "Échéance prochaine"} : ${action.title}`,
-        `Échéance : ${action.dueDate}.`,
-        `Action ${action.id}`,
-        "/actions",
-        recipient.id,
-        {
-          category: "actions",
-          entityType: "action",
-          entityId: action.id,
-          dedupeKey: `action-reminder:${kind}:${action.id}:${action.dueDate}:${recipient.id}`,
-        }
-      )
-    )
-  }
-  return withNotifications(state, events)
-}
-
 export interface DemoState {
   meetings: Meeting[]
   members: CommitteeMemberRecord[]
@@ -136,7 +51,6 @@ export interface DemoState {
   documents: CommitteeDocument[]
   minutes: MeetingMinutes[]
   agenda: AgendaProposal[]
-  notifications: CommitteeNotification[]
 }
 
 export type CollectionKey = keyof DemoState
@@ -164,32 +78,13 @@ export function sendMeetingInvitations(
       error: "Les convocations sont disponibles pour une réunion planifiée.",
     }
   const now = new Date().toISOString()
-  const sendId = `${now}:${notificationSequence + 1}`
-  const notices = meeting.participantIds.flatMap((memberId) =>
-    recipients
-      .filter(
-        (recipient) =>
-          recipient.isActive !== false && recipient.memberId === memberId
-      )
-      .map((recipient) =>
-        notification(
-          "convocation",
-          `Convocation : ${meeting.title}`,
-          `Réunion prévue le ${meeting.date} à ${meeting.startTime}, ${meeting.endTime}, à ${meeting.location}.`,
-          `Convocation ${meeting.id}`,
-          "/meetings",
-          recipient.id,
-          {
-            category: "meetings",
-            entityType: "meeting",
-            entityId: meeting.id,
-            senderId: actor.id,
-            dedupeKey: `invitation:${meeting.id}:${sendId}:${recipient.id}`,
-          }
-        )
-      )
+  const hasRecipient = recipients.some(
+    (account) =>
+      account.isActive !== false &&
+      account.memberId &&
+      meeting.participantIds.includes(account.memberId)
   )
-  if (!notices.length)
+  if (!hasRecipient)
     return {
       state,
       error: "Aucun participant ne possède de compte destinataire associé.",
@@ -200,7 +95,6 @@ export function sendMeetingInvitations(
       meetings: state.meetings.map((m) =>
         m.id === meetingId ? { ...m, invitationsSentAt: now } : m
       ),
-      notifications: withNotifications(state, notices).notifications,
     },
   }
 }
@@ -209,8 +103,7 @@ export function applyMeetingWorkflow(
   action: WorkflowAction,
   meetingId: string,
   actor: { id: string; firstName: string; lastName: string; role: string },
-  minutesId?: string,
-  recipients: NotificationRecipient[] = []
+  minutesId?: string
 ): TransitionResult {
   const meeting = state.meetings.find((item) => item.id === meetingId)
   if (!meeting) return { state, error: "Réunion introuvable." }
@@ -218,11 +111,6 @@ export function applyMeetingWorkflow(
     ? state.minutes.find((item) => item.id === minutesId)
     : undefined
   const now = new Date().toISOString()
-  const roleRecipient = (role: string) =>
-    recipients.find((item) => item.role === role && item.isActive !== false)?.id
-  const presidentId = roleRecipient("president")
-  const secretaryId = roleRecipient("secretary")
-  const archivistId = roleRecipient("archivist")
   if (action === "cancel") {
     if (actor.role !== "secretary" || meeting.status !== "Planifiée")
       return {
@@ -230,47 +118,13 @@ export function applyMeetingWorkflow(
         error: "Seul le secrétaire peut annuler une réunion planifiée.",
       }
 
-    const invited = new Set(
-      state.notifications
-        .filter(
-          (item) => item.kind === "convocation" && item.entityId === meeting.id
-        )
-        .map((item) => item.recipientId)
-    )
-    const notices = meeting.invitationsSentAt
-      ? recipients
-          .filter((item) => item.isActive !== false && invited.has(item.id))
-          .map((recipient) => ({
-            ...notification(
-              "reunion-annulee",
-              "Réunion annulée",
-              meeting.title,
-              `Réunion ${meeting.id}`,
-              "/meetings",
-              recipient.id,
-              {
-                category: "meetings",
-                entityType: "meeting",
-                entityId: meeting.id,
-                senderId: actor.id,
-                dedupeKey: `meeting-cancel:${meeting.id}:${recipient.id}`,
-              }
-            ),
-            titleKey: "Réunion annulée",
-            messageKey: "La réunion {title} a été annulée.",
-            templateValues: { title: meeting.title },
-          }))
-      : []
     return {
-      state: withNotifications(
-        {
-          ...state,
-          meetings: state.meetings.map((item) =>
-            item.id === meeting.id ? { ...item, status: "Annulée" } : item
-          ),
-        },
-        notices
-      ),
+      state: {
+        ...state,
+        meetings: state.meetings.map((item) =>
+          item.id === meeting.id ? { ...item, status: "Annulée" } : item
+        ),
+      },
     }
   }
   if (action === "start") {
@@ -376,25 +230,10 @@ export function applyMeetingWorkflow(
       version: minutes.version + 1,
     }
     return {
-      state: withNotifications(
-        {
-          ...state,
-          minutes: state.minutes.map((p) =>
-            p.id === minutes.id ? updated : p
-          ),
-        },
-        [
-          userNotification(
-            "pv-signature",
-            "Procès-verbal en attente de signature",
-            `${meeting.title} · soumis par ${actor.firstName} ${actor.lastName} le ${new Date(now).toLocaleString()}.`,
-            `PV ${minutes.reference}`,
-            "/documents",
-            presidentId,
-            `${minutes.id}`
-          ),
-        ]
-      ),
+      state: {
+        ...state,
+        minutes: state.minutes.map((p) => (p.id === minutes.id ? updated : p)),
+      },
     }
   }
   if (action === "return-minutes") {
@@ -416,25 +255,10 @@ export function applyMeetingWorkflow(
       version: minutes.version + 1,
     }
     return {
-      state: withNotifications(
-        {
-          ...state,
-          minutes: state.minutes.map((p) =>
-            p.id === minutes.id ? updated : p
-          ),
-        },
-        [
-          userNotification(
-            "pv-correction",
-            "Correction du procès-verbal demandée",
-            `${meeting.title} · le président demande une correction.`,
-            `PV ${minutes.reference}`,
-            "/documents",
-            secretaryId,
-            minutes.id
-          ),
-        ]
-      ),
+      state: {
+        ...state,
+        minutes: state.minutes.map((p) => (p.id === minutes.id ? updated : p)),
+      },
     }
   }
   if (action === "sign-minutes") {
@@ -468,113 +292,17 @@ export function applyMeetingWorkflow(
       version: minutes.version + 1,
     }
     return {
-      state: withNotifications(
-        {
-          ...state,
-          minutes: state.minutes.map((p) => (p.id === minutes.id ? signed : p)),
-          meetings: state.meetings.map((item) =>
-            item.id === meetingId ? { ...item, status: "PV signé" } : item
-          ),
-        },
-        [
-          userNotification(
-            "pv-signe",
-            "Procès-verbal signé",
-            `${meeting.title} · signé par ${actor.firstName} ${actor.lastName}.`,
-            `PV ${minutes.reference}`,
-            "/documents",
-            secretaryId,
-            minutes.id
-          ),
-          userNotification(
-            "pv-archives",
-            "Procès-verbal disponible pour archivage",
-            `${meeting.title} · le PV signé peut être pris en charge par les archives.`,
-            `PV ${minutes.reference}`,
-            "/documents",
-            archivistId,
-            minutes.id
-          ),
-        ]
-      ),
+      state: {
+        ...state,
+        minutes: state.minutes.map((p) => (p.id === minutes.id ? signed : p)),
+        meetings: state.meetings.map((item) =>
+          item.id === meetingId ? { ...item, status: "PV signé" } : item
+        ),
+      },
     }
   }
   return { state, error: "Action de workflow inconnue." }
 }
-let notificationSequence = 0
-
-function notification(
-  kind: NotificationKind,
-  title: string,
-  detail: string,
-  context: string,
-  target: NotificationTarget,
-  recipientId?: string,
-  extra: Partial<CommitteeNotification> = {}
-): CommitteeNotification {
-  notificationSequence += 1
-  return {
-    id: `notification-activite-${Date.now()}-${notificationSequence}`,
-    kind,
-    priority: kind === "echeance-action" ? "importante" : "normale",
-    title,
-    preview: detail,
-    detail,
-    context,
-    target,
-    createdAt: new Date().toISOString(),
-    read: false,
-    archived: false,
-    recipientId,
-    category: extra.category ?? "meetings",
-    messageKey: extra.messageKey ?? `notification-message-${kind}`,
-    ...extra,
-  }
-}
-
-function userNotification(
-  kind: NotificationKind,
-  title: string,
-  detail: string,
-  context: string,
-  target: NotificationTarget,
-  recipientId: string | undefined,
-  recordId?: string
-): CommitteeNotification | null {
-  if (!recipientId) return null
-  const item = notification(kind, title, detail, context, target, recipientId)
-  return {
-    ...item,
-    category: "minutes" as const,
-    entityType: "minutes" as const,
-    entityId: recordId,
-    target,
-  }
-}
-
-function withNotifications(
-  state: DemoState,
-  events: Array<CommitteeNotification | null>
-): DemoState {
-  const candidates = events.filter((item): item is CommitteeNotification =>
-    Boolean(item)
-  )
-  const keys = new Set(
-    state.notifications.flatMap((item) =>
-      item.dedupeKey ? [item.dedupeKey] : []
-    )
-  )
-  const unique = candidates.filter((item) => {
-    if (!item.dedupeKey) return true
-    if (keys.has(item.dedupeKey)) return false
-    keys.add(item.dedupeKey)
-    return true
-  })
-  return unique.length
-    ? { ...state, notifications: [...unique, ...state.notifications] }
-    : state
-}
-
 function agendaView(
   proposals: AgendaProposal[],
   meetingId: string
@@ -678,7 +406,6 @@ export function applyDemoChange<K extends CollectionKey>(
   // Les collections doivent être remplacées par de nouvelles références immuables.
   if (Object.is(state[key], value)) return { state }
   const next = { ...state, [key]: value } as DemoState
-  const events: CommitteeNotification[] = []
 
   if (key === "members") {
     const emails = new Set<string>()
@@ -955,65 +682,6 @@ export function applyDemoChange<K extends CollectionKey>(
             : minutes
         )
       }
-      if (!old && meeting.status === "Planifiée") {
-        // Une réunion créée n'est pas une convocation envoyée. L'envoi explicite est fait par le secrétaire.
-      } else if (
-        old &&
-        old.invitationsSentAt &&
-        meeting.status === "Planifiée" &&
-        JSON.stringify({
-          title: old.title,
-          date: old.date,
-          startTime: old.startTime,
-          endTime: old.endTime,
-          location: old.location,
-          description: old.description,
-          participantIds: old.participantIds,
-        }) !==
-          JSON.stringify({
-            title: meeting.title,
-            date: meeting.date,
-            startTime: meeting.startTime,
-            endTime: meeting.endTime,
-            location: meeting.location,
-            description: meeting.description,
-            participantIds: meeting.participantIds,
-          })
-      ) {
-        const memberIds = new Set([
-          ...old.participantIds,
-          ...meeting.participantIds,
-        ])
-        const changedVersion = JSON.stringify({
-          title: meeting.title,
-          date: meeting.date,
-          startTime: meeting.startTime,
-          endTime: meeting.endTime,
-          location: meeting.location,
-          description: meeting.description,
-          participantIds: meeting.participantIds,
-        })
-        for (const memberId of memberIds)
-          for (const account of recipients.filter(
-            (item) => item.isActive !== false && item.memberId === memberId
-          ))
-            events.push(
-              notification(
-                "reunion-modifiee",
-                `Réunion modifiée : ${meeting.title}`,
-                `Les informations de la réunion ${meeting.title} ont été modifiées (${meeting.date}, ${meeting.startTime}, ${meeting.location}).`,
-                `Réunion ${meeting.id}`,
-                "/meetings",
-                account.id,
-                {
-                  category: "meetings",
-                  entityType: "meeting",
-                  entityId: meeting.id,
-                  dedupeKey: `meeting-change:${meeting.id}:${changedVersion}:${account.id}`,
-                }
-              )
-            )
-      }
     }
     next.meetings = attachAgenda(next.meetings, next.agenda)
   }
@@ -1068,47 +736,6 @@ export function applyDemoChange<K extends CollectionKey>(
           error:
             "L'ordre du jour est verrouillé dès le démarrage de la réunion.",
         }
-      if (!old)
-        for (const account of recipients.filter(
-          (item) => item.role === "president" && item.isActive !== false
-        ))
-          events.push(
-            notification(
-              "proposition-agenda",
-              `Nouvelle proposition : ${proposal.title}`,
-              `Une proposition a été ajoutée à l'ordre du jour de ${meeting?.title ?? "la réunion"}.`,
-              `Proposition ${proposal.id}`,
-              "/agenda",
-              account.id,
-              {
-                category: "agenda",
-                entityType: "agenda",
-                entityId: proposal.id,
-                dedupeKey: `agenda-proposal:${proposal.id}:${account.id}`,
-              }
-            )
-          )
-      else if (old.status !== proposal.status)
-        for (const account of recipients.filter(
-          (item) =>
-            item.isActive !== false && item.memberId === proposal.proposedById
-        ))
-          events.push(
-            notification(
-              "revue-agenda",
-              `Proposition ${proposal.status.toLowerCase()} : ${proposal.title}`,
-              `La proposition concernant ${meeting?.title ?? "la réunion"} a été ${proposal.status.toLowerCase()}.`,
-              `Proposition ${proposal.id}`,
-              "/agenda",
-              account.id,
-              {
-                category: "agenda",
-                entityType: "agenda",
-                entityId: proposal.id,
-                dedupeKey: `agenda-review:${proposal.id}:${proposal.status}:${account.id}`,
-              }
-            )
-          )
     }
     if (
       next.agenda.some((p) => !state.meetings.some((m) => m.id === p.meetingId))
@@ -1242,35 +869,6 @@ export function applyDemoChange<K extends CollectionKey>(
           }
         }
       }
-      if (
-        old &&
-        old.status !== decision.status &&
-        (decision.status === "Adoptée" || decision.status === "Rejetée")
-      ) {
-        const meeting = next.meetings.find(
-          (item) => item.id === decision.meetingId
-        )
-        for (const memberId of meeting?.participantIds ?? [])
-          for (const account of recipients.filter(
-            (item) => item.isActive !== false && item.memberId === memberId
-          ))
-            events.push(
-              notification(
-                "avis-decision",
-                `Décision : ${decision.title}`,
-                `Statut : ${decision.status}. Référence ${decision.reference}.`,
-                `Décision ${decision.reference}`,
-                "/actions",
-                account.id,
-                {
-                  category: "decisions",
-                  entityType: "decision",
-                  entityId: decision.id,
-                  dedupeKey: `decision-publication:${decision.id}:${decision.status}:${account.id}`,
-                }
-              )
-            )
-      }
     }
   }
 
@@ -1334,50 +932,6 @@ export function applyDemoChange<K extends CollectionKey>(
           error:
             "L'échéance d'une action ne peut précéder la décision associée.",
         }
-      if (action.status !== "Terminée") {
-        const currentAssignee = recipients.find(
-          (item) =>
-            item.isActive !== false && item.memberId === action.assigneeId
-        )
-        const oldAssignee =
-          old &&
-          recipients.find(
-            (item) =>
-              item.isActive !== false && item.memberId === old.assigneeId
-          )
-        const type = !old
-          ? "action-attribuee"
-          : old.assigneeId !== action.assigneeId
-            ? "action-reattribuee"
-            : old.dueDate !== action.dueDate
-              ? "action-echeance-modifiee"
-              : null
-        const targets =
-          type === "action-reattribuee"
-            ? [oldAssignee, currentAssignee].filter(
-                (item): item is NotificationRecipient => Boolean(item)
-              )
-            : currentAssignee
-              ? [currentAssignee]
-              : []
-        for (const account of targets)
-          events.push(
-            notification(
-              type ?? "echeance-action",
-              `Action : ${action.title}`,
-              `${type === "action-echeance-modifiee" ? "Nouvelle échéance" : "Échéance"} : ${action.dueDate}.`,
-              `Action ${action.id}`,
-              "/actions",
-              account.id,
-              {
-                category: "actions",
-                entityType: "action",
-                entityId: action.id,
-                dedupeKey: `action-change:${type ?? "new"}:${action.id}:${action.assigneeId}:${action.dueDate}:${account.id}`,
-              }
-            )
-          )
-      }
     }
   }
 
@@ -1568,28 +1122,6 @@ export function applyDemoChange<K extends CollectionKey>(
       }
       if (decision.status !== newStatus) {
         decisions[index] = { ...decision, status: newStatus }
-        if (newStatus === "Adoptée" || newStatus === "Rejetée") {
-          for (const memberId of meetingForBallot?.participantIds ?? [])
-            for (const account of recipients.filter(
-              (item) => item.isActive !== false && item.memberId === memberId
-            ))
-              events.push(
-                notification(
-                  "avis-decision",
-                  `Résultat du scrutin : ${decision.title}`,
-                  `Décision ${decision.reference} : ${newStatus}.`,
-                  `Décision ${decision.reference}`,
-                  "/votes",
-                  account.id,
-                  {
-                    category: "decisions",
-                    entityType: "ballot",
-                    entityId: ballot.id,
-                    dedupeKey: `ballot-result:${ballot.id}:${newStatus}:${account.id}`,
-                  }
-                )
-              )
-        }
       }
     }
     next.decisions = decisions
@@ -1704,5 +1236,5 @@ export function applyDemoChange<K extends CollectionKey>(
     }
   }
 
-  return { state: withNotifications(next, events) }
+  return { state: next }
 }

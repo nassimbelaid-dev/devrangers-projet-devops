@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useCallback, useState } from "react"
 import { usePathname } from "next/navigation"
 import {
   Archive,
@@ -8,20 +8,21 @@ import {
   Bell,
   CheckCheck,
   Inbox,
-  Plus,
   RotateCcw,
   Search,
 } from "lucide-react"
 
-import type {
-  NotificationKind,
-  NotificationKindFilter,
-  NotificationTab,
-} from "./types"
+import type { NotificationDto } from "@/lib/api/notifications"
 
-import { useAuth } from "@/lib/auth/session"
-import { useDemoCollection, useDemoData } from "@/lib/demo-store"
+import {
+  getNotification,
+  listNotificationView,
+  listNotifications,
+  markAllNotificationsRead,
+  updateNotification,
+} from "@/lib/api/notifications"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -31,41 +32,34 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 import { useUiText } from "../ui-text"
 import { NotificationDetails } from "./notification-details"
 import { NotificationIcon } from "./notification-icon"
-import { NotificationSimulator } from "./notification-simulator"
-import { PersonalNotices } from "./personal-notices"
+import { useNotifications } from "./notification-provider"
 import {
   categoryLabels,
-  createDemoNotification,
-  filterNotifications,
   formatNotificationDate,
   notificationHref,
   notificationMessage,
   notificationTitle,
-  unreadTotal,
 } from "./utils"
 
-const kinds: NotificationKindFilter[] = [
-  "meetings",
-  "agenda",
-  "decisions",
-  "actions",
-  "minutes",
-]
+type NotificationTab = "toutes" | "non-lues" | "archivees"
+type CategoryFilter = NotificationDto["category"] | "tous"
+const kinds = Object.keys(categoryLabels) as NotificationDto["category"][]
 const tabs: { value: NotificationTab; label: string }[] = [
   { value: "toutes", label: "Toutes" },
   { value: "non-lues", label: "Non lues" },
   { value: "archivees", label: "Archives" },
 ]
 
-function Count({ title, value }: { title: string; value: number }) {
+function Count({ title, value }: { title: string; value: number | undefined }) {
   return (
     <div className="space-y-2 px-2 sm:px-4">
       <p className="text-xs font-medium text-muted-foreground">{title}</p>
       <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-        {value}
+        {value ?? "—"}
       </p>
     </div>
   )
@@ -73,89 +67,74 @@ function Count({ title, value }: { title: string; value: number }) {
 
 export function NotificationsClient() {
   const t = useUiText()
-  const [items, setItems] = useDemoCollection("notifications")
-  const { user } = useAuth()
-  const state = useDemoData()
+  const { summary, revision, pending, mutationError, mutate } =
+    useNotifications()
   const [tab, setTab] = useState<NotificationTab>("toutes")
-  const [kindFilter, setKindFilter] = useState<NotificationKindFilter>("tous")
+  const [kindFilter, setKindFilter] = useState<CategoryFilter>("tous")
   const [query, setQuery] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [simulateOpen, setSimulateOpen] = useState(false)
-  const [simulationKind, setSimulationKind] =
-    useState<NotificationKind>("convocation")
-  const [simulationOrdinal, setSimulationOrdinal] = useState(0)
+  const locale = usePathname().split("/").filter(Boolean)[0] || "en"
 
-  const pathname = usePathname()
-  const locale = pathname.split("/").filter(Boolean)[0] || "en"
-  const visible = useMemo(
-    () =>
-      filterNotifications(
-        items.filter((item) => item.recipientId === user?.id),
-        tab,
-        kindFilter,
-        query
-      ),
-    [items, tab, kindFilter, query, user?.id]
+  const inArchives = tab === "archivees"
+  const loadView = useCallback(
+    async (signal: AbortSignal) => {
+      const [list, other] = await Promise.all([
+        listNotificationView(inArchives ? "archived" : "inbox", signal),
+        listNotifications(
+          { view: inArchives ? "inbox" : "archived", pageSize: 1 },
+          signal
+        ),
+      ])
+      return {
+        items: list.items,
+        active: inArchives ? other.page.total : list.total,
+        archived: inArchives ? list.total : other.page.total,
+      }
+    },
+    [inArchives]
   )
-  const ownedItems = items.filter((item) => item.recipientId === user?.id)
-  const unread = unreadTotal(ownedItems)
-  const archived = ownedItems.filter((item) => item.archived).length
-  const active = ownedItems.length - archived
-  const selected = ownedItems.find((item) => item.id === selectedId) ?? null
+  const list = useApiQuery(loadView, revision, true)
+  const loadDetail = useCallback(
+    (signal: AbortSignal) =>
+      selectedId ? getNotification(selectedId, signal) : Promise.resolve(null),
+    [selectedId]
+  )
+  const detail = useApiQuery(loadDetail, revision, true)
+  const selected = detail.status === "ready" ? detail.data : null
+
+  const unread =
+    summary.status === "ready" ? summary.data.unreadCount : undefined
+  const results = list.status === "ready" ? list.data : undefined
+  const search = query.trim().toLocaleLowerCase(locale)
+  const visible =
+    results?.items.filter(
+      (item) =>
+        (tab !== "non-lues" || !item.readAt) &&
+        (kindFilter === "tous" || item.category === kindFilter) &&
+        (!search ||
+          [
+            notificationTitle(item, t),
+            notificationMessage(item, t),
+            item.senderName,
+          ]
+            .join(" ")
+            .toLocaleLowerCase(locale)
+            .includes(search))
+    ) ?? []
 
   function setRead(id: string, read: boolean) {
-    setItems((current) =>
-      current.map((item) =>
-        item.id === id && item.recipientId === user?.id
-          ? { ...item, read }
-          : item
-      )
-    )
+    void mutate(() => updateNotification(id, { read }))
   }
 
-  function openDetails(id: string) {
-    setRead(id, true)
-    setSelectedId(id)
+  function openDetails(item: NotificationDto) {
+    setSelectedId(item.id)
+    if (!item.readAt) setRead(item.id, true)
   }
 
-  function toggleArchive(id: string) {
-    setItems((current) =>
-      current.map((item) =>
-        item.id === id && item.recipientId === user?.id
-          ? {
-              ...item,
-              archived: !item.archived,
-            }
-          : item
-      )
-    )
-    setSelectedId(null)
-  }
-
-  function markAllRead() {
-    setItems((current) =>
-      current.map((item) =>
-        item.recipientId === user?.id && !item.archived
-          ? { ...item, read: true }
-          : item
-      )
-    )
-  }
-
-  function simulate() {
-    setSimulationOrdinal((current) => current + 1)
-    if (!user) return
-    const fresh = createDemoNotification(
-      simulationKind,
-      simulationOrdinal + 1,
-      user.id
-    )
-    setItems((current) => [fresh, ...current])
-    setQuery("")
-    setKindFilter("tous")
-    setTab("toutes")
-    setSimulateOpen(false)
-    setSelectedId(null)
+  async function toggleArchive(id: string, archived: boolean) {
+    if (await mutate(() => updateNotification(id, { archived }))) {
+      setSelectedId((current) => (current === id ? null : current))
+    }
   }
 
   function reset() {
@@ -163,7 +142,6 @@ export function NotificationsClient() {
     setKindFilter("tous")
     setTab("toutes")
     setSelectedId(null)
-    setSimulateOpen(false)
   }
 
   return (
@@ -182,26 +160,15 @@ export function NotificationsClient() {
             )}
           </p>
         </div>
-        <Button
-          onClick={() => setSimulateOpen(true)}
-          className="w-full shrink-0 sm:w-auto"
-        >
-          <Plus className="mr-2 size-4" aria-hidden="true" />{" "}
-          {t("Créer une notification")}
-        </Button>
       </header>
-
-      <PersonalNotices locale={locale} scope="meetings" />
-      <PersonalNotices locale={locale} scope="agenda" />
-      <PersonalNotices locale={locale} scope="decisions" />
 
       <section
         aria-label={t("Résumé des notifications")}
         className="grid grid-cols-3 divide-x border-y py-7"
       >
-        <Count title={t("Actives")} value={active} />
+        <Count title={t("Actives")} value={results?.active} />
         <Count title={t("Non lues")} value={unread} />
-        <Count title={t("Archivées")} value={archived} />
+        <Count title={t("Archivées")} value={results?.archived} />
       </section>
 
       <section className="space-y-7" aria-labelledby="inbox-title">
@@ -211,7 +178,7 @@ export function NotificationsClient() {
               id="inbox-title"
               className="text-lg font-semibold tracking-tight"
             >
-              {t("Boîte de réception de démonstration")}
+              {t("Boîte de réception")}
             </h2>
             <p className="text-sm text-muted-foreground">
               {t("Consultez et classez les dernières notifications.")}
@@ -221,8 +188,8 @@ export function NotificationsClient() {
             <Button
               variant="outline"
               size="sm"
-              onClick={markAllRead}
-              disabled={!unread}
+              onClick={() => void mutate(markAllNotificationsRead)}
+              disabled={!unread || pending}
             >
               <CheckCheck className="mr-2 size-4" aria-hidden="true" />{" "}
               {t("Tout marquer lu")}
@@ -259,7 +226,7 @@ export function NotificationsClient() {
                 }`}
               >
                 {t(entry.label)}
-                {entry.value === "non-lues" && unread > 0 && (
+                {entry.value === "non-lues" && Boolean(unread) && (
                   <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-foreground">
                     {unread}
                   </span>
@@ -283,9 +250,7 @@ export function NotificationsClient() {
             </div>
             <Select
               value={kindFilter}
-              onValueChange={(value) =>
-                setKindFilter(value as NotificationKindFilter)
-              }
+              onValueChange={(value) => setKindFilter(value as CategoryFilter)}
             >
               <SelectTrigger
                 aria-label={t("Filtrer par type")}
@@ -297,9 +262,7 @@ export function NotificationsClient() {
                 <SelectItem value="tous">{t("Tous les types")}</SelectItem>
                 {kinds.map((kind) => (
                   <SelectItem value={kind} key={kind}>
-                    {kind === "tous"
-                      ? t("Tous les types")
-                      : t(categoryLabels[kind])}
+                    {t(categoryLabels[kind])}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -308,133 +271,141 @@ export function NotificationsClient() {
         </div>
 
         <div aria-live="polite" className="min-h-64">
-          <p className="mb-3 text-xs text-muted-foreground">
-            {t(
-              visible.length > 1
-                ? "{count} notifications affichées"
-                : "{count} notification affichée",
-              { count: visible.length }
-            )}
-          </p>
-          {visible.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 border-y px-5 py-16 text-center">
-              <Inbox
-                className="size-8 text-muted-foreground/70"
-                aria-hidden="true"
-              />
-              <p className="font-medium">
-                {t("Aucune notification à afficher")}
-              </p>
-              <p className="max-w-sm text-sm leading-6 text-muted-foreground">
-                {t(
-                  "Modifiez les filtres, consultez un autre onglet ou simulez un nouvel événement."
-                )}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setQuery("")
-                  setKindFilter("tous")
-                  setTab("toutes")
-                }}
-              >
-                {t("Réinitialiser les filtres")}
-              </Button>
-            </div>
-          ) : (
-            <ul className="divide-y border-y">
-              {visible.map((item) => (
-                <li
-                  key={item.id}
-                  className="group flex items-start gap-4 px-1 py-5 transition-colors hover:bg-muted/20 sm:px-3 sm:py-6"
-                >
-                  <NotificationIcon kind={item.kind} />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {t(categoryLabels[item.category])}
-                      </span>
-                      {item.priority === "importante" && (
-                        <span className="text-xs font-medium text-foreground/80">
-                          {t("À surveiller")}
-                        </span>
-                      )}
-                      {!item.read && !item.archived && (
-                        <span
-                          className="size-2 rounded-full bg-foreground"
-                          aria-label={t("Non lue")}
-                          title={t("Non lue")}
-                        />
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openDetails(item.id)}
-                      className={`block w-full text-left text-sm tracking-tight hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base ${!item.read ? "font-semibold" : "font-medium"}`}
-                    >
-                      {notificationTitle(item, t)}
-                    </button>
-                    <p className="text-sm leading-6 text-muted-foreground">
-                      {notificationMessage(item, t)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatNotificationDate(item.createdAt, locale)} ·{" "}
-                      {item.context}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0"
-                    onClick={() => toggleArchive(item.id)}
-                    title={t(
-                      item.archived
-                        ? "Restaurer la notification"
-                        : "Archiver la notification"
-                    )}
-                    aria-label={t("{action} : {title}", {
-                      action: t(item.archived ? "Restaurer" : "Archiver"),
-                      title: item.title,
-                    })}
-                  >
-                    {item.archived ? (
-                      <ArchiveRestore className="size-4" />
-                    ) : (
-                      <Archive className="size-4" />
-                    )}
-                  </Button>
-                </li>
-              ))}
-            </ul>
+          {summary.status === "error" && (
+            <ApiFeedback error={summary.error} retry={summary.retry} />
           )}
+          {mutationError != null && !selected && (
+            <ApiFeedback error={mutationError} />
+          )}
+          {selectedId && detail.status === "error" && (
+            <ApiFeedback error={detail.error} retry={detail.retry} />
+          )}
+          {(list.status === "loading" ||
+            (selectedId && detail.status === "loading")) && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("Chargement…")}
+            </p>
+          )}
+          {list.status === "error" && (
+            <ApiFeedback error={list.error} retry={list.retry} />
+          )}
+          {results && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              {t(
+                visible.length > 1
+                  ? "{count} notifications affichées"
+                  : "{count} notification affichée",
+                { count: visible.length }
+              )}
+            </p>
+          )}
+          {results &&
+            (visible.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 border-y px-5 py-16 text-center">
+                <Inbox
+                  className="size-8 text-muted-foreground/70"
+                  aria-hidden="true"
+                />
+                <p className="font-medium">
+                  {t("Aucune notification à afficher")}
+                </p>
+                <p className="max-w-sm text-sm leading-6 text-muted-foreground">
+                  {t("Modifiez les filtres ou consultez un autre onglet.")}
+                </p>
+                <Button variant="outline" size="sm" onClick={reset}>
+                  {t("Réinitialiser les filtres")}
+                </Button>
+              </div>
+            ) : (
+              <ul className="divide-y border-y">
+                {visible.map((item) => (
+                  <li
+                    key={item.id}
+                    className="group flex items-start gap-4 px-1 py-5 transition-colors hover:bg-muted/20 sm:px-3 sm:py-6"
+                  >
+                    <NotificationIcon kind={item.kind} />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {t(categoryLabels[item.category])}
+                        </span>
+                        {item.priority === "IMPORTANTE" && (
+                          <span className="text-xs font-medium text-foreground/80">
+                            {t("À surveiller")}
+                          </span>
+                        )}
+                        {!item.readAt && !item.archivedAt && (
+                          <span
+                            className="size-2 rounded-full bg-foreground"
+                            aria-label={t("Non lue")}
+                            title={t("Non lue")}
+                          />
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openDetails(item)}
+                        disabled={pending}
+                        className={`block w-full text-left text-sm tracking-tight hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base ${!item.readAt ? "font-semibold" : "font-medium"}`}
+                      >
+                        {notificationTitle(item, t)}
+                      </button>
+                      <p className="text-sm leading-6 text-muted-foreground">
+                        {notificationMessage(item, t)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatNotificationDate(item.createdAt, locale)}
+                        {item.senderName && ` · ${t(item.senderName)}`}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0"
+                      onClick={() =>
+                        void toggleArchive(item.id, !item.archivedAt)
+                      }
+                      disabled={pending}
+                      title={t(
+                        item.archivedAt
+                          ? "Restaurer la notification"
+                          : "Archiver la notification"
+                      )}
+                      aria-label={t("{action} : {title}", {
+                        action: t(item.archivedAt ? "Restaurer" : "Archiver"),
+                        title: item.title,
+                      })}
+                    >
+                      {item.archivedAt ? (
+                        <ArchiveRestore className="size-4" />
+                      ) : (
+                        <Archive className="size-4" />
+                      )}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ))}
         </div>
       </section>
 
       <div className="flex items-start gap-3 border-t pt-6 text-sm text-muted-foreground">
         <Bell className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <p className="leading-6">
-          {t(
-            "Les rappels sont vérifiés pendant que l’application est ouverte. Les événements métier sont enregistrés dans le magasin local de démonstration."
-          )}
+          {t("Les notifications et les rappels sont envoyés dans cet espace.")}
         </p>
       </div>
 
       <NotificationDetails
         notification={selected}
         locale={locale}
-        href={selected ? notificationHref(selected, locale, user, state) : null}
+        href={notificationHref(selected?.target ?? null, locale)}
+        pending={pending}
+        error={mutationError}
         onClose={() => setSelectedId(null)}
         onToggleRead={setRead}
         onToggleArchive={toggleArchive}
-      />
-      <NotificationSimulator
-        open={simulateOpen}
-        kind={simulationKind}
-        onKindChange={setSimulationKind}
-        onClose={() => setSimulateOpen(false)}
-        onCreate={simulate}
       />
     </div>
   )

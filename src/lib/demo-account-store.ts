@@ -8,7 +8,7 @@ export function demoAccountId(id: string) {
   return demoAccounts.find((account) => account.id === id)?.seedAccountId ?? id
 }
 
-// Les notifications et les workflows simulés conservent leurs destinataires seedés.
+// Les workflows locaux conservent les comptes de la simulation.
 const simulatedAccounts = demoAccounts.map((account) => ({
   ...account,
   id: demoAccountId(account.id),

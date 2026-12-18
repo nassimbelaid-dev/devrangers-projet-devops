@@ -2669,6 +2669,32 @@ Object.assign(translations.ar, {
   "membres avec mandat en cours": "أعضاء بولاية سارية",
 })
 
+Object.assign(translations.en, {
+  "Modifiez les filtres ou consultez un autre onglet.":
+    "Change the filters or check another tab.",
+  "Les notifications et les rappels sont envoyés dans cet espace.":
+    "Notifications and reminders appear here.",
+  "Notifications non lues": "Unread notifications",
+  "La cible de cette notification n’est plus accessible.":
+    "The item linked to this notification is no longer accessible.",
+})
+
+Object.assign(translations.ar, {
+  "Modifiez les filtres ou consultez un autre onglet.":
+    "غيّر عوامل التصفية أو راجع علامة تبويب أخرى.",
+  "Les notifications et les rappels sont envoyés dans cet espace.":
+    "تظهر الإشعارات والتذكيرات هنا.",
+  "Notifications non lues": "الإشعارات غير المقروءة",
+  "La cible de cette notification n’est plus accessible.":
+    "لم يعد العنصر المرتبط بهذا الإشعار متاحًا.",
+})
+
+export function hasUiText(key: string) {
+  return (
+    Object.hasOwn(translations.en, key) || Object.hasOwn(translations.ar, key)
+  )
+}
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"
