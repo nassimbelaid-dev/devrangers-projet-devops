@@ -157,7 +157,6 @@ export function createDocument(
       entityType: "document",
       entityId: document.id,
       details: {
-        reference,
         visibility: document.visibility,
         meetingId: document.meetingId,
       },

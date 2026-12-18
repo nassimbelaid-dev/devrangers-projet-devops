@@ -317,23 +317,3 @@ export async function insertDecisionRecord(
 
   return toDecisionDto(created)
 }
-
-export function insertDecisionAuditEvent(
-  tx: Tx,
-  params: {
-    actorAccountId: string
-    operation: string
-    entityId: string
-    details?: Prisma.InputJsonValue
-  }
-) {
-  return tx.auditEvent.create({
-    data: {
-      actorAccountId: params.actorAccountId,
-      operation: params.operation,
-      entityType: "DECISION",
-      entityId: params.entityId,
-      details: params.details,
-    },
-  })
-}

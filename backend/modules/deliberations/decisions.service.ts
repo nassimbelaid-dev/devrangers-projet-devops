@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma"
 
 import { runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
+import { record } from "../audit/audit.service"
 import { revalidateActor } from "../auth/auth.service"
 import { requireCapability } from "../auth/permissions"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
@@ -23,7 +24,6 @@ import {
   findVisibleAdoptedDecisionForAction,
   findVisibleDecisionById,
   findVisibleDecisions,
-  insertDecisionAuditEvent,
   insertDecisionRecord,
 } from "./decisions.repository"
 
@@ -208,14 +208,13 @@ export async function createDecision(
       throw error
     }
 
-    await insertDecisionAuditEvent(tx, {
+    await record(tx, {
+      entityType: "DECISION",
       actorAccountId: freshActor.accountId,
       operation: "DECISION_CREATED",
       entityId: created.id,
       details: {
         meetingId,
-        reference: created.reference,
-        title: created.title,
         ...(agendaProposalId !== null ? { agendaProposalId } : {}),
       },
     })

@@ -13,6 +13,7 @@ import type {
 
 import { readDb, runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
+import { record } from "../audit/audit.service"
 import { revalidateActor } from "../auth/auth.service"
 import { requireCapability } from "../auth/permissions"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
@@ -24,7 +25,6 @@ import {
   findVisibleBallotDetail,
   findVisibleBallots,
   insertBallot,
-  insertBallotAuditEvent,
   resolveMeetingRepresentation,
   updateBallotThresholdsRecord,
   upsertBallotVote,
@@ -188,15 +188,14 @@ export async function openBallot(
       throw error
     }
 
-    await insertBallotAuditEvent(tx, {
+    await record(tx, {
+      entityType: "BALLOT",
       actorAccountId: freshActor.accountId,
       operation: "BALLOT_OPENED",
       entityId: created.id,
       details: {
         decisionId,
         meetingId: decision.meetingId,
-        quorumPercent: input.quorumPercent ?? "60.00",
-        majorityPercent: input.majorityPercent ?? "50.00",
       },
     })
 
@@ -244,19 +243,21 @@ export async function updateBallotThresholds(
       majorityPercent: input.majorityPercent,
     })
 
-    await insertBallotAuditEvent(tx, {
-      actorAccountId: freshActor.accountId,
-      operation: "BALLOT_THRESHOLDS_UPDATED",
-      entityId: ballotId,
-      details: {
-        ...(input.quorumPercent !== undefined
-          ? { quorumPercent: input.quorumPercent }
-          : {}),
-        ...(input.majorityPercent !== undefined
-          ? { majorityPercent: input.majorityPercent }
-          : {}),
-      },
-    })
+    const fields = (["quorumPercent", "majorityPercent"] as const).filter(
+      (field) => {
+        const requested = input[field]
+        return requested !== undefined && !ballot[field].equals(requested)
+      }
+    )
+    if (fields.length > 0) {
+      await record(tx, {
+        entityType: "BALLOT",
+        actorAccountId: freshActor.accountId,
+        operation: "BALLOT_THRESHOLDS_UPDATED",
+        entityId: ballotId,
+        details: { fields },
+      })
+    }
   })
 
   return getBallot(actor, ballotId)
@@ -330,15 +331,14 @@ export async function castMyVote(
       votedAt: now,
     })
 
-    // L'audit ne contient jamais le choix individuel (confidentialité du scrutin)
-    await insertBallotAuditEvent(tx, {
-      actorAccountId: freshActor.accountId,
-      operation: "BALLOT_VOTE_RECORDED",
-      entityId: ballotId,
-      details: {
-        seatId: representation.seatId,
-      },
-    })
+    if (saved.choiceChanged) {
+      await record(tx, {
+        entityType: "BALLOT",
+        actorAccountId: freshActor.accountId,
+        operation: "BALLOT_VOTE_RECORDED",
+        entityId: ballotId,
+      })
+    }
 
     return {
       choice: saved.choice,
@@ -408,13 +408,11 @@ export async function retractMyVote(
     )
 
     if (deleted.count > 0) {
-      await insertBallotAuditEvent(tx, {
+      await record(tx, {
+        entityType: "BALLOT",
         actorAccountId: freshActor.accountId,
         operation: "BALLOT_VOTE_RETRACTED",
         entityId: ballotId,
-        details: {
-          seatId: representation.seatId,
-        },
       })
     }
   })
@@ -465,7 +463,7 @@ export async function closeBallot(
     const quorumPercent = Number(ballot.quorumPercent).toFixed(2)
     const majorityPercent = Number(ballot.majorityPercent).toFixed(2)
 
-    const calc = await closeBallotAndPersistResult(tx, {
+    await closeBallotAndPersistResult(tx, {
       ballotId,
       decisionId: ballot.decisionId,
       meetingId: ballot.meetingId,
@@ -482,16 +480,12 @@ export async function closeBallot(
       representatives: [...representativesBySeat.values()],
     })
 
-    await insertBallotAuditEvent(tx, {
+    await record(tx, {
+      entityType: "BALLOT",
       actorAccountId: freshActor.accountId,
       operation: "BALLOT_CLOSED",
       entityId: ballotId,
-      details: {
-        decisionId: ballot.decisionId,
-        outcome: calc.outcome,
-        quorumReached: calc.quorumReached,
-        votesCast: calc.votesCast,
-      },
+      details: { decisionId: ballot.decisionId },
     })
   })
 
