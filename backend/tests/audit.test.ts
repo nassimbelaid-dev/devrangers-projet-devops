@@ -42,8 +42,6 @@ async function loadBackend() {
     db,
     transaction,
     service,
-    ballotService,
-    authService,
     password,
   ] = await Promise.all([
     import("@/app/api/v1/audit-events/route"),
@@ -61,8 +59,6 @@ async function loadBackend() {
     import("@/lib/prisma"),
     import("../db/transaction"),
     import("../modules/audit/audit.service"),
-    import("../modules/deliberations/ballots.service"),
-    import("../modules/auth/auth.service"),
     import("../modules/auth/password"),
   ])
   return {
@@ -81,8 +77,6 @@ async function loadBackend() {
     db: db.prisma,
     transaction: transaction.runInCommitteeTransaction,
     record: service.record,
-    retractVote: ballotService.retractMyVote,
-    requireActor: authService.requireActor,
     hashPassword: password.hashPassword,
   }
 }
@@ -756,9 +750,18 @@ it("trace les changements effectifs d'un scrutin sans conserver les choix de vot
     )
     assert.equal(saved.choice, choice)
   }
-  const voter = await app.requireActor(asUser("membre", ballotPath))
-  await app.retractVote(voter, ballot.id)
-  await app.retractVote(voter, ballot.id)
+  const voteWhere = { ballotId: ballot.id }
+  assert.equal(await app.db.ballotVote.count({ where: voteWhere }), 1)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await app.vote.DELETE(
+      asUser("membre", ballotPath + "/my-vote", "DELETE"),
+      ctx(ballot.id)
+    )
+    assert.equal(response.status, 204, await response.clone().text())
+    assert.equal(response.body, null)
+    assert.equal(await response.text(), "")
+    assert.equal(await app.db.ballotVote.count({ where: voteWhere }), 0)
+  }
   const events = await app.db.auditEvent.findMany({
     where: { entityId: ballot.id },
   })

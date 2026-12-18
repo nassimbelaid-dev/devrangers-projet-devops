@@ -26,10 +26,7 @@ const handleDELETE = protectedHandler(
   async ({ params, actor }) => {
     const ballotId = ballotIdSchema.parse(params.id)
     await retractMyVote(actor, ballotId)
-    return {
-      status: 204,
-      data: null,
-    }
+    return { status: 204 }
   }
 )
 

@@ -112,7 +112,7 @@ Utiliser `operation` et `entityType` comme clés pour les libellés de l’inter
 
 `backend/tests/audit.test.ts` couvre l’accès des cinq rôles, la validation, la pagination, les événements historiques, la confidentialité, le Comité, les répétitions sans effet, le rollback et le retry. Les suites historiques vérifient aussi les producteurs et les protections SQL. Les tests utilisent les bases PostgreSQL isolées décrites dans [Tests automatisés PostgreSQL](../database/TESTS_BDD.md).
 
-Le retrait d’un vote est vérifié au niveau du service. La route existante `DELETE /api/v1/ballots/{id}/my-vote` tente de construire un corps JSON avec le statut `204`, ce qui provoque un `500` après la mutation. Le transport de cette route relève du module Scrutins.
+Le test de non-régression de `DELETE /api/v1/ballots/{id}/my-vote` vérifie la réponse `204` sans corps, la suppression du vote en base et l’absence de trace d’audit supplémentaire lors d’un second retrait.
 
 | Commande            | Résultat                                                                                    |
 | ------------------- | ------------------------------------------------------------------------------------------- |
