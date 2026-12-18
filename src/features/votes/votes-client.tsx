@@ -83,7 +83,7 @@ export function VotesClient() {
   if (!user) return null
   return (
     <VotesPageContent
-      key={`${user.id}:${user.role}:${user.memberId ?? ""}`}
+      key={`${user.id}:${user.role}:${user.member?.id ?? ""}`}
       user={user}
     />
   )
@@ -480,7 +480,7 @@ function ActiveBallot({
             <TabsContent value="vote" className="mt-0">
               <BallotPanel
                 ballot={ballot}
-                memberId={user.memberId}
+                memberId={user.member?.id}
                 canVote={
                   running &&
                   ballot.canVote &&
