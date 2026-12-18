@@ -355,7 +355,7 @@ export function NotificationsClient() {
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {formatNotificationDate(item.createdAt, locale)}
-                        {item.senderName && ` · ${t(item.senderName)}`}
+                        {item.senderName && ` · ${item.senderName}`}
                       </p>
                     </div>
                     <Button

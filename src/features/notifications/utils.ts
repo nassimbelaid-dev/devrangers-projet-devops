@@ -57,7 +57,8 @@ function notificationText(
   fallback: string,
   t: Translate
 ) {
-  if (!key || !hasUiText(key)) return t(fallback)
+  if (!key || !hasUiText(key))
+    return hasUiText(fallback) ? t(fallback) : fallback
   const values = item.templateValues
   const entries =
     values && typeof values === "object" && !Array.isArray(values)

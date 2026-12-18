@@ -96,6 +96,12 @@ test("reprend le texte persistant et construit uniquement les liens métier disp
     notificationTitle(notice, (key) => key),
     notice.title
   )
+  assert.equal(
+    notificationTitle({ ...notice, title: "toString" }, () => {
+      assert.fail("Seules les clés du catalogue sont traduites.")
+    }),
+    "toString"
+  )
   assert.equal(notificationHref(null, "fr"), null)
   assert.equal(notificationHref({ type: "MINUTES", id: "pv" }, "fr"), null)
   assert.equal(
