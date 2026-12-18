@@ -1,0 +1,67 @@
+# Intégration frontend–backend du Journal d’audit
+
+## Modifications
+
+- Le tableau affiche les événements PostgreSQL par ordre décroissant, à raison de dix lignes par page. Les colonnes, les six champs de filtre et la présentation du détail restent ceux du journal validé. Les libellés de l’écran et du contexte connu sont disponibles en français, anglais et arabe.
+- Les sélecteurs proviennent du journal. Le filtre Utilisateur transmet l’UUID du compte, ce qui distingue les homonymes et conserve les acteurs désactivés. Les options de type regroupent les variantes de casse historiques. Les opérations utilisent leurs codes exacts et les codes inconnus restent consultables.
+- Les jours saisis sont interprétés dans `Africa/Algiers`. Le filtre **Du** débute au premier instant du jour. Le filtre **Au** inclut la journée entière et transmet la borne exclusive du lendemain.
+- La recherche retrouve les noms et rôles affichés, les opérations, les modules, les UUID d’objets et les détails projetés. Elle compare les chaînes sans distinction de casse ni d’accent et couvre toutes les pages du périmètre défini par les filtres. Les commandes locales de démonstration ont cessé d’écrire dans un journal navigateur. Le journal ne charge ni n’importe les anciennes entrées locales.
+
+| Endpoint                           | Rôle                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/audit-events`         | Liste et détail en ligne. Filtres `actorAccountId`, `operation`, `entityType`, `from`, `to`, `page` et `pageSize`.        |
+| `GET /api/v1/audit-events/filters` | Noms actuels et identifiants des acteurs présents dans le journal, état actif, et codes distincts d’opération et de type. |
+
+La recherche libre charge par pages de 100 les lignes déjà réduites par les filtres structurés. Elle utilise les libellés traduits et le contexte autorisé, et son coût augmente avec la taille du périmètre. Une insertion simultanée peut déplacer des lignes entre deux pages. La pagination serveur par dix reste utilisée pour la consultation sans recherche. [Contrat d’audit](../backend/AUDIT_BACKEND.md)
+
+## Permissions et intégrité
+
+- La page et ses requêtes nécessitent un administrateur actif avec la capacité `audit.read`. Les deux lectures vérifient la session dans le backend et utilisent `Cache-Control: private, no-store`. Une session absente, expirée ou inactive reçoit `401`. Un autre rôle authentifié reçoit `403`.
+- Les routes d’audit et l’écran offrent uniquement la consultation. PostgreSQL rejette `UPDATE`, `DELETE` et `TRUNCATE` sur `audit_events`. Les références subsistent après retrait d’une entité et les noms, rôles et états d’acteur reflètent les comptes actuels.
+- Les services métier écrivent les traces dans la transaction de l’opération. Un rollback retire la trace avec l’opération et une commande répétée sans changement effectif n’ajoute pas de trace de mise à jour. Les sélecteurs exposent des données minimales et le tableau exploite uniquement le contexte projeté par le catalogue. Les secrets, contacts privés, contenus libres, clés de stockage et choix de vote individuels restent exclus du contexte.
+
+## Couverture des producteurs
+
+| Domaine               | Événements vérifiés                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comptes               | Création, modification des champs d’identité ou du rôle, désactivation et réactivation. Le contexte contient les noms des champs et les états autorisés. |
+| Comité                | Membres et mandats créés, modifiés et retirés, sièges créés et modifiés. L’UUID historique reste consultable après un retrait métier.                    |
+| Réunions              | Planification, modification, composition, convocation ou renvoi, présence, démarrage, clôture et annulation.                                             |
+| Agenda                | Proposition, édition, ajout de pièce, validation, rejet, réordonnancement et retrait.                                                                    |
+| Décisions et scrutins | Création de décision, ouverture et clôture du scrutin, seuils, dépôt et retrait du vote. Les choix individuels restent privés.                           |
+| Actions               | Création, modification, réattribution, déplacement, changement de statut et suppression lorsque permise.                                                 |
+| Documents             | Création, modification, ajout de version et validation.                                                                                                  |
+| Historique            | Les décisions et PV importés restent consultables, avec leur provenance et leur acteur système lorsqu’inconnu.                                           |
+
+Les producteurs PV et Archives restent tributaires de leurs commandes serveur. L’édition du profil, les opérations personnelles de notification, les rappels et la lecture de fichiers suivent leurs contrats existants. [Catalogue et opérations](../backend/AUDIT_BACKEND.md#catalogue-et-couverture)
+
+## Vérifications automatisées
+
+| Vérification ciblée                                                | Résultat                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/tests/audit.test.ts`                                      | 11 tests réussis, dont l’isolation des rôles, les filtres, l’historique, les données sensibles et l’atomicité.                                                                                                                     |
+| Protection SQL append-only                                         | 1 scénario réussi. Refus de `UPDATE`, `DELETE` et `TRUNCATE` sur le journal.                                                                                                                                                       |
+| Scénarios des producteurs Comptes, Décisions, Actions et Documents | 8 scénarios réussis. Ils couvrent la création, l’édition et les changements d’état des comptes, le rollback si l’audit échoue, la création de décision, la réattribution d’action et le cycle documentaire avec ajout de versions. |
+| `qa/audit-api.test.ts` et `qa/frontend.test.ts`                    | 6 tests réussis, dont la sérialisation des filtres, la recherche sur plusieurs pages et le calcul des bornes d’Alger.                                                                                                              |
+| `pnpm test:e2e audit.spec.ts --project=desktop`                    | 1 parcours réussi sur une compilation de production isolée avec des polices locales de substitution. Vérifie les filtres, la recherche sur plusieurs pages, les détails et le refus pour un membre.                                |
+| TypeScript, ESLint et Prettier                                     | Contrôles réussis.                                                                                                                                                                                                                 |
+
+Les tests PostgreSQL ont été relancés sur PostgreSQL 18.7 dans une instance temporaire WSL après le passage du stockage Docker local en lecture seule. Les scénarios utilisent les migrations et les garde-fous de la [base de test dédiée](../database/TESTS_BDD.md).
+
+## Checklist de recette manuelle
+
+Utiliser une base de recette et les comptes seedés `admin@comite.test`, `president@comite.test`, `secretaire@comite.test`, `membre@comite.test` et `archives@comite.test`. Ouvrir des sessions séparées pour changer de rôle. [Comptes de recette](../database/SEED.md)
+
+| Contrôle                              | Actions et résultat attendu                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [ ] AUD-01 · Accès                    | Ouvrir directement `/fr/audit` déconnecté, puis avec chacun des cinq rôles. L’administrateur voit le journal. Les autres comptes authentifiés voient le refus et la navigation masque le module. Vérifier `401` et `403` sur les deux routes d’audit avec les sessions correspondantes.                                                             |
+| [ ] AUD-02 · Visuel et langues        | Administrateur. Comparer le titre, le bloc des six filtres, les sept colonnes et les boutons de pagination à la version validée, sur bureau et mobile. Vérifier les libellés en FR, EN et AR, y compris le sens RTL.                                                                                                                                |
+| [ ] AUD-03 · Consultation réelle      | Administrateur. Créer un siège puis le renommer. Dans le journal, combiner Utilisateur, Module **Sièges** et Opération. Vérifier la date, l’UUID du siège, l’acteur et **Champs modifiés · Libellé** après le renommage. Rejouer les mêmes valeurs et confirmer l’absence de trace supplémentaire.                                                  |
+| [ ] AUD-04 · Dates civiles            | Administrateur. Utiliser une journée comprenant des événements proches de minuit à Alger. Renseigner cette même date dans **Du** et **Au**. Les événements de cette seule journée apparaissent. Inverser ensuite les bornes et vérifier le message de période invalide.                                                                             |
+| [ ] AUD-05 · Pagination et recherche  | Administrateur. Préparer plus de dix traces d’un même type. Vérifier les boutons Précédent et Suivant, puis rechercher l’UUID d’une entrée de la deuxième page. Le résultat apparaît dès la première page de recherche. Vérifier aussi les accents, une recherche combinée avec un filtre et le résultat vide.                                      |
+| [ ] AUD-06 · Acteurs historiques      | Administrateur. Consulter un import historique puis faire produire une trace à un compte de recette désactivable. Renommer et désactiver ce compte. L’import affiche l’acteur système ou inconnu. Le compte apparaît sous son nom actuel dans le filtre et ses anciens événements restent disponibles.                                              |
+| [ ] AUD-07 · Comptes et Comité        | Administrateur. Créer un compte, changer le rôle d’un compte de recette et le désactiver puis le réactiver. Ajouter puis retirer un mandat éligible. Vérifier les traces, les UUID conservés et la présence des seuls noms des champs modifiés.                                                                                                     |
+| [ ] AUD-08 · Séance et vote           | Secrétaire et président. Convoquer une séance, soumettre et revoir une proposition, démarrer, renseigner les présences et ouvrir un scrutin. Voter et retirer le vote avec un membre éligible, puis clôturer. L’administrateur voit les opérations réussies et leurs références, ainsi que le dépôt et le retrait du vote sans le choix individuel. |
+| [ ] AUD-09 · Action et document       | Secrétaire. Réattribuer une action, changer son statut, déposer une version documentaire puis valider le document. Vérifier les événements correspondants et les références autorisées. Le journal ne restitue pas la clé de stockage ni le contenu du document.                                                                                    |
+| [ ] AUD-10 · Immutabilité             | Administrateur. Vérifier l’absence de commande d’écriture dans le journal et le refus `405` de POST, PATCH et DELETE sur ses routes. Vérifier le contrôle SQL sur la base isolée via le scénario append-only, puis relire les événements.                                                                                                           |
+| [ ] AUD-11 · Confidentialité et échec | Administrateur. Créer un compte de recette et inspecter la réponse du journal, le détail et le sélecteur. Le mot de passe, son empreinte et les jetons restent absents. Tenter une mutation métier refusée et vérifier qu’aucune trace de succès n’est créée.                                                                                       |

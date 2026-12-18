@@ -425,8 +425,5 @@ test("Transitions, permissions, projections et historique du frontend statique",
   assert.equal(archiveDemoRecord("documents", draft.id), null)
   login("secretaire")
   assert.ok(change("documents", draft.id, { visibility: "Comité" }))
-  const audit = storage.get(auditKey)!
-  for (const operation of ["Signer", "Archiver", "Annuler", "Convoquer"])
-    assert.match(audit, new RegExp(operation))
-  assert.doesNotMatch(audit, /password|choice|closedResult/)
+  assert.equal(storage.has(auditKey), false)
 })

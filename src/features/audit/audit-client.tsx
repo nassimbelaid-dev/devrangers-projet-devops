@@ -1,13 +1,18 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
+import { useParams } from "next/navigation"
 import { useUiText } from "@/features/ui-text"
 
-import { getRoleLabel, hasPermission } from "@/lib/auth/permissions"
+import {
+  getAuditFilters,
+  listAuditEvents,
+  listAuditSearchCandidates,
+} from "@/lib/api/audit"
+import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
-import { useAuditEvents } from "@/lib/demo-audit"
 
-import { Badge } from "@/components/ui/badge"
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -19,81 +24,142 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ApiFeedback } from "@/components/auth/api-feedback"
+import {
+  auditActorName,
+  auditActorRole,
+  auditDayBoundary,
+  auditDetailLines,
+  auditModuleLabel,
+  auditOperationLabel,
+  auditTimeZone,
+  matchesAuditSearch,
+  normalizeAuditSearch,
+} from "./presentation"
 
 const pageSize = 10
+const noOptions = { actors: [], operations: [], entityTypes: [] }
 
 export function AuditClient() {
   const { user } = useAuth()
-  const events = useAuditEvents(user)
+  return user?.role === "admin" &&
+    user.isActive !== false &&
+    hasPermission(user, "audit") ? (
+    <AuditJournal key={user.id} />
+  ) : null
+}
+
+function withDistinctLabels(options: { value: string; label: string }[]) {
+  const counts = new Map<string, number>()
+  for (const { label } of options)
+    counts.set(label, (counts.get(label) ?? 0) + 1)
+  return options.map(({ value, label }) => ({
+    value,
+    label: counts.get(label) === 1 ? label : `${label} · ${value}`,
+  }))
+}
+
+function AuditJournal() {
   const t = useUiText()
+  const { lang } = useParams<{ lang: string }>()
   const [query, setQuery] = useState("")
   const [actor, setActor] = useState("")
   const [operation, setOperation] = useState("")
   const [module, setModule] = useState("")
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
-  const [page, setPage] = useState(0)
-  if (!hasPermission(user, "audit")) return null
+  const [page, setPage] = useState(1)
 
-  const normalize = (value: string) =>
-    value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase()
-  const filtered = events
-    .filter((event) => {
-      const date = new Date(event.occurredAt)
-      const day = date.toLocaleDateString("sv-SE", {
-        timeZone: "Africa/Algiers",
-      })
-      const haystack = [
-        event.details?.actorName,
-        event.entityId,
-        event.details?.reference,
-        t(event.operation),
-        t(event.entityType),
-        event.details?.status && t(event.details.status),
-        ...(event.details?.changes ?? []).map((change) => t(change)),
-      ].join(" ")
-      return (
-        (!actor || event.details?.actorName === actor) &&
-        (!operation || event.operation === operation) &&
-        (!module || event.entityType === module) &&
-        (!from || day >= from) &&
-        (!to || day <= to) &&
-        normalize(haystack).includes(normalize(query.trim()))
+  const search = normalizeAuditSearch(query)
+  const searching = Boolean(search)
+  const fromInstant = auditDayBoundary(from)
+  const toInstant = auditDayBoundary(to, true)
+  const invalidPeriod =
+    fromInstant === null ||
+    toInstant === null ||
+    Boolean(from && to && from > to)
+  const requestPage = searching ? 1 : page
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      if (invalidPeriod) return null
+      const filters = {
+        actorAccountId: actor || undefined,
+        operation: operation || undefined,
+        entityType: module || undefined,
+        from: fromInstant ?? undefined,
+        to: toInstant ?? undefined,
+      }
+      if (searching) {
+        const data = await listAuditSearchCandidates(filters, signal)
+        return { data, total: data.length }
+      }
+      const result = await listAuditEvents(
+        { ...filters, page: requestPage, pageSize },
+        signal
       )
-    })
-    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
-  const total = Math.max(1, Math.ceil(filtered.length / pageSize))
-  const current = Math.min(page, total - 1)
+      return { data: result.data, total: result.page.total }
+    },
+    [
+      actor,
+      operation,
+      module,
+      fromInstant,
+      toInstant,
+      invalidPeriod,
+      searching,
+      requestPage,
+    ]
+  )
+  const filtersQuery = useApiQuery(getAuditFilters)
+  const results = useApiQuery(load)
+  const options =
+    filtersQuery.status === "ready" ? filtersQuery.data : noOptions
+  const data = results.status === "ready" ? results.data : null
+  const matches = searching
+    ? data?.data.filter((event) => matchesAuditSearch(event, search, t))
+    : undefined
+  const total = Math.max(
+    1,
+    Math.ceil((matches?.length ?? data?.total ?? 0) / pageSize)
+  )
+  const current = Math.min(page, total)
+  const rows = matches
+    ? matches.slice((current - 1) * pageSize, current * pageSize)
+    : (data?.data ?? [])
   const selects = [
     {
       id: "audit-actor",
       label: "Utilisateur",
       selected: actor,
       set: setActor,
-      options: [
-        ...new Set(
-          events.flatMap((event) =>
-            event.details?.actorName ? [event.details.actorName] : []
-          )
-        ),
-      ].sort(),
-      translate: false,
+      options: withDistinctLabels(
+        options.actors.map(({ id, currentName, isActive }) => ({
+          value: id,
+          label: isActive ? currentName : `${currentName} · ${t("Désactivé")}`,
+        }))
+      ),
     },
     {
       id: "audit-operation",
       label: "Opération",
       selected: operation,
       set: setOperation,
-      options: [...new Set(events.map((event) => event.operation))].sort(),
-      translate: true,
+      options: withDistinctLabels(
+        options.operations.map((value) => ({
+          value,
+          label: auditOperationLabel(value, t),
+        }))
+      ),
     },
     {
       id: "audit-module",
       label: "Module",
       selected: module,
       set: setModule,
-      options: [...new Set(events.map((event) => event.entityType))].sort(),
-      translate: true,
+      options: options.entityTypes.map((value) => ({
+        value,
+        label: auditModuleLabel(value, t),
+      })),
     },
   ]
 
@@ -104,7 +170,7 @@ export function AuditClient() {
       </h1>
       <p className="text-sm text-muted-foreground">
         {t(
-          "Journal de démonstration. Les événements des réunions réelles sont enregistrés côté serveur."
+          "Les événements sont consultables en lecture seule. Les noms et les rôles sont ceux des comptes actuels."
         )}
       </p>
       <div className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -116,7 +182,7 @@ export function AuditClient() {
             value={query}
             onChange={(event) => {
               setQuery(event.target.value)
-              setPage(0)
+              setPage(1)
             }}
           />
         </div>
@@ -127,15 +193,16 @@ export function AuditClient() {
               id={field.id}
               className="h-9 w-full rounded-md border bg-background px-3 text-sm"
               value={field.selected}
+              disabled={filtersQuery.status !== "ready"}
               onChange={(event) => {
                 field.set(event.target.value)
-                setPage(0)
+                setPage(1)
               }}
             >
               <option value="">{t("Tous")}</option>
-              {field.options.map((option) => (
-                <option key={option} value={option}>
-                  {field.translate ? t(option) : option}
+              {field.options.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </select>
@@ -153,12 +220,15 @@ export function AuditClient() {
               value={field.value}
               onChange={(event) => {
                 field.set(event.target.value)
-                setPage(0)
+                setPage(1)
               }}
             />
           </div>
         ))}
       </div>
+      {filtersQuery.status === "error" && (
+        <ApiFeedback error={filtersQuery.error} retry={filtersQuery.retry} />
+      )}
       <div className="rounded-lg border">
         <Table>
           <TableHeader>
@@ -179,53 +249,56 @@ export function AuditClient() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered
-              .slice(current * pageSize, (current + 1) * pageSize)
-              .map((event) => (
-                <TableRow key={event.id}>
-                  <TableCell>
-                    <time dateTime={event.occurredAt}>
-                      {new Date(event.occurredAt).toLocaleString(undefined, {
-                        timeZone: "Africa/Algiers",
-                      })}
-                    </time>
-                  </TableCell>
-                  <TableCell>{event.details?.actorName ?? "—"}</TableCell>
-                  <TableCell>
-                    {event.details?.actorRole
-                      ? t(getRoleLabel(event.details.actorRole))
-                      : "—"}
-                  </TableCell>
-                  <TableCell>{t(event.operation)}</TableCell>
-                  <TableCell>{t(event.entityType)}</TableCell>
-                  <TableCell>
-                    <code className="text-xs">
-                      {event.details?.reference ?? event.entityId}
-                    </code>
-                  </TableCell>
-                  <TableCell className="whitespace-normal">
-                    {event.details?.demonstration && (
-                      <Badge variant="outline">{t("Démonstration")}</Badge>
-                    )}
-                    {event.details?.status
-                      ? event.details.previousStatus &&
-                        event.details.previousStatus !== event.details.status
-                        ? `${t(event.details.previousStatus)} → ${t(event.details.status)}`
-                        : t(event.details.status)
-                      : "—"}
-                    {event.details?.changes?.map((change) => (
-                      <div key={change}>{t(change)}</div>
-                    ))}
-                  </TableCell>
-                </TableRow>
-              ))}
-            {!filtered.length && (
+            {rows.map((event) => (
+              <TableRow key={event.id}>
+                <TableCell>
+                  <time dateTime={event.occurredAt}>
+                    {new Date(event.occurredAt).toLocaleString(lang, {
+                      timeZone: auditTimeZone,
+                    })}
+                  </time>
+                </TableCell>
+                <TableCell>{auditActorName(event, t)}</TableCell>
+                <TableCell>{auditActorRole(event, t)}</TableCell>
+                <TableCell title={event.operation}>
+                  {auditOperationLabel(event.operation, t)}
+                </TableCell>
+                <TableCell title={event.entityType}>
+                  {auditModuleLabel(event.entityType, t)}
+                </TableCell>
+                <TableCell>
+                  <code className="text-xs">{event.entityId}</code>
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {event.details
+                    ? auditDetailLines(event.details, t).map((line) => (
+                        <div key={line.key} className="break-words">
+                          <span className="text-muted-foreground">
+                            {line.label}
+                          </span>
+                          {" · "}
+                          {line.value}
+                        </div>
+                      ))
+                    : "—"}
+                </TableCell>
+              </TableRow>
+            ))}
+            {!rows.length && (
               <TableRow>
                 <TableCell
                   colSpan={7}
                   className="py-10 text-center text-muted-foreground"
                 >
-                  {t("Aucun événement d’audit.")}
+                  {invalidPeriod ? (
+                    <p role="alert">{t("Choisissez une période valide.")}</p>
+                  ) : results.status === "error" ? (
+                    <ApiFeedback error={results.error} retry={results.retry} />
+                  ) : results.status === "loading" ? (
+                    <p role="status">{t("Chargement…")}</p>
+                  ) : (
+                    t("Aucun événement d’audit.")
+                  )}
                 </TableCell>
               </TableRow>
             )}
@@ -234,13 +307,13 @@ export function AuditClient() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <span role="status">
-          {t("Page {page} sur {total}", { page: current + 1, total })}
+          {t("Page {page} sur {total}", { page: current, total })}
         </span>
         <div className="flex gap-2">
           <Button
             variant="outline"
             size="sm"
-            disabled={current === 0}
+            disabled={!data || current === 1}
             onClick={() => setPage(current - 1)}
           >
             {t("Précédent")}
@@ -248,7 +321,7 @@ export function AuditClient() {
           <Button
             variant="outline"
             size="sm"
-            disabled={current + 1 === total}
+            disabled={!data || current === total}
             onClick={() => setPage(current + 1)}
           >
             {t("Suivant")}

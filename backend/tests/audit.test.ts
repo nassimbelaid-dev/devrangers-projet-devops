@@ -2,12 +2,13 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { after, before, it } from "node:test"
 
-import type { AuditEventDto } from "../modules/audit/audit.dto"
+import type { AuditEventDto, AuditFiltersDto } from "../modules/audit/audit.dto"
 
 import { provision, runPnpm } from "../../tests/database/environment"
 
 const origin = "http://localhost:3000"
 const auditPath = "/api/v1/audit-events"
+const filtersPath = `${auditPath}/filters`
 const users = [
   "admin",
   "president",
@@ -28,6 +29,7 @@ type Page = {
 async function loadBackend() {
   const [
     audit,
+    filters,
     auth,
     seats,
     seat,
@@ -45,6 +47,7 @@ async function loadBackend() {
     password,
   ] = await Promise.all([
     import("@/app/api/v1/audit-events/route"),
+    import("@/app/api/v1/audit-events/filters/route"),
     import("@/app/api/v1/auth/sign-in/route"),
     import("@/app/api/v1/seats/route"),
     import("@/app/api/v1/seats/[id]/route"),
@@ -63,6 +66,7 @@ async function loadBackend() {
   ])
   return {
     audit,
+    filters,
     auth,
     seats,
     seat,
@@ -175,6 +179,7 @@ it("renvoie l'enveloppe d'un journal PostgreSQL vide", () => {
 
 it("réserve la lecture à l'administrateur actif et expose uniquement GET", async () => {
   assert.equal((await app.audit.GET(request(auditPath))).status, 401)
+  assert.equal((await app.filters.GET(request(filtersPath))).status, 401)
   const cookieName = accounts.get("admin")!.cookie.split("=")[0]
   assert.equal(
     (await app.audit.GET(request(auditPath, "GET", `${cookieName}=invalide`)))
@@ -185,16 +190,23 @@ it("réserve la lecture à l'administrateur actif et expose uniquement GET", asy
     const response = await app.audit.GET(asUser(user, auditPath))
     assert.equal(response.status, 403, user)
     assert.equal(response.headers.get("cache-control"), "private, no-store")
+    assert.equal(
+      (await app.filters.GET(asUser(user, filtersPath))).status,
+      403,
+      user
+    )
   }
   await journal()
   const id = accounts.get("admin")!.id
   await app.db.account.update({ where: { id }, data: { isActive: false } })
   try {
     assert.equal((await app.audit.GET(asAdmin(auditPath))).status, 401)
+    assert.equal((await app.filters.GET(asAdmin(filtersPath))).status, 401)
   } finally {
     await app.db.account.update({ where: { id }, data: { isActive: true } })
   }
   assert.deepEqual(Object.keys(app.audit).sort(), ["GET"])
+  assert.deepEqual(Object.keys(app.filters).sort(), ["GET"])
 })
 
 it("valide les dates, UUID, codes, paramètres et bornes de pagination", async () => {
@@ -337,23 +349,52 @@ it("conserve les codes d'import, les acteurs inconnus et l'identité actuelle d'
     data: { isActive: false, firstName: "NomActuel" },
   })
   try {
-    const { data } = await journal(`?actorAccountId=${actor}`)
-    assert.ok(data.length)
+    const { data: actorEvents } = await journal(`?actorAccountId=${actor}`)
+    assert.ok(actorEvents.length)
     assert.ok(
-      data.every((row) => row.actor?.currentName.startsWith("NomActuel "))
+      actorEvents.every((row) =>
+        row.actor?.currentName.startsWith("NomActuel ")
+      )
     )
     assert.ok(
-      data.every(
+      actorEvents.every(
         (row) => row.actor?.currentRole === "PRESIDENT" && !row.actor.isActive
       )
     )
-    assert.ok(data.every((row) => row.actor && !("email" in row.actor)))
+    assert.ok(actorEvents.every((row) => row.actor && !("email" in row.actor)))
+
+    const response = await app.filters.GET(asAdmin(filtersPath))
+    assert.equal(response.headers.get("cache-control"), "private, no-store")
+    const filters = await data<AuditFiltersDto>(response)
+    const option = filters.actors.find(({ id }) => id === actor)
+    assert.deepEqual(option, {
+      id: actor,
+      currentName: actorEvents[0].actor!.currentName,
+      isActive: false,
+    })
   } finally {
     await app.db.account.update({
       where: { id: actor },
       data: { ...before, isActive: true },
     })
   }
+})
+
+it("dérive les sélecteurs du journal, sans doublons de casse ni détails historiques", async () => {
+  const filtered = await app.filters.GET(asAdmin(`${filtersPath}?page=1`))
+  assert.equal(filtered.status, 400)
+  const { actors, operations, entityTypes } = await data<AuditFiltersDto>(
+    await app.filters.GET(asAdmin(filtersPath))
+  )
+  assert.ok(operations.includes("IMPORT_HISTORICAL_DECISION"))
+  assert.equal(entityTypes.filter((code) => code === "DECISION").length, 1)
+  assert.ok(entityTypes.includes("MINUTES"))
+  assert.ok(
+    actors.every(
+      (actor) =>
+        Object.keys(actor).sort().join(",") === "currentName,id,isActive"
+    )
+  )
 })
 
 it("filtre les données sensibles à l'écriture et dans les événements historiques", async () => {
@@ -418,6 +459,14 @@ it("filtre les données sensibles à l'écriture et dans les événements histor
   for (const row of historical.slice(1)) {
     assert.equal(data.find(({ id }) => id === row.id)?.details, null)
   }
+  const filterResponse = await app.filters.GET(asAdmin(filtersPath))
+  assert.equal(filterResponse.status, 200)
+  const filterBody = await filterResponse.text()
+  assert.match(filterBody, /UNCLASSIFIED_FIXTURE/)
+  assert.doesNotMatch(
+    filterBody,
+    /jeton-secret|mot-de-passe-secret|cle-privee|rawBody/
+  )
   assert.deepEqual(
     (
       await app.db.auditEvent.findUniqueOrThrow({

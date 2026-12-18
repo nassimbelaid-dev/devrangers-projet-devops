@@ -9,6 +9,18 @@ export function insertAuditEvent(
   return tx.auditEvent.create({ data, select: { id: true } })
 }
 
+export async function findAuditFilterValues(db: DbClient) {
+  const [accounts, codes] = await Promise.all([
+    db.account.findMany({
+      where: { auditEvents: { some: {} } },
+      select: { id: true, firstName: true, lastName: true, isActive: true },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+    }),
+    db.auditEvent.groupBy({ by: ["operation", "entityType"] }),
+  ])
+  return { accounts, codes }
+}
+
 export async function findAuditEventsPage(
   db: DbClient,
   query: ListAuditEventsQuery

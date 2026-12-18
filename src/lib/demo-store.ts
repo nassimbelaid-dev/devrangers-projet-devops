@@ -27,7 +27,6 @@ import { hasPermission } from "@/lib/auth/permissions"
 import { getCurrentUser, useAuth } from "@/lib/auth/session"
 import { getDemoAccounts } from "@/lib/demo-account-store"
 
-import { auditBusinessChange } from "./demo-audit"
 import {
   applyDemoChange,
   applyMeetingWorkflow,
@@ -260,17 +259,8 @@ export function mutateDemoCollection<K extends keyof DemoState>(
   const result = applyDemoChange(current, key, updated, getDemoAccounts())
   feedback = result.error ?? ""
   if (!Object.is(current, result.state) || result.error) {
-    const before = current
     current = result.state
-    if (!result.error) {
-      persist()
-      auditBusinessChange(
-        actor!,
-        before,
-        current,
-        key === "ballots" ? ["ballots", "decisions"] : [key]
-      )
-    }
+    if (!result.error) persist()
     notify()
   }
   return result.error ?? null
@@ -755,24 +745,8 @@ export function runMeetingWorkflow(
   )
   feedback = result.error ?? ""
   if (!result.error && result.state !== current) {
-    const before = current
     current = result.state
     persist()
-    const operation = {
-      start: "Démarrer",
-      close: "Clôturer",
-      cancel: "Annuler",
-      "submit-minutes": "Soumettre",
-      "return-minutes": "Demander une correction",
-      "sign-minutes": "Signer",
-    }[action]
-    auditBusinessChange(
-      authenticated,
-      before,
-      current,
-      action.endsWith("-minutes") ? ["minutes"] : ["meetings"],
-      operation
-    )
     notify()
   } else if (result.error) notify()
   return result
@@ -804,16 +778,8 @@ export function sendMeetingInvitationsFromStore(
   )
   feedback = result.error ?? ""
   if (!result.error) {
-    const before = current
     current = result.state
     persist()
-    auditBusinessChange(
-      authenticated,
-      before,
-      current,
-      ["meetings"],
-      "Convoquer"
-    )
     notify()
   } else notify()
   return result
@@ -832,7 +798,6 @@ export function archiveDemoRecord(
   const meeting = current.meetings.find((entry) => entry.id === item.meetingId)
   const archivedAt = new Date().toISOString()
   const archivedBy = `${actor.firstName} ${actor.lastName}`
-  const before = current
   if (entity === "documents") {
     const document = current.documents.find((entry) => entry.id === id)!
     if (
@@ -892,7 +857,6 @@ export function archiveDemoRecord(
     }
   }
   persist()
-  auditBusinessChange(actor, before, current, [entity], "Archiver")
   notify()
   return null
 }
@@ -944,10 +908,8 @@ export function createMeetingMinutes(
   }
   const result = applyDemoChange(current, "minutes", [next, ...current.minutes])
   if (result.error) return { error: result.error }
-  const before = current
   current = result.state
   persist()
-  auditBusinessChange(authenticated, before, current, ["minutes"])
   notify()
   return { id }
 }

@@ -65,6 +65,8 @@ Cookie: <cookie de session>
 
 Les réponses utilisent `Cache-Control: private, no-store` et l’enveloppe d’erreur commune. L’API expose uniquement GET.
 
+`GET /api/v1/audit-events/filters` fournit les options des sélecteurs depuis le journal. La réponse contient `{ data: { actors, operations, entityTypes } }`. Chaque acteur expose uniquement `id`, `currentName` et `isActive`. Les comptes désactivés restent présents s’ils ont des traces. Les codes d’opération valides conservent leur casse exacte. Les types valides sont ramenés en majuscules et dédupliqués pour correspondre au filtre du journal. La route n’accepte aucun paramètre et applique les mêmes contrôles d’accès et de cache que la liste.
+
 ## Catalogue et couverture
 
 Les types ci-dessous sont écrits comme ils sont stockés par les producteurs. Les opérations historiques restent accessibles avec leur code d’origine. Les champs facultatifs absents ou invalides sont omis.
@@ -98,7 +100,7 @@ Le catalogue filtre les clés et vérifie les types et valeurs des champs autori
 
 ## Raccordement FR, EN et AR
 
-Utiliser `operation` et `entityType` comme clés pour les libellés de l’interface. Prévoir un repli sur le code pour un événement historique inconnu. Afficher `actor.currentName` quand le compte est connu et traduire le libellé système localement. L’écran statique filtre les dates par jour civil d’Alger. Pour reproduire un dernier jour inclus, envoyer son lendemain à minuit dans `to` et convertir les deux bornes en instants. La recherche textuelle libre du prototype, fondée sur les chaînes traduites et le contenu affiché, reste à spécifier pour une recherche serveur.
+L’interface traduit les codes connus d’opération et de type et affiche les codes historiques inconnus. Elle utilise le nom actuel du compte et un libellé localisé pour l’acteur système ou inconnu. Les bornes correspondent aux jours civils d’Alger. Le lendemain du dernier jour inclus fournit la borne `to` exclusive. La recherche libre parcourt la projection autorisée du périmètre structuré et compare les textes affichés, les codes et l’UUID de l’objet.
 
 ## Recette Postman
 

@@ -16,20 +16,19 @@ export const auditInstant = z
     /^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
   )
 
+export const auditEntityType = z
+  .string()
+  .regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)
+  .toUpperCase()
+export const auditOperationCode = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/)
+
 export const listAuditEventsQuerySchema = z
   .object({
     from: auditInstant.transform((value) => new Date(value)).optional(),
     to: auditInstant.transform((value) => new Date(value)).optional(),
     actorAccountId: uuid.optional(),
-    entityType: z
-      .string()
-      .regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)
-      .toUpperCase()
-      .optional(),
-    operation: z
-      .string()
-      .regex(/^[A-Z][A-Z0-9_]{0,63}$/)
-      .optional(),
+    entityType: auditEntityType.optional(),
+    operation: auditOperationCode.optional(),
     page: pageNumber.default("1"),
     pageSize: pageNumber.refine((value) => value <= 100).default("25"),
   })
@@ -53,4 +52,14 @@ export type AuditEventDto = {
   entityType: string
   entityId: string
   details: AuditDetails | null
+}
+
+export type AuditFiltersDto = {
+  actors: {
+    id: string
+    currentName: string
+    isActive: boolean
+  }[]
+  operations: string[]
+  entityTypes: string[]
 }
