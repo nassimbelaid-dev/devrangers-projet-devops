@@ -301,6 +301,19 @@ it("combine les filtres, respecte les bornes exclusives et stabilise le tri à d
       ({ occurredAt }) => occurredAt < from.toISOString()
     )
   )
+
+  const [literal] = await app.db.auditEvent.createManyAndReturn({
+    data: ["legacy_kind", "legacyXkind"].map((entityType) => ({
+      entityId: randomUUID(),
+      operation: "LEGACY_AUDIT",
+      entityType,
+    })),
+  })
+  const exact = await journal("?entityType=LEGACY_KIND")
+  assert.deepEqual(
+    exact.data.map(({ id }) => id),
+    [literal.id]
+  )
 })
 
 it("conserve les codes d'import, les acteurs inconnus et l'identité actuelle d'un compte désactivé", async () => {

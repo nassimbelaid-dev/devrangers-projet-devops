@@ -16,8 +16,9 @@ export async function findAuditEventsPage(
   const where: Prisma.AuditEventWhereInput = {
     occurredAt: { gte: query.from, lt: query.to },
     actorAccountId: query.actorAccountId,
+    // Prisma utilise ILIKE pour cette égalité PostgreSQL. Le souligné est littéral.
     entityType: query.entityType
-      ? { equals: query.entityType, mode: "insensitive" }
+      ? { equals: query.entityType.replaceAll("_", "\\_"), mode: "insensitive" }
       : undefined,
     operation: query.operation,
   }
