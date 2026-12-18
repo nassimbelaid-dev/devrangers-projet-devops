@@ -81,6 +81,7 @@ export function MeetingsClient({
   const { user } = useAuth()
   const queryParams = useSearchParams()
   const requested = queryParams.get("meeting")
+  const participantsTab = queryParams.get("tab") === "participants"
   const selectedId =
     requested &&
     (Object.hasOwn(seedIds, requested) ? seedIds[requested] : requested)
@@ -112,6 +113,7 @@ export function MeetingsClient({
     const url = new URL(window.location.href)
     if (id) url.searchParams.set("meeting", id)
     else url.searchParams.delete("meeting")
+    url.searchParams.delete("tab")
     window.history.replaceState(null, "", url)
   }
 
@@ -410,6 +412,7 @@ export function MeetingsClient({
           {(meeting) => (
             <MeetingDetails
               meeting={meeting}
+              initialTab={participantsTab ? "participants" : "infos"}
               onClose={() => select()}
               onEdit={(current) => setEditor({ meeting: current })}
               onChanged={refresh}

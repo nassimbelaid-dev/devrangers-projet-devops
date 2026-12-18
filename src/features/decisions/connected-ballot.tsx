@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useUiText } from "@/features/ui-text"
@@ -55,6 +55,7 @@ export function ConnectedBallot({
   const t = useUiText()
   const { lang } = useParams<{ lang: string }>()
   const { user } = useAuth()
+  const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
   const [updated, setUpdated] = useState(false)
@@ -69,24 +70,29 @@ export function ConnectedBallot({
   const canManage =
     decision.meetingStatus === "IN_PROGRESS" &&
     hasCapability(user, "decisions.manage")
+  const canManageAttendance =
+    decision.meetingStatus === "IN_PROGRESS" &&
+    hasCapability(user, "attendance.manage")
 
   async function mutate(
     operation: () => Promise<unknown>,
     changesDecision = false
   ) {
-    if (busy) return
+    if (pending.current) return
+    pending.current = true
     setBusy(true)
     setError(undefined)
     setUpdated(false)
     try {
       await operation()
       setUpdated(true)
-      query.retry()
       if (changesDecision) onChanged()
+      else query.retry()
     } catch (error) {
       setError(error)
       query.retry()
     } finally {
+      pending.current = false
       setBusy(false)
     }
   }
@@ -99,9 +105,22 @@ export function ConnectedBallot({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{t("Scrutin")}</h3>
         {ballot && (
-          <Badge variant="outline">
-            {t(ballot.state === "OPEN" ? "Ouvert" : "Clôturé")}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">
+              {t(ballot.state === "OPEN" ? "Ouvert" : "Clôturé")}
+            </Badge>
+            {ballot.state === "OPEN" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={onChanged}
+              >
+                {t("Actualiser le scrutin")}
+              </Button>
+            )}
+          </div>
         )}
       </div>
       {error !== undefined && <ApiFeedback error={error} />}
@@ -147,6 +166,15 @@ export function ConnectedBallot({
             </div>
           </dl>
           <Representatives ballot={ballot} />
+          {ballot.state === "OPEN" && canManageAttendance && (
+            <Button size="sm" variant="ghost" asChild>
+              <Link
+                href={`/${lang}/meetings?meeting=${decision.meetingId}&tab=participants`}
+              >
+                {t("Gérer les présences")}
+              </Link>
+            </Button>
+          )}
           {(ballot.state === "OPEN" || ballot.myVote) && (
             <p className="text-sm">
               {t("Mon vote")} ·{" "}

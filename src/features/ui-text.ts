@@ -2515,6 +2515,7 @@ Object.assign(translations.en, {
     "Without quorum, the decision stays pending and another ballot cannot be opened.",
   "Aucun scrutin associé.": "No associated ballot.",
   "Scrutin mis à jour.": "Ballot updated.",
+  "Actualiser le scrutin": "Refresh ballot",
   "Le vote est réservé aux membres présents qui représentent leur siège.":
     "Only present members representing their seat can vote.",
   "Voir dans Votes et résultats": "View in Votes and results",
@@ -2557,6 +2558,7 @@ Object.assign(translations.ar, {
     "عند عدم اكتمال النصاب يبقى القرار معلقًا ولا يمكن فتح اقتراع آخر.",
   "Aucun scrutin associé.": "لا يوجد اقتراع مرتبط.",
   "Scrutin mis à jour.": "تم تحديث الاقتراع.",
+  "Actualiser le scrutin": "تحديث الاقتراع",
   "Le vote est réservé aux membres présents qui représentent leur siège.":
     "يقتصر التصويت على الأعضاء الحاضرين الذين يمثلون مقاعدهم.",
   "Voir dans Votes et résultats": "عرض في التصويت والنتائج",

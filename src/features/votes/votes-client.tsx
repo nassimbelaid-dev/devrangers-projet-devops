@@ -59,7 +59,7 @@ export function VotesClient() {
     [ballotId]
   )
   const query = useApiQuery(load, revision)
-  const selected = useApiQuery(loadBallot, revision)
+  const selected = useApiQuery(loadBallot)
 
   function select(id?: string) {
     const url = new URL(window.location.href)
@@ -214,6 +214,7 @@ export function VotesClient() {
       )}
       {ballotId && selected.status === "ready" && selected.data && (
         <DecisionDetails
+          key={ballotId}
           id={selected.data.decisionId}
           revision={revision}
           fromVotes

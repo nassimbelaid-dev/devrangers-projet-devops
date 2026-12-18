@@ -67,11 +67,13 @@ const actions = {
 
 export function MeetingDetails({
   meeting,
+  initialTab = "infos",
   onClose,
   onEdit,
   onChanged,
 }: {
   meeting: MeetingDetailDto
+  initialTab?: "infos" | "participants"
   onClose: () => void
   onEdit: (current: MeetingDetailDto) => void
   onChanged: () => void
@@ -278,7 +280,7 @@ export function MeetingDetails({
             </Button>
           )}
         </div>
-        <Tabs defaultValue="infos">
+        <Tabs defaultValue={initialTab}>
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="infos">{t("Informations")}</TabsTrigger>
             <TabsTrigger value="participants">

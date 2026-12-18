@@ -118,6 +118,13 @@ export function DecisionDetails({
           </>
         )}
         <DialogFooter>
+          {fromVotes && decision && (
+            <Button variant="outline" asChild>
+              <Link href={`/${lang}/actions?decision=${decision.id}`}>
+                {t("Voir la décision")}
+              </Link>
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={close}>
             {t("Fermer")}
           </Button>
