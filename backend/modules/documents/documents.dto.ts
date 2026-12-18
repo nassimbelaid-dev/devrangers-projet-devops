@@ -50,6 +50,10 @@ export const listDocumentsQuerySchema = z
   .object({
     type: type.optional(),
     status: status.optional(),
+    excludeArchived: z
+      .literal("true")
+      .transform(() => true as const)
+      .optional(),
     meetingId: documentIdSchema.optional(),
     q: z
       .string()

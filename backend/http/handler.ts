@@ -69,6 +69,23 @@ export function requestMediaType(request: Request) {
     .toLowerCase()
 }
 
+export async function assertEmptyBody(request: Request, message: string) {
+  const reader = request.body?.getReader()
+  if (!reader) return
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return
+      if (value.byteLength > 0) {
+        void reader.cancel().catch(() => undefined)
+        throw Errors.validation(message)
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 async function readBoundedBody(request: Request, maxBytes: number) {
   const declared = Number(request.headers.get("content-length"))
   if (Number.isFinite(declared) && declared > maxBytes)

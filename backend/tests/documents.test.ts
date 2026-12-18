@@ -271,8 +271,26 @@ it("crée un brouillon sans version, édite les métadonnées et valide une seul
     ).title,
     "Compte rendu"
   )
+  const approveUrl = `${ORIGIN}${DOCUMENTS}/${document.id}/approve`
+  const route = { params: Promise.resolve({ id: document.id }) }
+  const headers = { origin: ORIGIN, cookie: cookies.get("secretaire")! }
+  await error(
+    await backend.approve.POST(
+      new Request(approveUrl, { method: "POST", headers, body: "{}" }),
+      route
+    ),
+    400,
+    "VALIDATION_ERROR"
+  )
+  const emptyStream = new Request(approveUrl, {
+    method: "POST",
+    headers,
+    body: "",
+  })
+  assert.ok(emptyStream.body)
   assert.equal(
-    (await data<Document>(await approve(document.id))).status,
+    (await data<Document>(await backend.approve.POST(emptyStream, route)))
+      .status,
     "APPROVED"
   )
   await error(await approve(document.id), 409, "DOCUMENT_STATE_CONFLICT")
@@ -434,13 +452,35 @@ it("hérite de la visibilité de la réunion et valide les filtres", async () =>
   await error(await getDocument(linked.id, "yanis"), 404, "NOT_FOUND")
   await error(await download(fileId, "yanis"), 404, "NOT_FOUND")
   const query = `?meetingId=${meeting.id}`
-  const list = await data<Document[]>(
+  const list = await data<(Document & { latestVersion: number | null })[]>(
     await backend.docs.GET(request(DOCUMENTS + query, "membre"))
   )
   assert.deepEqual(
     list.map(({ id }) => id),
     [linked.id]
   )
+  assert.equal(list[0]?.latestVersion, 1)
+  const byMeetingTitle = await data<Document[]>(
+    await backend.docs.GET(
+      request(
+        DOCUMENTS +
+          query +
+          "&excludeArchived=true&q=" +
+          encodeURIComponent(meeting.title),
+        "membre"
+      )
+    )
+  )
+  assert.deepEqual(
+    byMeetingTitle.map(({ id }) => id),
+    [linked.id]
+  )
+  const contradictory = await data<Document[]>(
+    await backend.docs.GET(
+      request(DOCUMENTS + "?status=ARCHIVED&excludeArchived=true", "archives")
+    )
+  )
+  assert.deepEqual(contradictory, [])
   assert.deepEqual(
     await data(await backend.docs.GET(request(DOCUMENTS + query, "yanis"))),
     []
