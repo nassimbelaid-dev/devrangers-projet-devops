@@ -1,6 +1,7 @@
 import type { ActionStatus, Prisma } from "@/generated/prisma/client"
 import type { DbClient, Tx } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
+import type { NotificationEmission } from "../notifications/notifications.emission"
 import type { ListActionsQuery } from "./actions.dto"
 
 import { hasCapability } from "../auth/permissions"
@@ -8,6 +9,7 @@ import {
   buildVisibilityWhere,
   fromCivilDate,
 } from "../meetings/meetings.repository"
+import { emit } from "../notifications/notifications.emission"
 
 const actionSelect = {
   id: true,
@@ -166,9 +168,6 @@ export function findOfficialMinutesSnapshots(tx: Tx) {
   })
 }
 
-export async function emitActionNotices(
-  tx: Tx,
-  data: Prisma.NotificationCreateManyInput[]
-) {
-  if (data.length > 0) await tx.notification.createMany({ data })
+export async function emitActionNotices(tx: Tx, data: NotificationEmission[]) {
+  await emit(tx, data)
 }

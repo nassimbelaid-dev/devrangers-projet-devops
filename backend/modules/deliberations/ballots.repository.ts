@@ -21,6 +21,7 @@ import {
   buildVisibilityWhere,
   toCivilDate,
 } from "../meetings/meetings.repository"
+import { emit } from "../notifications/notifications.emission"
 
 export const BALLOT_RULE_VERSION = "v1"
 export const BALLOT_SNAPSHOT_VERSION = 1
@@ -893,7 +894,7 @@ export async function closeBallotAndPersistResult(
   )
 
   // 1. Insérer le résultat pendant que le scrutin est encore OPEN (contrainte SQL)
-  const insertedResult = await tx.ballotResult.create({
+  await tx.ballotResult.create({
     data: {
       ballotId: params.ballotId,
       capturedAt: params.closedAt,
@@ -953,8 +954,9 @@ export async function closeBallotAndPersistResult(
 
       if (activeAccounts.length > 0) {
         const outcomeLabel = calc.outcome === "ADOPTED" ? "adoptée" : "rejetée"
-        await tx.notification.createMany({
-          data: activeAccounts.map((acc) => ({
+        await emit(
+          tx,
+          activeAccounts.map((acc) => ({
             recipientAccountId: acc.id,
             senderAccountId: params.actorAccountId,
             senderName: params.actorDisplayName,
@@ -965,12 +967,11 @@ export async function closeBallotAndPersistResult(
             preview: `La décision "${params.decisionTitle}" a été ${outcomeLabel} lors de la séance "${params.meetingTitle}".`,
             detail: `Suite à la clôture du scrutin (${params.decisionReference}), la décision "${params.decisionTitle}" est ${outcomeLabel} (Pour : ${forCount}, Contre : ${againstCount}, Abstention : ${abstainCount}).`,
             context: `${params.decisionReference} · ${params.meetingTitle}`,
-            dedupeKey: `ballot-result:${insertedResult.id}:${acc.id}`,
+            dedupeKey: `ballot-final:${params.ballotId}:${acc.id}`,
             targetType: "DECISION",
             targetId: params.decisionId,
-          })),
-          skipDuplicates: true,
-        })
+          }))
+        )
       }
     }
   }
