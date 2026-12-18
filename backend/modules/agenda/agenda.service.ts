@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma"
 
 import { runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
+import { record } from "../audit/audit.service"
 import { revalidateActor } from "../auth/auth.service"
 import { hasCapability, requireCapability } from "../auth/permissions"
 import { toFileMetadataDto } from "../files/files.dto"
@@ -33,7 +34,6 @@ import {
   findProposalForMutation,
   findVisibleAgendaProposalById,
   findVisibleAgendaProposals,
-  insertAgendaAuditEvent,
   insertAgendaNotifications,
   insertAgendaProposal,
   reviewAgendaProposalRecord,
@@ -212,13 +212,13 @@ export async function createAgendaProposal(
       description: input.description ?? "",
     })
 
-    await insertAgendaAuditEvent(tx, {
+    await record(tx, {
+      entityType: "AGENDA",
       actorAccountId: actor.accountId,
       operation: "AGENDA_PROPOSAL_CREATED",
       entityId: created.id,
       details: {
         meetingId,
-        title: created.title,
       },
     })
 
@@ -260,15 +260,18 @@ export async function updateAgendaProposal(
       description: input.description,
     })
 
-    await insertAgendaAuditEvent(tx, {
-      actorAccountId: current.accountId,
-      operation: "AGENDA_PROPOSAL_UPDATED",
-      entityId: proposalId,
-      details: {
-        meetingId: proposal.meetingId,
-        title: updated.title,
-      },
-    })
+    const fields = (["title", "description"] as const).filter(
+      (field) => updated[field] !== proposal[field]
+    )
+    if (fields.length > 0) {
+      await record(tx, {
+        entityType: "AGENDA",
+        actorAccountId: current.accountId,
+        operation: "AGENDA_PROPOSAL_UPDATED",
+        entityId: proposalId,
+        details: { meetingId: proposal.meetingId, fields },
+      })
+    }
 
     return updated
   })
@@ -300,7 +303,8 @@ export function addAgendaAttachment(
     const attachment = await insertStoredFile(tx, staged.metadata, {
       agendaProposalId: proposalId,
     })
-    await insertAgendaAuditEvent(tx, {
+    await record(tx, {
+      entityType: "AGENDA",
       actorAccountId: current.accountId,
       operation: "AGENDA_ATTACHMENT_ADDED",
       entityId: proposalId,
@@ -358,7 +362,8 @@ export async function reviewAgendaProposal(
       reviewNote,
     })
 
-    await insertAgendaAuditEvent(tx, {
+    await record(tx, {
+      entityType: "AGENDA",
       actorAccountId: actor.accountId,
       operation: isApproved
         ? "AGENDA_PROPOSAL_APPROVED"
@@ -368,7 +373,6 @@ export async function reviewAgendaProposal(
         meetingId: proposal.meetingId,
         decision: input.decision,
         ...(sortOrder !== null ? { sortOrder } : {}),
-        ...(reviewNote !== null ? { reviewNote } : {}),
       },
     })
 
@@ -428,11 +432,13 @@ export async function reorderOfficialAgenda(
     }
 
     const approvedRows = await findApprovedProposalIdsForMeeting(tx, meetingId)
-    const approvedIds = new Set(approvedRows.map((row) => row.id))
+    const approvedOrder = new Map(
+      approvedRows.map((row) => [row.id, row.sortOrder])
+    )
 
     if (
-      approvedIds.size !== input.proposalIds.length ||
-      input.proposalIds.some((id) => !approvedIds.has(id))
+      approvedOrder.size !== input.proposalIds.length ||
+      input.proposalIds.some((id) => !approvedOrder.has(id))
     ) {
       throw new AppError(
         409,
@@ -443,15 +449,17 @@ export async function reorderOfficialAgenda(
 
     await updateApprovedProposalsOrder(tx, meetingId, input.proposalIds)
 
-    await insertAgendaAuditEvent(tx, {
-      actorAccountId: actor.accountId,
-      operation: "AGENDA_REORDERED",
-      entityId: meetingId,
-      details: {
-        meetingId,
-        proposalIds: [...input.proposalIds],
-      },
-    })
+    if (
+      input.proposalIds.some((id, index) => approvedOrder.get(id) !== index + 1)
+    ) {
+      await record(tx, {
+        entityType: "AGENDA",
+        actorAccountId: actor.accountId,
+        operation: "AGENDA_REORDERED",
+        entityId: meetingId,
+        details: { meetingId, proposalCount: input.proposalIds.length },
+      })
+    }
 
     return findOfficialAgendaByMeeting(tx, meetingId)
   })
@@ -517,13 +525,13 @@ export async function deleteAgendaProposal(
       throw error
     }
 
-    await insertAgendaAuditEvent(tx, {
+    await record(tx, {
+      entityType: "AGENDA",
       actorAccountId: actor.accountId,
       operation: "AGENDA_PROPOSAL_DELETED",
       entityId: proposalId,
       details: {
         meetingId: proposal.meetingId,
-        title: proposal.title,
       },
     })
   })

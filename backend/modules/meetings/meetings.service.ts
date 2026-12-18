@@ -14,6 +14,7 @@ import type {
 import { readDb, runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
 import { getApplicableMandateForDate } from "../../workflows/mandate-changes"
+import { record } from "../audit/audit.service"
 import { revalidateActor } from "../auth/auth.service"
 import { requireCapability } from "../auth/permissions"
 import * as repository from "./meetings.repository"
@@ -189,24 +190,33 @@ export async function createMeeting(
       await repository.replaceMeetingParticipants(tx, created.id, participants)
     }
 
-    await repository.insertAuditEvent(tx, {
+    await record(tx, {
+      entityType: "MEETING",
       actorAccountId: freshActor.accountId,
       operation: "MEETING_PLANNED",
       entityId: created.id,
-      details: {
-        title: input.title,
-        meetingDate: input.meetingDate,
-        startTime: input.startTime,
-        endTime: input.endTime,
-        location: input.location,
-        participantsCount: participants.length,
-      },
+      details: { participantsCount: participants.length },
     })
 
     return created.id
   })
 
   return getMeeting(actor, meetingId)
+}
+
+function auditParticipantsChanged(
+  previous: ReadonlyArray<{ memberId: string; mandateId: string }>,
+  next: ReadonlyArray<{ memberId: string; mandateId: string }>
+) {
+  const mandatesByMember = new Map(
+    previous.map(({ memberId, mandateId }) => [memberId, mandateId])
+  )
+  return (
+    previous.length !== next.length ||
+    next.some(
+      ({ memberId, mandateId }) => mandatesByMember.get(memberId) !== mandateId
+    )
+  )
 }
 
 export async function updateMeeting(
@@ -263,10 +273,10 @@ export async function updateMeeting(
       description: input.description,
     })
 
-    if (
+    const replaceAssignments =
       input.memberIds !== undefined ||
       (input.meetingDate !== undefined && input.meetingDate !== currentDate)
-    ) {
+    if (replaceAssignments) {
       try {
         await repository.replaceMeetingParticipants(
           tx,
@@ -314,18 +324,31 @@ export async function updateMeeting(
       })
     }
 
-    await repository.insertAuditEvent(tx, {
-      actorAccountId: freshActor.accountId,
-      operation: "MEETING_UPDATED",
-      entityId: id,
-      details: {
-        meetingDate: nextDate,
-        startTime: nextStart,
-        endTime: nextEnd,
-        location: nextLocation,
-        participantsCount: resolvedParticipants.length,
-      },
-    })
+    const changes = {
+      title: nextTitle !== existing.title,
+      description:
+        input.description !== undefined &&
+        input.description !== existing.description,
+      meetingDate: nextDate !== currentDate,
+      startTime: nextStart !== currentStart,
+      endTime: nextEnd !== currentEnd,
+      location: nextLocation !== existing.location,
+      participants:
+        replaceAssignments &&
+        auditParticipantsChanged(existing.participants, resolvedParticipants),
+    }
+    const fields = Object.entries(changes)
+      .filter(([, changed]) => changed)
+      .map(([field]) => field)
+    if (fields.length > 0) {
+      await record(tx, {
+        entityType: "MEETING",
+        actorAccountId: freshActor.accountId,
+        operation: "MEETING_UPDATED",
+        entityId: id,
+        details: { fields, participantsCount: resolvedParticipants.length },
+      })
+    }
   })
 
   return getMeeting(actor, id)
@@ -396,14 +419,15 @@ export async function replaceParticipants(
       })
     }
 
-    await repository.insertAuditEvent(tx, {
-      actorAccountId: freshActor.accountId,
-      operation: "MEETING_PARTICIPANTS_REPLACED",
-      entityId: id,
-      details: {
-        memberIds: input.memberIds,
-      },
-    })
+    if (auditParticipantsChanged(existing.participants, resolvedParticipants)) {
+      await record(tx, {
+        entityType: "MEETING",
+        actorAccountId: freshActor.accountId,
+        operation: "MEETING_PARTICIPANTS_REPLACED",
+        entityId: id,
+        details: { participantsCount: resolvedParticipants.length },
+      })
+    }
   })
 
   return getMeeting(actor, id)
@@ -461,7 +485,8 @@ export async function sendInvitations(
       meetingId: id,
     })
 
-    await repository.insertAuditEvent(tx, {
+    await record(tx, {
+      entityType: "MEETING",
       actorAccountId: freshActor.accountId,
       operation: "MEETING_INVITATIONS_SENT",
       entityId: id,
@@ -528,7 +553,8 @@ export async function updateAttendance(
         existing.meetingDate
       )
 
-      await repository.insertAuditEvent(tx, {
+      await record(tx, {
+        entityType: "MEETING",
         actorAccountId: freshActor.accountId,
         operation: "MEETING_ATTENDANCE_UPDATED",
         entityId: id,
@@ -589,7 +615,8 @@ export async function cancelMeeting(
       })
     }
 
-    await repository.insertAuditEvent(tx, {
+    await record(tx, {
+      entityType: "MEETING",
       actorAccountId: freshActor.accountId,
       operation: "MEETING_CANCELLED",
       entityId: id,
@@ -653,7 +680,8 @@ export async function startMeeting(
       startedAt: now,
     })
 
-    await repository.insertAuditEvent(tx, {
+    await record(tx, {
+      entityType: "MEETING",
       actorAccountId: freshActor.accountId,
       operation: "MEETING_STARTED",
       entityId: id,
@@ -698,7 +726,8 @@ export async function closeMeeting(
       closedAt: now,
     })
 
-    await repository.insertAuditEvent(tx, {
+    await record(tx, {
+      entityType: "MEETING",
       actorAccountId: freshActor.accountId,
       operation: "MEETING_CLOSED",
       entityId: id,

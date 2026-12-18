@@ -767,11 +767,11 @@ export async function upsertBallotVote(
         participationId: data.participationId,
       },
     },
-    select: { id: true },
+    select: { id: true, choice: true },
   })
 
   if (existing) {
-    return tx.ballotVote.update({
+    const vote = await tx.ballotVote.update({
       where: { id: existing.id },
       data: {
         choice: data.choice,
@@ -779,9 +779,10 @@ export async function upsertBallotVote(
       },
       select: { choice: true, votedAt: true },
     })
+    return { ...vote, choiceChanged: existing.choice !== vote.choice }
   }
 
-  return tx.ballotVote.create({
+  const vote = await tx.ballotVote.create({
     data: {
       ballotId: data.ballotId,
       meetingId: data.meetingId,
@@ -793,6 +794,7 @@ export async function upsertBallotVote(
     },
     select: { choice: true, votedAt: true },
   })
+  return { ...vote, choiceChanged: true }
 }
 
 export async function deleteOwnBallotVote(
@@ -977,24 +979,4 @@ export async function closeBallotAndPersistResult(
   }
 
   return calc
-}
-
-export function insertBallotAuditEvent(
-  tx: Tx,
-  params: {
-    actorAccountId: string
-    operation: string
-    entityId: string
-    details?: Prisma.InputJsonValue
-  }
-) {
-  return tx.auditEvent.create({
-    data: {
-      actorAccountId: params.actorAccountId,
-      operation: params.operation,
-      entityType: "BALLOT",
-      entityId: params.entityId,
-      details: params.details,
-    },
-  })
 }

@@ -609,23 +609,3 @@ export async function insertMeetingNotifications(
     }))
   )
 }
-
-export function insertAuditEvent(
-  tx: Tx,
-  params: {
-    actorAccountId: string
-    operation: string
-    entityId: string
-    details?: Prisma.InputJsonValue
-  }
-) {
-  return tx.auditEvent.create({
-    data: {
-      actorAccountId: params.actorAccountId,
-      operation: params.operation,
-      entityType: "MEETING",
-      entityId: params.entityId,
-      details: params.details,
-    },
-  })
-}

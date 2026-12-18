@@ -279,7 +279,7 @@ export function findApprovedProposalIdsForMeeting(tx: Tx, meetingId: string) {
       meetingId,
       status: "APPROVED",
     },
-    select: { id: true },
+    select: { id: true, sortOrder: true },
   })
 }
 
@@ -445,24 +445,4 @@ export async function insertAgendaNotifications(
       targetId: params.proposalId,
     }))
   )
-}
-
-export function insertAgendaAuditEvent(
-  tx: Tx,
-  params: {
-    actorAccountId: string
-    operation: string
-    entityId: string
-    details?: Prisma.InputJsonValue
-  }
-) {
-  return tx.auditEvent.create({
-    data: {
-      actorAccountId: params.actorAccountId,
-      operation: params.operation,
-      entityType: "AGENDA",
-      entityId: params.entityId,
-      details: params.details,
-    },
-  })
 }
