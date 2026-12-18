@@ -2619,6 +2619,46 @@ Object.assign(translations.ar, {
   "Enregistrer les seuils": "حفظ النسب",
 })
 
+Object.assign(translations.en, {
+  "Renseignez les informations du document et son périmètre d’accès.":
+    "Enter the document details and choose who can read it.",
+  "Cette visibilité retire le document de la bibliothèque du secrétaire.":
+    "With this visibility, the document is removed from the secretary's library.",
+  "Document enregistré. Cette visibilité ne permet plus sa consultation dans votre bibliothèque.":
+    "Document saved. With this visibility, it is no longer available in your library.",
+  "Le document a été modifié.": "Document updated.",
+  "Le document a été ajouté.": "Document added.",
+  "Une version historique sans fichier ne peut pas être téléchargée.":
+    "Historical versions without a file cannot be downloaded.",
+  "Aucune version de fichier.": "No file versions.",
+  "Fichier indisponible": "File unavailable",
+  "Fichier (facultatif)": "File (optional)",
+  "Version enregistrée.": "Version saved.",
+  "Procès-verbal signé (simulation)": "Signed minutes (simulation)",
+  "Ajouter une pièce jointe": "Add attachment",
+  "Pièce jointe": "Attachment",
+})
+
+Object.assign(translations.ar, {
+  "Renseignez les informations du document et son périmètre d’accès.":
+    "أدخل معلومات المستند وحدد من يمكنه قراءته.",
+  "Cette visibilité retire le document de la bibliothèque du secrétaire.":
+    "يؤدي خيار الرؤية هذا إلى إزالة المستند من مكتبة السكرتير.",
+  "Document enregistré. Cette visibilité ne permet plus sa consultation dans votre bibliothèque.":
+    "تم حفظ المستند. لا يمكن عرضه في مكتبتك وفقًا لخيار الرؤية هذا.",
+  "Le document a été modifié.": "تم تعديل المستند.",
+  "Le document a été ajouté.": "تمت إضافة المستند.",
+  "Une version historique sans fichier ne peut pas être téléchargée.":
+    "لا يمكن تنزيل نسخة تاريخية بلا ملف.",
+  "Aucune version de fichier.": "لا توجد إصدارات للملف.",
+  "Fichier indisponible": "الملف غير متاح",
+  "Fichier (facultatif)": "ملف (اختياري)",
+  "Version enregistrée.": "تم حفظ الإصدار.",
+  "Procès-verbal signé (simulation)": "محضر موقّع (محاكاة)",
+  "Ajouter une pièce jointe": "إضافة مرفق",
+  "Pièce jointe": "مرفق",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

@@ -27,16 +27,15 @@ export class ApiError extends Error {
   }
 }
 
-type ApiOptions = Omit<RequestInit, "body" | "credentials" | "cache"> & {
-  json?: unknown
-}
+type ApiOptions = Omit<RequestInit, "body" | "credentials" | "cache"> &
+  ({ json?: unknown; form?: never } | { json?: never; form: FormData })
 
-async function requestEnvelope(
+async function request(
   path: `/${string}`,
-  { json, ...options }: ApiOptions = {}
-): Promise<{ data: unknown; page?: unknown } | undefined> {
+  { json, form, ...options }: ApiOptions = {}
+) {
   const headers = new Headers(options.headers)
-  headers.set("Accept", "application/json")
+  if (!headers.has("Accept")) headers.set("Accept", "application/json")
   if (json !== undefined) headers.set("Content-Type", "application/json")
   const timeout = AbortSignal.timeout(15_000)
   let response: Response
@@ -44,7 +43,7 @@ async function requestEnvelope(
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers,
-      body: json === undefined ? undefined : JSON.stringify(json),
+      body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
@@ -58,10 +57,8 @@ async function requestEnvelope(
       message: "Service indisponible.",
     })
   }
-  if (response.status === 204) return undefined
-
-  const body = await response.json().catch(() => null)
   if (!response.ok) {
+    const body = await response.json().catch(() => null)
     const error = body?.error
     throw new ApiError(
       response.status,
@@ -71,6 +68,16 @@ async function requestEnvelope(
       response.headers.get("Retry-After")
     )
   }
+  return response
+}
+
+async function requestEnvelope(
+  path: `/${string}`,
+  options?: ApiOptions
+): Promise<{ data: unknown; page?: unknown } | undefined> {
+  const response = await request(path, options)
+  if (response.status === 204) return undefined
+  const body = await response.json().catch(() => null)
   if (!body || typeof body !== "object" || !("data" in body)) {
     throw new ApiError(response.status, {
       code: "INVALID_RESPONSE",
@@ -78,6 +85,11 @@ async function requestEnvelope(
     })
   }
   return body
+}
+
+export async function apiBlobRequest(path: `/${string}`, signal?: AbortSignal) {
+  const response = await request(path, { signal, headers: { Accept: "*/*" } })
+  return response.blob()
 }
 
 export async function apiRequest<T>(path: `/${string}`, options?: ApiOptions) {

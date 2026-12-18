@@ -34,8 +34,6 @@ export function memberName(id: string, members = committeeMembers) {
 }
 
 export const today = () => new Date().toISOString().slice(0, 10)
-export const makeId = () =>
-  `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
 /** Encodage obligatoire avant insertion dans la fenêtre d'impression. */
 export function escapeHTML(value: string): string {

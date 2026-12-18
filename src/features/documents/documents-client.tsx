@@ -1,8 +1,15 @@
 ﻿"use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { decisionLabels } from "@/features/decisions/decision-badge"
 import { useUiText } from "@/features/ui-text"
 import {
   Archive,
@@ -13,9 +20,18 @@ import {
   Search,
 } from "lucide-react"
 
-import type { CommitteeDocument, DocumentType, MeetingMinutes } from "./types"
-import { DOCUMENT_TYPES } from "./types"
+import type { ApiPage } from "@/lib/api/client"
+import type { CreateDocumentInput, DocumentDto } from "@/lib/api/documents"
+import type { AuthUser } from "@/lib/auth/permissions"
+import type { MeetingMinutes } from "./types"
 
+import { listDecisions } from "@/lib/api/decisions"
+import {
+  createDocument,
+  listDocuments,
+  updateDocument,
+} from "@/lib/api/documents"
+import { listCalendarMeetings } from "@/lib/api/meetings"
 import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
 import {
@@ -26,6 +42,7 @@ import {
   useDemoData,
 } from "@/lib/demo-store"
 
+import { useApiQuery } from "@/hooks/use-api-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -46,11 +63,16 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { canViewDocument } from "./access"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 import { DocumentDetails } from "./document-details"
 import { DocumentForm } from "./document-form"
+import {
+  documentStatuses,
+  documentTypeOptions,
+  documentTypes,
+} from "./document-labels"
 import { MinutesEditor } from "./minutes-editor"
-import { formatDate, makeId, meetingLabel, today } from "./utils"
+import { formatDate, meetingLabel } from "./utils"
 
 type View = "library" | "minutes" | "archives"
 
@@ -63,35 +85,132 @@ function normalizeArchiveSearch(value: string): string {
     .trim()
 }
 
+async function loadPages<T>(load: (page: number) => Promise<ApiPage<T>>) {
+  const first = await load(1)
+  const rows = [...first.data]
+  for (
+    let page = 2;
+    page <= Math.ceil(first.page.total / first.page.size);
+    page++
+  ) {
+    rows.push(...(await load(page)).data)
+  }
+  return rows
+}
+
+const loadMeetings = (signal: AbortSignal) => listCalendarMeetings({}, signal)
+
+async function loadMetrics(signal: AbortSignal) {
+  const [total, approved, archived] = await Promise.all([
+    listDocuments({ pageSize: 1 }, signal),
+    listDocuments({ pageSize: 1, status: "APPROVED" }, signal),
+    listDocuments({ pageSize: 1, status: "ARCHIVED" }, signal),
+  ])
+  return {
+    total: total.page.total,
+    approved: approved.page.total,
+    archived: archived.page.total,
+  }
+}
+
 export function DocumentsClient() {
+  const { user } = useAuth()
+  return (
+    user && (
+      <DocumentsWorkspace
+        key={`${user.id}:${user.role}:${user.member?.id ?? ""}`}
+        user={user}
+      />
+    )
+  )
+}
+
+function DocumentsWorkspace({ user }: { user: AuthUser }) {
   const t = useUiText()
   const router = useRouter()
   const pathname = usePathname()
   const locale = pathname.split("/")[1] || "fr"
-  const { decisions } = useDemoData()
-  const { user } = useAuth()
+  const { decisions: simulatedDecisions } = useDemoData()
+  const requestedDocument = useSearchParams().get("document")
   const canEditDocuments =
     hasPermission(user, "documents", "create") ||
     hasPermission(user, "documents", "edit")
   const canArchiveDocuments = hasPermission(user, "documents", "archive")
   const canApproveDocuments = hasPermission(user, "documents", "approve")
   const [operationNotice, setOperationNotice] = useState("")
-  const [meetings] = useDemoCollection("meetings")
+  const [simulatedMeetings] = useDemoCollection("meetings")
   const [view, setView] = useState<View>("library")
-  const [documents, setDocuments] = useDemoCollection("documents")
   const [minutes, setMinutes] = useDemoCollection("minutes")
-  const [selectedDocId, setSelectedDocId] = useState<string | null>(null)
   const [selectedMinutesId, setSelectedMinutesId] = useState<string>("")
   const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState<CommitteeDocument | null>(null)
+  const [editing, setEditing] = useState<DocumentDto | null>(null)
   const [newMinutesOpen, setNewMinutesOpen] = useState(false)
   const [newMeetingId, setNewMeetingId] = useState("")
   const [search, setSearch] = useState("")
-  const [filterType, setFilterType] = useState("all")
-  const [filterStatus, setFilterStatus] = useState("all")
+  const [filterType, setFilterType] = useState<DocumentDto["type"] | "all">(
+    "all"
+  )
+  const [filterStatus, setFilterStatus] = useState<
+    "all" | "DRAFT" | "APPROVED"
+  >("all")
   const [archiveMeeting, setArchiveMeeting] = useState("all")
   const [archiveDate, setArchiveDate] = useState("")
   const [archiveType, setArchiveType] = useState("all")
+  const [page, setPage] = useState(1)
+  const [revision, setRevision] = useState(0)
+  const q = useDeferredValue(search.trim()).slice(0, 200)
+  const loadLibrary = useCallback(
+    (signal: AbortSignal) =>
+      listDocuments(
+        {
+          excludeArchived: true,
+          page,
+          q,
+          type: filterType === "all" ? undefined : filterType,
+          status: filterStatus === "all" ? undefined : filterStatus,
+        },
+        signal
+      ),
+    [page, q, filterType, filterStatus]
+  )
+  const loadArchives = useCallback(
+    (signal: AbortSignal) =>
+      view === "archives" && archiveType !== "PV" && archiveType !== "decision"
+        ? loadPages((page) =>
+            listDocuments({ status: "ARCHIVED", page, pageSize: 100 }, signal)
+          )
+        : Promise.resolve([]),
+    [view, archiveType]
+  )
+  const loadDecisions = useCallback(
+    (signal: AbortSignal) =>
+      (view === "archives" &&
+        (archiveType === "all" || archiveType === "decision")) ||
+      (view === "minutes" && q)
+        ? loadPages((page) =>
+            listDecisions(
+              { page, pageSize: 100, q: view === "minutes" ? q : undefined },
+              signal
+            )
+          )
+        : Promise.resolve([]),
+    [view, archiveType, q]
+  )
+  const library = useApiQuery(loadLibrary, revision)
+  const metrics = useApiQuery(loadMetrics, revision)
+  const archives = useApiQuery(loadArchives, revision)
+  const meetingsQuery = useApiQuery(loadMeetings)
+  const decisionSearch = useApiQuery(loadDecisions)
+  const meetings = meetingsQuery.status === "ready" ? meetingsQuery.data : []
+  const visibleDocuments = library.status === "ready" ? library.data.data : []
+  const visibleDecisions =
+    decisionSearch.status === "ready" ? decisionSearch.data : []
+
+  function realMeetingTitle(id: string | null) {
+    return id
+      ? (meetings.find((item) => item.id === id)?.title ?? "—")
+      : t("Non rattaché")
+  }
 
   useEffect(() => {
     function updateViewFromHash() {
@@ -117,10 +236,12 @@ export function DocumentsClient() {
     }
   }, [minutes])
 
-  const selectedDocument =
-    documents.find(
-      (doc) => doc.id === selectedDocId && canViewDocument(user, doc)
-    ) ?? null
+  function selectDocument(id?: string) {
+    const url = new URL(window.location.href)
+    if (id) url.searchParams.set("document", id)
+    else url.searchParams.delete("document")
+    window.history.replaceState(null, "", url)
+  }
   const canSeeMinutes = useCallback(
     (pv: MeetingMinutes) =>
       user?.role === "secretary" ||
@@ -133,37 +254,20 @@ export function DocumentsClient() {
     minutes.find((pv) => pv.id === selectedMinutesId && canSeeMinutes(pv)) ??
     minutes.find(canSeeMinutes)
   const canDraftMinutes = hasPermission(user, "minutes", "create")
-  const eligibleMeetings = meetings.filter(
+  const eligibleMeetings = simulatedMeetings.filter(
     (meeting) =>
       (meeting.status === "En cours" || meeting.status === "Clôturée") &&
       !minutes.some((pv) => pv.meetingId === meeting.id)
   )
-  const visibleDocuments = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("fr")
-    return documents.filter((doc) => {
-      if (!canViewDocument(user, doc)) return false
-      const matchesText =
-        !query ||
-        `${doc.title} ${doc.reference} ${doc.type} ${meetingLabel(doc.meetingId, meetings)}`
-          .toLocaleLowerCase("fr")
-          .includes(query)
-      return (
-        doc.status !== "Archivé" &&
-        matchesText &&
-        (filterType === "all" || doc.type === filterType) &&
-        (filterStatus === "all" || doc.status === filterStatus)
-      )
-    })
-  }, [documents, search, filterStatus, filterType, meetings, user])
   const minutesSearch = useCallback(
     (pv: MeetingMinutes) => {
       const historical = pv.status !== "Brouillon"
       const meeting = historical
         ? pv.officialSnapshot?.meeting
-        : meetings.find((item) => item.id === pv.meetingId)
+        : simulatedMeetings.find((item) => item.id === pv.meetingId)
       const related = historical
         ? (pv.officialSnapshot?.decisions ?? [])
-        : decisions.filter((item) => item.meetingId === pv.meetingId)
+        : simulatedDecisions.filter((item) => item.meetingId === pv.meetingId)
       return [
         pv.reference,
         pv.summary,
@@ -183,7 +287,7 @@ export function DocumentsClient() {
         ...(pv.officialSnapshot?.members ?? []).map((item) => item.name),
       ].join(" ")
     },
-    [meetings, decisions]
+    [simulatedMeetings, simulatedDecisions]
   )
   const visibleMinutes = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("fr")
@@ -196,70 +300,69 @@ export function DocumentsClient() {
       )
     })
   }, [minutes, minutesSearch, search, canSeeMinutes])
-  const visibleDecisions = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("fr")
-    if (!query) return []
-    return decisions.filter((item) =>
-      `${item.reference} ${item.title} ${item.description} ${item.status} ${meetings.find((meeting) => meeting.id === item.meetingId)?.title ?? ""}`
-        .toLocaleLowerCase("fr")
-        .includes(query)
+  const minuteArchiveMeetings = simulatedMeetings.filter((meeting) =>
+    minutes.some(
+      (item) => item.status === "Archivé" && item.meetingId === meeting.id
     )
-  }, [decisions, meetings, search])
+  )
   const archiveItems = [
-    ...documents
-      .filter(
-        (item) => item.status === "Archivé" && canViewDocument(user, item)
-      )
-      .map((item) => ({
-        id: item.id,
-        kind: t("Document de séance"),
-        title: item.title,
-        meetingId: item.meetingId,
-        date: item.archivedAt,
-        by: item.archivedBy,
-        type: item.type,
-        searchText: [
-          item.title,
-          item.reference,
-          item.description,
-          item.type,
-          meetingLabel(item.meetingId, meetings),
-        ].join(" "),
-        action: () => {
-          setSelectedDocId(item.id)
-          setView("library")
-        },
-      })),
+    ...(archives.status === "ready" ? archives.data : []).map((item) => ({
+      id: item.id,
+      kind: t("Document de séance"),
+      title: item.title,
+      meetingId: item.meetingId,
+      meetingTitle: realMeetingTitle(item.meetingId),
+      date: item.archivedAt,
+      by: null,
+      filterType: item.type,
+      type: t(documentTypes[item.type]),
+      searchText: [
+        item.title,
+        item.reference,
+        item.description,
+        realMeetingTitle(item.meetingId),
+      ].join(" "),
+      action: () => selectDocument(item.id),
+    })),
     ...minutes
       .filter((item) => item.status === "Archivé")
       .map((item) => ({
         id: item.id,
-        kind: t("Procès-verbal signé"),
+        kind: t("Procès-verbal signé (simulation)"),
         title: item.reference,
         meetingId: item.meetingId,
+        meetingTitle: meetingLabel(item.meetingId, simulatedMeetings),
         date: item.archivedAt,
         by: item.archivedBy,
+        filterType: "PV",
         type: "PV",
         searchText: minutesSearch(item),
         action: () => {
           setSelectedMinutesId(item.id)
-          setView("minutes")
+          selectView("minutes")
         },
       })),
-    ...decisions
+    ...visibleDecisions
       .filter((item) => item.archivedAt)
       .map((item) => ({
         id: item.id,
         kind: t("Décision"),
-        title: `${item.reference} · ${item.title}`,
+        title: item.reference + " · " + item.title,
         meetingId: item.meetingId,
+        meetingTitle: item.meetingTitle,
         date: item.archivedAt,
-        by: item.archivedBy,
+        by: null,
+        filterType: "decision",
         type: t("Décision"),
-        searchText: [item.reference, item.title, item.description].join(" "),
+        searchText: [
+          item.reference,
+          item.title,
+          item.description,
+          item.meetingTitle,
+        ].join(" "),
         action: () => {
           router.push(
-            `/${locale}/actions?decision=${encodeURIComponent(item.id)}`
+            "/" + locale + "/actions?decision=" + encodeURIComponent(item.id)
           )
         },
       })),
@@ -271,7 +374,7 @@ export function DocumentsClient() {
           item.meetingId === archiveMeeting) &&
         (!archiveDate || item.date?.slice(0, 10) === archiveDate) &&
         (archiveType === "all" ||
-          item.type === archiveType ||
+          item.filterType === archiveType ||
           (normalizeArchiveSearch(archiveType) === "proces verbal" &&
             item.type === "PV")) &&
         (!normalizeArchiveSearch(search) ||
@@ -281,73 +384,32 @@ export function DocumentsClient() {
     )
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
 
-  function saveDocument(next: CommitteeDocument) {
-    if (!canEditDocuments)
-      return "Votre rôle ne permet pas de modifier ce document."
-    return setDocuments((current) =>
-      current.some((doc) => doc.id === next.id)
-        ? current.map((doc) => (doc.id === next.id ? next : doc))
-        : [next, ...current]
-    )
+  function documentChanged(notice: string) {
+    setOperationNotice(t(notice))
+    setRevision((value) => value + 1)
   }
-  function addVersion(file: File, note: string) {
-    if (
-      !canEditDocuments ||
-      !selectedDocument ||
-      selectedDocument.status === "Archivé"
-    )
-      return "Votre rôle ne permet pas de modifier ce document."
-    return setDocuments((current) =>
-      current.map((doc) => {
-        if (doc.id !== selectedDocId) return doc
-        const number =
-          Math.max(0, ...doc.versions.map((version) => version.number)) + 1
-        return {
-          ...doc,
-          updatedAt: today(),
-          versions: [
-            ...doc.versions,
-            {
-              id: makeId(),
-              number,
-              author: user ? `${user.firstName} ${user.lastName}` : "",
-              date: today(),
-              filename: file.name,
-              note,
-              file,
-            },
-          ],
-        }
-      })
-    )
-  }
-  function approveDocument() {
-    if (
-      !canApproveDocuments ||
-      !selectedDocument ||
-      selectedDocument.status !== "Brouillon"
-    )
-      return
-    const issue = setDocuments((current) =>
-      current.map((item) =>
-        item.id === selectedDocument.id
-          ? { ...item, status: "Validé", updatedAt: today() }
-          : item
+
+  async function saveDocument(
+    input: CreateDocumentInput,
+    file?: File,
+    note?: string
+  ) {
+    const saved = editing
+      ? await updateDocument(editing.id, input)
+      : await createDocument(input, file, note)
+    if (input.visibility === "ARCHIVES" || !("title" in saved)) {
+      selectDocument()
+      documentChanged(
+        "Document enregistré. Cette visibilité ne permet plus sa consultation dans votre bibliothèque."
       )
-    )
-    setOperationNotice(t(issue ?? "Le document a été validé."))
-  }
-  function archiveDocument() {
-    if (
-      !canArchiveDocuments ||
-      !selectedDocument ||
-      !window.confirm(t("Archiver définitivement ce document ?"))
-    )
       return
-    const issue = archiveDemoRecord("documents", selectedDocument.id)
-    setOperationNotice(t(issue ?? "Le document a été archivé."))
-    if (!issue) setSelectedDocId(null)
+    }
+    documentChanged(
+      editing ? "Le document a été modifié." : "Le document a été ajouté."
+    )
+    selectDocument(saved.id)
   }
+
   function createMinutes() {
     if (!canDraftMinutes) return
     if (
@@ -371,11 +433,12 @@ export function DocumentsClient() {
       !canDraftMinutes ||
       next.status !== "Brouillon" ||
       !["En cours", "Clôturée"].includes(
-        meetings.find((meeting) => meeting.id === next.meetingId)?.status ?? ""
+        simulatedMeetings.find((meeting) => meeting.id === next.meetingId)
+          ?.status ?? ""
       )
     )
       return "Votre rôle ne permet pas de modifier ce procès-verbal."
-    const meeting = meetings.find((item) => item.id === next.meetingId)
+    const meeting = simulatedMeetings.find((item) => item.id === next.meetingId)
     const sharedAttendance = meeting?.attendance
       ? Object.entries(meeting.attendance)
           .filter(([, present]) => present)
@@ -442,16 +505,28 @@ export function DocumentsClient() {
 
         <TabsContent value="library" className="space-y-10">
           <div className="grid grid-cols-3 divide-x rounded-xl border bg-card py-7">
-            <Metric label={t("Documents")} value={documents.length} />
+            <Metric
+              label={t("Documents")}
+              value={
+                metrics.status === "ready" ? metrics.data.total : undefined
+              }
+            />
             <Metric
               label={t("Validés")}
-              value={documents.filter((doc) => doc.status === "Validé").length}
+              value={
+                metrics.status === "ready" ? metrics.data.approved : undefined
+              }
             />
             <Metric
               label={t("Archivés")}
-              value={documents.filter((doc) => doc.status === "Archivé").length}
+              value={
+                metrics.status === "ready" ? metrics.data.archived : undefined
+              }
             />
           </div>
+          {metrics.status === "error" && (
+            <ApiFeedback error={metrics.error} retry={metrics.retry} />
+          )}
           <section className="space-y-6">
             <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
               <div className="space-y-2">
@@ -464,6 +539,7 @@ export function DocumentsClient() {
               </div>
               {canEditDocuments && (
                 <Button
+                  disabled={meetingsQuery.status !== "ready"}
                   onClick={() => {
                     setEditing(null)
                     setFormOpen(true)
@@ -482,10 +558,20 @@ export function DocumentsClient() {
                   placeholder={t("Rechercher un document…")}
                   aria-label={t("Rechercher un document")}
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  maxLength={200}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                    setPage(1)
+                  }}
                 />
               </div>
-              <Select value={filterType} onValueChange={setFilterType}>
+              <Select
+                value={filterType}
+                onValueChange={(value: typeof filterType) => {
+                  setFilterType(value)
+                  setPage(1)
+                }}
+              >
                 <SelectTrigger
                   aria-label={t("Filtrer par type")}
                   className="w-full md:w-48"
@@ -494,14 +580,20 @@ export function DocumentsClient() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("Tous les types")}</SelectItem>
-                  {DOCUMENT_TYPES.map((item: DocumentType) => (
+                  {documentTypeOptions.map((item) => (
                     <SelectItem value={item} key={item}>
-                      {t(item)}
+                      {t(documentTypes[item])}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <Select
+                value={filterStatus}
+                onValueChange={(value: typeof filterStatus) => {
+                  setFilterStatus(value)
+                  setPage(1)
+                }}
+              >
                 <SelectTrigger
                   aria-label={t("Filtrer par statut")}
                   className="w-full md:w-40"
@@ -510,8 +602,8 @@ export function DocumentsClient() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("Tous les statuts")}</SelectItem>
-                  <SelectItem value="Brouillon">{t("Brouillon")}</SelectItem>
-                  <SelectItem value="Validé">{t("Validé")}</SelectItem>
+                  <SelectItem value="DRAFT">{t("Brouillon")}</SelectItem>
+                  <SelectItem value="APPROVED">{t("Validé")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -545,36 +637,38 @@ export function DocumentsClient() {
                               <p className="font-medium">{doc.title}</p>
                               <p className="mt-1 text-xs text-muted-foreground">
                                 {doc.reference} ·{" "}
-                                {meetingLabel(doc.meetingId, meetings)}
+                                {realMeetingTitle(doc.meetingId)}
                               </p>
                             </div>
                           </div>
                         </td>
                         <td className="px-5 py-5 text-muted-foreground">
-                          {t(doc.type)}
+                          {t(documentTypes[doc.type])}
                         </td>
                         <td className="px-5 py-5">
                           <Badge
                             variant={
-                              doc.status === "Validé" ? "secondary" : "outline"
+                              doc.status === "APPROVED"
+                                ? "secondary"
+                                : "outline"
                             }
                           >
-                            {t(doc.status)}
+                            {t(documentStatuses[doc.status])}
                           </Badge>
                         </td>
                         <td className="px-5 py-5 text-muted-foreground">
-                          {doc.versions.length
-                            ? `v${Math.max(...doc.versions.map((version) => version.number))}`
+                          {doc.latestVersion !== null
+                            ? "v" + doc.latestVersion
                             : "—"}
                         </td>
                         <td className="px-5 py-5 text-muted-foreground">
-                          {formatDate(doc.updatedAt)}
+                          {formatDate(doc.updatedAt ?? "") || "—"}
                         </td>
                         <td className="px-6 py-5 text-right">
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => setSelectedDocId(doc.id)}
+                            onClick={() => selectDocument(doc.id)}
                           >
                             {t("Consulter")}
                           </Button>
@@ -584,12 +678,46 @@ export function DocumentsClient() {
                   </tbody>
                 </table>
               </div>
-              {!visibleDocuments.length && (
+              {library.status === "loading" && (
+                <p role="status" className="p-5">
+                  {t("Chargement…")}
+                </p>
+              )}
+              {library.status === "error" && (
+                <div className="p-5">
+                  <ApiFeedback error={library.error} retry={library.retry} />
+                </div>
+              )}
+              {library.status === "ready" && !visibleDocuments.length && (
                 <div className="py-14 text-center text-sm text-muted-foreground">
                   {t("Aucun document ne correspond à ces critères.")}
                 </div>
               )}
             </div>
+            {library.status === "ready" &&
+              (page > 1 ||
+                library.data.page.total > library.data.page.size) && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={page === 1}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    {t("Précédent")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      page * library.data.page.size >= library.data.page.total
+                    }
+                    onClick={() => setPage(page + 1)}
+                  >
+                    {t("Suivant")}
+                  </Button>
+                </div>
+              )}
           </section>
         </TabsContent>
 
@@ -649,7 +777,7 @@ export function DocumentsClient() {
                   </Badge>
                 </div>
                 <p className="line-clamp-2 text-sm font-semibold leading-6">
-                  {meetingLabel(pv.meetingId, meetings)}
+                  {meetingLabel(pv.meetingId, simulatedMeetings)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {t("Mis à jour le {date} · v{version}", {
@@ -663,34 +791,49 @@ export function DocumentsClient() {
           {search.trim() && (
             <section className="space-y-3 border-t pt-6">
               <h3 className="font-semibold">
-                {t("Décisions trouvées")} ({visibleDecisions.length})
+                {t("Décisions trouvées")} (
+                {decisionSearch.status === "ready"
+                  ? visibleDecisions.length
+                  : "—"}
+                )
               </h3>
-              {visibleDecisions.length ? (
-                visibleDecisions.map((decision) => (
-                  <article key={decision.id} className="rounded-lg border p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-medium">
-                        {decision.reference} · {decision.title}
-                      </p>
-                      <Badge variant="outline">{t(decision.status)}</Badge>
-                    </div>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      {decision.description}
-                    </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {
-                        meetings.find(
-                          (meeting) => meeting.id === decision.meetingId
-                        )?.title
-                      }
-                    </p>
-                  </article>
-                ))
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {t("Aucune décision correspondante.")}
-                </p>
+              {decisionSearch.status === "loading" && (
+                <p role="status">{t("Chargement…")}</p>
               )}
+              {decisionSearch.status === "error" && (
+                <ApiFeedback
+                  error={decisionSearch.error}
+                  retry={decisionSearch.retry}
+                />
+              )}
+              {decisionSearch.status === "ready" &&
+                (visibleDecisions.length ? (
+                  visibleDecisions.map((decision) => (
+                    <article
+                      key={decision.id}
+                      className="rounded-lg border p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-medium">
+                          {decision.reference} · {decision.title}
+                        </p>
+                        <Badge variant="outline">
+                          {t(decisionLabels[decision.status])}
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        {decision.description}
+                      </p>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {decision.meetingTitle}
+                      </p>
+                    </article>
+                  ))
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {t("Aucune décision correspondante.")}
+                  </p>
+                ))}
             </section>
           )}
           {selectedMinutes ? (
@@ -726,7 +869,7 @@ export function DocumentsClient() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("Toutes les réunions")}</SelectItem>
-                {meetings.map((item) => (
+                {[...meetings, ...minuteArchiveMeetings].map((item) => (
                   <SelectItem key={item.id} value={item.id}>
                     {item.title}
                   </SelectItem>
@@ -745,13 +888,13 @@ export function DocumentsClient() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("Tous les types")}</SelectItem>
-                {DOCUMENT_TYPES.map((item) => (
+                {documentTypeOptions.map((item) => (
                   <SelectItem key={item} value={item}>
-                    {t(item)}
+                    {t(documentTypes[item])}
                   </SelectItem>
                 ))}
                 <SelectItem value="PV">{t("Procès-verbal")}</SelectItem>
-                <SelectItem value={t("Décision")}>{t("Décision")}</SelectItem>
+                <SelectItem value="decision">{t("Décision")}</SelectItem>
               </SelectContent>
             </Select>
             <div className="relative">
@@ -779,7 +922,7 @@ export function DocumentsClient() {
                   </div>
                   <p className="font-medium">{item.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {meetingLabel(item.meetingId, meetings)} ·{" "}
+                    {item.meetingTitle} ·{" "}
                     {item.date ? formatDate(item.date) : "—"} ·{" "}
                     {item.by || t("Responsable inconnu")}
                   </p>
@@ -789,9 +932,22 @@ export function DocumentsClient() {
                 </Button>
               </article>
             ))}
-            {!documents.some((item) => item.status === "Archivé") &&
-              !minutes.some((item) => item.status === "Archivé") &&
-              !decisions.some((item) => item.archivedAt) && (
+            {archives.status === "loading" ||
+            decisionSearch.status === "loading" ? (
+              <p role="status">{t("Chargement…")}</p>
+            ) : null}
+            {archives.status === "error" && (
+              <ApiFeedback error={archives.error} retry={archives.retry} />
+            )}
+            {decisionSearch.status === "error" && (
+              <ApiFeedback
+                error={decisionSearch.error}
+                retry={decisionSearch.retry}
+              />
+            )}
+            {archives.status === "ready" &&
+              decisionSearch.status === "ready" &&
+              archiveItems.length === 0 && (
                 <p className="rounded-xl border border-dashed p-12 text-center text-sm text-muted-foreground">
                   {t("Aucune archive pour le moment.")}
                 </p>
@@ -817,38 +973,33 @@ export function DocumentsClient() {
           {operationNotice}
         </p>
       )}
-      {formOpen && (
+      {meetingsQuery.status === "error" && (
+        <ApiFeedback error={meetingsQuery.error} retry={meetingsQuery.retry} />
+      )}
+      {formOpen && meetingsQuery.status === "ready" && (
         <DocumentForm
           key={editing?.id ?? "new"}
-          open={formOpen}
           initial={editing}
-          reference={`DOC-2026-${String(documents.length + 1).padStart(3, "0")}`}
-          onOpenChange={setFormOpen}
+          meetings={meetings}
+          onClose={() => setFormOpen(false)}
           onSave={saveDocument}
         />
       )}
-      <DocumentDetails
-        document={selectedDocument}
-        open={Boolean(selectedDocument)}
-        onOpenChange={(value) => {
-          if (!value) setSelectedDocId(null)
-        }}
-        onAddVersion={addVersion}
-        onArchive={archiveDocument}
-        onEdit={() => {
-          if (!canEditDocuments) return
-          setEditing(selectedDocument)
-          setSelectedDocId(null)
-          setFormOpen(true)
-        }}
-        onApprove={approveDocument}
-        canEdit={canEditDocuments}
-        canApprove={canApproveDocuments}
-        canAddVersion={
-          canEditDocuments && selectedDocument?.status !== "Archivé"
-        }
-        canArchive={canArchiveDocuments}
-      />
+      {requestedDocument && !formOpen && (
+        <DocumentDetails
+          key={requestedDocument}
+          id={requestedDocument}
+          meetings={meetings}
+          close={() => selectDocument()}
+          onChanged={documentChanged}
+          onEdit={(document) => {
+            setEditing(document)
+            setFormOpen(true)
+          }}
+          canEdit={canEditDocuments}
+          canApprove={canApproveDocuments}
+        />
+      )}
 
       <Dialog open={newMinutesOpen} onOpenChange={setNewMinutesOpen}>
         <DialogContent className="sm:max-w-md">
@@ -887,11 +1038,13 @@ export function DocumentsClient() {
   )
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({ label, value }: { label: string; value?: number }) {
   return (
     <div className="space-y-2 px-2 text-center">
       <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums sm:text-3xl">{value}</p>
+      <p className="text-2xl font-semibold tabular-nums sm:text-3xl">
+        {value ?? "—"}
+      </p>
     </div>
   )
 }
