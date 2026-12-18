@@ -11,7 +11,12 @@ import {
   readSessionToken,
 } from "../modules/auth/session"
 import { Errors } from "../shared/errors"
-import { emptyResponse, errorResponse, jsonResponse } from "./response"
+import {
+  emptyResponse,
+  errorResponse,
+  jsonResponse,
+  privateResponse,
+} from "./response"
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"])
 const DEFAULT_MAX_BODY_BYTES = 16 * 1024
@@ -56,17 +61,15 @@ function assertAllowedOrigin(request: Request) {
     throw Errors.originForbidden()
 }
 
-async function readJsonBody(
-  request: Request,
-  maxBytes: number
-): Promise<unknown> {
-  const mediaType = request.headers
+export function requestMediaType(request: Request) {
+  return request.headers
     .get("content-type")
     ?.split(";")[0]
     ?.trim()
     .toLowerCase()
-  if (mediaType !== "application/json") throw Errors.unsupportedMediaType()
+}
 
+async function readBoundedBody(request: Request, maxBytes: number) {
   const declared = Number(request.headers.get("content-length"))
   if (Number.isFinite(declared) && declared > maxBytes)
     throw Errors.payloadTooLarge()
@@ -80,17 +83,25 @@ async function readJsonBody(
     if (done) break
     total += value.byteLength
     if (total > maxBytes) {
-      await reader.cancel()
+      void reader.cancel().catch(() => undefined)
       throw Errors.payloadTooLarge()
     }
     chunks.push(value)
   }
 
+  return Buffer.concat(chunks)
+}
+
+export async function readJsonBody(
+  request: Request,
+  maxBytes = DEFAULT_MAX_BODY_BYTES
+): Promise<unknown> {
+  if (requestMediaType(request) !== "application/json")
+    throw Errors.unsupportedMediaType()
+  const bytes = await readBoundedBody(request, maxBytes)
   let text: string
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(
-      Buffer.concat(chunks)
-    )
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
   } catch {
     throw Errors.malformedJson()
   }
@@ -101,12 +112,28 @@ async function readJsonBody(
   }
 }
 
+export async function readMultipartBody(request: Request, maxBytes: number) {
+  if (requestMediaType(request) !== "multipart/form-data") {
+    throw Errors.unsupportedMediaType(
+      "Content-Type attendu : multipart/form-data."
+    )
+  }
+  const bytes = await readBoundedBody(request, maxBytes)
+  try {
+    return await new Response(bytes, {
+      headers: { "Content-Type": request.headers.get("content-type")! },
+    }).formData()
+  } catch {
+    throw Errors.validation("Corps multipart invalide.")
+  }
+}
+
 type Core<TBody, TContext> = {
   options: HandlerOptions<TBody> & {
     capability?: Capability
     authenticated: boolean
   }
-  run: (context: TContext) => Promise<HandlerResult>
+  run: (context: TContext) => Promise<HandlerResult | Response>
 }
 
 function build<TBody, TContext extends BaseContext<TBody>>({
@@ -150,6 +177,7 @@ function build<TBody, TContext extends BaseContext<TBody>>({
         ...(actor ? { actor } : {}),
       } as unknown as TContext)
 
+      if (result instanceof Response) return privateResponse(result, requestId)
       const data = result.data
       if (data === undefined) {
         return emptyResponse({
@@ -194,7 +222,7 @@ export function protectedHandler<TBody = undefined>(
   options: HandlerOptions<TBody> & { capability?: Capability },
   run: (
     context: BaseContext<TBody> & { actor: Actor }
-  ) => Promise<HandlerResult>
+  ) => Promise<HandlerResult | Response>
 ) {
   return build<TBody, BaseContext<TBody> & { actor: Actor }>({
     options: { ...options, authenticated: true },

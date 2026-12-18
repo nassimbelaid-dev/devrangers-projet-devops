@@ -8,29 +8,7 @@ export const DEMO_REFERENCE_DATE = `${now.getFullYear()}-${String(now.getMonth()
 
 export function useDashboardData() {
   const { user } = useAuth()
-  const { members, actions, notifications } = useDemoData()
-
-  const dashboardMembers = members
-
-  const dashboardActionCounts = {
-    todo: actions.filter((action) => action.status === "À faire").length,
-    inProgress: actions.filter((action) => action.status === "En cours").length,
-    done: actions.filter((action) => action.status === "Terminée").length,
-  }
-
-  const dashboardActionTotal = actions.length
-
-  const dashboardPendingActions = [...actions]
-    .filter((action) => action.status !== "Terminée")
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .slice(0, 4)
-    .map((action) => ({
-      ...action,
-      assignee:
-        dashboardMembers.find((member) => member.id === action.assigneeId)
-          ?.name ?? "Non attribuée",
-      overdue: action.dueDate < DEMO_REFERENCE_DATE,
-    }))
+  const { members, notifications } = useDemoData()
 
   const dashboardActiveMembers = members.filter(
     (member) =>
@@ -52,16 +30,11 @@ export function useDashboardData() {
   const dashboardRecentNotifications = dashboardNotifications.slice(0, 3)
 
   const dashboardMetrics = {
-    openActions: dashboardActionCounts.todo + dashboardActionCounts.inProgress,
     unreadNotifications: dashboardUnreadCount,
     activeMembers: dashboardActiveMembers,
   }
 
   return {
-    dashboardMembers,
-    dashboardActionCounts,
-    dashboardActionTotal,
-    dashboardPendingActions,
     dashboardActiveMembers,
     dashboardNotifications,
     dashboardUnreadCount,

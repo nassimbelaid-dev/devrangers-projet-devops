@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client"
 
+import type { Tx } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
 import type {
   AgendaProposalDto,
@@ -16,6 +17,9 @@ import { runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
 import { revalidateActor } from "../auth/auth.service"
 import { hasCapability, requireCapability } from "../auth/permissions"
+import { toFileMetadataDto } from "../files/files.dto"
+import { insertStoredFile } from "../files/files.repository"
+import { runWithUpload } from "../files/files.service"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
 import {
   deleteAgendaProposalRecord,
@@ -49,7 +53,7 @@ function requireLinkedMemberId(actor: Actor): string {
 }
 
 async function assertMeetingAccessibleInTx(
-  tx: Parameters<Parameters<typeof runInCommitteeTransaction>[0]>[0],
+  tx: Tx,
   actor: Actor,
   meetingId: string
 ) {
@@ -63,6 +67,36 @@ async function assertMeetingAccessibleInTx(
   if (!visible) {
     throw Errors.notFound("Réunion introuvable")
   }
+}
+
+async function requireEditableAgendaProposal(
+  tx: Tx,
+  actor: Actor,
+  proposalId: string
+) {
+  requireCapability(actor, "agenda.propose")
+  const memberId = requireLinkedMemberId(actor)
+  const proposal = await findProposalForMutation(tx, proposalId)
+  if (!proposal) throw Errors.notFound("Point d'ordre du jour introuvable")
+  await assertMeetingAccessibleInTx(tx, actor, proposal.meetingId)
+  if (proposal.authorMemberId !== memberId) {
+    throw Errors.forbidden("Seul l'auteur de la proposition peut la modifier")
+  }
+  if (proposal.meeting.status !== "PLANNED") {
+    throw new AppError(
+      409,
+      "AGENDA_LOCKED",
+      "La proposition est verrouillée car la réunion n'est plus planifiée"
+    )
+  }
+  if (proposal.status === "APPROVED") {
+    throw new AppError(
+      409,
+      "AGENDA_ALREADY_REVIEWED",
+      "Une proposition déjà approuvée ne peut pas être modifiée"
+    )
+  }
+  return proposal
 }
 
 /* -------------------------------- Lectures ---------------------------------- */
@@ -130,12 +164,10 @@ export async function getAgendaProposal(
 ): Promise<AgendaProposalDto> {
   requireCapability(actor, "agenda.readValidated")
 
-  const canReadAllProposals = hasCapability(actor.role, "agenda.readProposals")
   const proposal = await findVisibleAgendaProposalById(
     prisma,
     actor,
-    proposalId,
-    canReadAllProposals
+    proposalId
   )
 
   if (!proposal) {
@@ -214,37 +246,13 @@ export async function updateAgendaProposal(
   proposalId: string,
   input: UpdateAgendaProposalInput
 ): Promise<AgendaProposalDto> {
-  requireCapability(actor, "agenda.propose")
-  const actorMemberId = requireLinkedMemberId(actor)
-
   return runInCommitteeTransaction(async (tx) => {
-    await revalidateActor(tx, actor)
-    const proposal = await findProposalForMutation(tx, proposalId)
-    if (!proposal) {
-      throw Errors.notFound("Point d'ordre du jour introuvable")
-    }
-
-    await assertMeetingAccessibleInTx(tx, actor, proposal.meetingId)
-
-    if (proposal.authorMemberId !== actorMemberId) {
-      throw Errors.forbidden("Seul l'auteur de la proposition peut la modifier")
-    }
-
-    if (proposal.meeting.status !== "PLANNED") {
-      throw new AppError(
-        409,
-        "AGENDA_LOCKED",
-        "La proposition ne peut plus être modifiée car la réunion n'est plus planifiée"
-      )
-    }
-
-    if (proposal.status !== "PROPOSED" && proposal.status !== "REJECTED") {
-      throw new AppError(
-        409,
-        "AGENDA_ALREADY_REVIEWED",
-        "Une proposition déjà approuvée ne peut pas être modifiée"
-      )
-    }
+    const current = await revalidateActor(tx, actor)
+    const proposal = await requireEditableAgendaProposal(
+      tx,
+      current,
+      proposalId
+    )
 
     const updated = await updateAgendaProposalContent(tx, proposalId, {
       title: input.title,
@@ -252,7 +260,7 @@ export async function updateAgendaProposal(
     })
 
     await insertAgendaAuditEvent(tx, {
-      actorAccountId: actor.accountId,
+      actorAccountId: current.accountId,
       operation: "AGENDA_PROPOSAL_UPDATED",
       entityId: proposalId,
       details: {
@@ -262,6 +270,42 @@ export async function updateAgendaProposal(
     })
 
     return updated
+  })
+}
+
+const MAX_AGENDA_ATTACHMENTS = 5
+
+export function addAgendaAttachment(
+  actor: Actor,
+  proposalId: string,
+  file: File
+) {
+  requireCapability(actor, "agenda.propose")
+  return runWithUpload(file, async (tx, staged) => {
+    const current = await revalidateActor(tx, actor)
+    const proposal = await requireEditableAgendaProposal(
+      tx,
+      current,
+      proposalId
+    )
+    if (proposal._count.attachments >= MAX_AGENDA_ATTACHMENTS) {
+      throw new AppError(
+        409,
+        "AGENDA_ATTACHMENT_LIMIT",
+        "Une proposition peut avoir au plus cinq pièces jointes."
+      )
+    }
+    await staged.promote()
+    const attachment = await insertStoredFile(tx, staged.metadata, {
+      agendaProposalId: proposalId,
+    })
+    await insertAgendaAuditEvent(tx, {
+      actorAccountId: current.accountId,
+      operation: "AGENDA_ATTACHMENT_ADDED",
+      entityId: proposalId,
+      details: { meetingId: proposal.meetingId, fileId: attachment.id },
+    })
+    return toFileMetadataDto(attachment)
   })
 }
 

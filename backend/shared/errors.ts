@@ -50,12 +50,9 @@ export const Errors = {
   payloadTooLarge: () =>
     new AppError(413, "PAYLOAD_TOO_LARGE", "Corps de requête trop volumineux."),
 
-  unsupportedMediaType: () =>
-    new AppError(
-      415,
-      "UNSUPPORTED_MEDIA_TYPE",
-      "Content-Type attendu : application/json."
-    ),
+  unsupportedMediaType: (
+    message = "Content-Type attendu : application/json."
+  ) => new AppError(415, "UNSUPPORTED_MEDIA_TYPE", message),
 
   tooManyAttempts: (retryAfterSeconds: number) =>
     new AppError(

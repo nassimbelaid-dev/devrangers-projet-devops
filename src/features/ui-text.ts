@@ -391,8 +391,12 @@ const translations: Record<string, Record<string, string>> = {
     "Détails de {title}": "Details for {title}",
     "Non attribué": "Unassigned",
     "Glisse une action ici": "Drop an action here",
-    "Saisis les cartes par la poignée pour les déplacer. Les actions restent en mémoire tant que la page est ouverte.":
-      "Drag cards by their handle to move them. Actions remain in memory while this page is open.",
+    "Saisis les cartes par la poignée pour les déplacer.":
+      "Drag cards by their handle to move them.",
+    "Effacez les filtres pour déplacer les cartes.":
+      "Clear the filters to move cards.",
+    "Colonne limitée à {count} cartes. Consultez la liste pour voir toutes les actions.":
+      "This column shows up to {count} cards. Open the list to see all actions.",
     "En retard": "Overdue",
     Haute: "High",
     Normale: "Normal",
@@ -423,8 +427,25 @@ const translations: Record<string, Record<string, string>> = {
       "A decision must be linked to an ongoing meeting and remain pending.",
     "Cette référence de décision existe déjà.":
       "This decision reference already exists.",
-    "Attribuez une responsabilité, une échéance et un statut. Les changements sont locaux à cette page.":
-      "Assign an owner, deadline, and status. Changes are local to this page.",
+    "Attribuez une responsabilité, une échéance et un statut.":
+      "Assign an owner, deadline, and status.",
+    "Modifiez les informations de suivi. Le statut se change depuis la liste ou les détails.":
+      "Edit the tracking information. Change the status from the list or details.",
+    "Le responsable sélectionné n'existe plus dans l'annuaire.":
+      "The selected assignee is no longer in the directory.",
+    "La date d'échéance de l'action est invalide.": "The due date is invalid.",
+    "L'action doit être liée à une décision adoptée (ou rester sans décision).":
+      "Link the action to an adopted decision or leave it unlinked.",
+    "L'échéance d'une action ne peut précéder la décision associée.":
+      "The due date cannot precede the linked decision.",
+    "Décision introuvable.": "Decision not found.",
+    "Action introuvable.": "Action not found.",
+    "La position n’est plus disponible dans la colonne cible.":
+      "That position is no longer available in the target column.",
+    "L’action figure dans un PV signé ou archivé.":
+      "The action appears in signed or archived minutes.",
+    "Une capture de PV doit être vérifiée avant la suppression.":
+      "A minutes snapshot must be checked before deletion.",
     "Intitulé de l'action *": "Action title *",
     "Ex. Préparer la synthèse du rapport": "e.g. Prepare the report summary",
     "Décision associée (facultatif)": "Related decision (optional)",
@@ -1281,8 +1302,12 @@ const translations: Record<string, Record<string, string>> = {
     "Détails de {title}": "تفاصيل {title}",
     "Non attribué": "غير مسند",
     "Glisse une action ici": "اسحب إجراءً إلى هنا",
-    "Saisis les cartes par la poignée pour les déplacer. Les actions restent en mémoire tant que la page est ouverte.":
-      "اسحب البطاقات من المقبض لنقلها. تبقى الإجراءات في الذاكرة ما دامت الصفحة مفتوحة.",
+    "Saisis les cartes par la poignée pour les déplacer.":
+      "اسحب البطاقات من المقبض لنقلها.",
+    "Effacez les filtres pour déplacer les cartes.":
+      "أزل عوامل التصفية لنقل البطاقات.",
+    "Colonne limitée à {count} cartes. Consultez la liste pour voir toutes les actions.":
+      "يعرض العمود حتى {count} بطاقة. افتح القائمة لعرض جميع الإجراءات.",
     "En retard": "متأخر",
     Haute: "عالية",
     Normale: "عادية",
@@ -1310,8 +1335,25 @@ const translations: Record<string, Record<string, string>> = {
     "Une décision doit être liée à une réunion en cours et rester en attente.":
       "يجب ربط القرار باجتماع جارٍ وأن يبقى قيد الانتظار.",
     "Cette référence de décision existe déjà.": "مرجع هذا القرار موجود بالفعل.",
-    "Attribuez une responsabilité, une échéance et un statut. Les changements sont locaux à cette page.":
-      "حدد المسؤولية والموعد النهائي والحالة. التغييرات محلية لهذه الصفحة.",
+    "Attribuez une responsabilité, une échéance et un statut.":
+      "حدد المسؤول والموعد النهائي والحالة.",
+    "Modifiez les informations de suivi. Le statut se change depuis la liste ou les détails.":
+      "عدّل معلومات المتابعة. غيّر الحالة من القائمة أو التفاصيل.",
+    "Le responsable sélectionné n'existe plus dans l'annuaire.":
+      "المسؤول المحدد لم يعد موجودًا في الدليل.",
+    "La date d'échéance de l'action est invalide.": "الموعد النهائي غير صالح.",
+    "L'action doit être liée à une décision adoptée (ou rester sans décision).":
+      "اربط الإجراء بقرار معتمد أو اتركه دون قرار.",
+    "L'échéance d'une action ne peut précéder la décision associée.":
+      "لا يمكن أن يسبق الموعد النهائي تاريخ القرار المرتبط.",
+    "Décision introuvable.": "القرار غير موجود.",
+    "Action introuvable.": "الإجراء غير موجود.",
+    "La position n’est plus disponible dans la colonne cible.":
+      "لم يعد هذا الموضع متاحًا في العمود المستهدف.",
+    "L’action figure dans un PV signé ou archivé.":
+      "الإجراء وارد في محضر موقع أو مؤرشف.",
+    "Une capture de PV doit être vérifiée avant la suppression.":
+      "يجب التحقق من نسخة المحضر قبل الحذف.",
     "Intitulé de l'action *": "عنوان الإجراء *",
     "Ex. Préparer la synthèse du rapport": "مثال: إعداد ملخص التقرير",
     "Décision associée (facultatif)": "القرار المرتبط (اختياري)",
