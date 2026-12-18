@@ -12,24 +12,24 @@ La page Archives lit les documents `ARCHIVED` et les décisions archivées depui
 
 ## Contrats et permissions appliqués
 
-| Endpoint sous `/api/v1` | Usage dans l’application |
-|---|---|
-| `GET /documents` | Liste filtrée et paginée, compteurs, lecture des archives. `excludeArchived=true` réserve les documents actifs à la bibliothèque. La projection `latestVersion` préserve la colonne Version sans appel par ligne. |
-| `GET /documents/{id}` | Fiche avec historique décroissant et métadonnées de fichier. |
-| `POST /documents` | Brouillon JSON ou création multipart avec première version et note facultative. |
-| `PATCH /documents/{id}` | Mise à jour des métadonnées et du rattachement. |
-| `POST /documents/{id}/versions` | Dépôt d’une version multipart et de sa note. |
-| `POST /documents/{id}/approve` | Validation d’un brouillon. |
-| `POST /agenda-proposals/{id}/attachments` | Dépôt dans le détail d’une proposition par son auteur habilité, en réunion planifiée, pour une proposition proposée ou rejetée, dans la limite de cinq. |
-| `GET /files/{id}/content` | Téléchargement des versions et des pièces d’agenda sous session. Erreur affichée si le binaire n’est pas accessible. |
+| Endpoint sous `/api/v1`                   | Usage dans l’application                                                                                                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /documents`                          | Liste filtrée et paginée, compteurs, lecture des archives. `excludeArchived=true` réserve les documents actifs à la bibliothèque. La projection `latestVersion` préserve la colonne Version sans appel par ligne. |
+| `GET /documents/{id}`                     | Fiche avec historique décroissant et métadonnées de fichier.                                                                                                                                                      |
+| `POST /documents`                         | Brouillon JSON ou création multipart avec première version et note facultative.                                                                                                                                   |
+| `PATCH /documents/{id}`                   | Mise à jour des métadonnées et du rattachement.                                                                                                                                                                   |
+| `POST /documents/{id}/versions`           | Dépôt d’une version multipart et de sa note.                                                                                                                                                                      |
+| `POST /documents/{id}/approve`            | Validation d’un brouillon.                                                                                                                                                                                        |
+| `POST /agenda-proposals/{id}/attachments` | Dépôt dans le détail d’une proposition par son auteur habilité, en réunion planifiée, pour une proposition proposée ou rejetée, dans la limite de cinq.                                                           |
+| `GET /files/{id}/content`                 | Téléchargement des versions et des pièces d’agenda sous session. Erreur affichée si le binaire n’est pas accessible.                                                                                              |
 
 Les DTO sont dérivés du backend dans `src/lib/api/documents.ts` et `src/lib/api/files.ts`. Le client commun transmet la session et les erreurs JSON. Le navigateur fixe la frontière multipart. Le serveur conserve l’autorité sur la visibilité, les références, les formats, la taille maximale de 10 Mio et la numérotation. Le téléchargement utilise l’UUID public et applique les droits du parent. Le client ne reçoit ni la clé du volume ni le checksum.
 
 | Visibilité | Rôles autorisés en lecture, sous réserve du périmètre de réunion |
-|---|---|
-| Comité | `ADMIN`, `PRESIDENT`, `SECRETARY`, `ARCHIVIST`, `MEMBER` |
-| Présidence | `ADMIN`, `PRESIDENT`, `SECRETARY`, `ARCHIVIST` |
-| Archives | `ADMIN`, `PRESIDENT`, `ARCHIVIST` |
+| ---------- | ---------------------------------------------------------------- |
+| Comité     | `ADMIN`, `PRESIDENT`, `SECRETARY`, `ARCHIVIST`, `MEMBER`         |
+| Présidence | `ADMIN`, `PRESIDENT`, `SECRETARY`, `ARCHIVIST`                   |
+| Archives   | `ADMIN`, `PRESIDENT`, `ARCHIVIST`                                |
 
 Le rôle `SECRETARY` dispose de `documents.manage`. Lui seul crée, modifie, versionne et valide selon l’état du document. Le serveur accepte une mutation autorisée sur un document sous visibilité Archives et limite la réponse à son UUID si le secrétaire ne peut pas le lire. L’interface confirme la mutation puis retire le document de la liste. Les mutations suivantes hors de son périmètre de lecture restent possibles par API avec l’UUID connu, avec les mêmes contrôles backend. La bibliothèque n’affiche pas de formulaire d’édition pour une fiche que le secrétaire n’est plus autorisé à consulter.
 
@@ -39,13 +39,13 @@ Le test HTTP en navigateur a révélé que Next.js représente parfois un POST s
 
 ## Nettoyage des simulations
 
-| Périmètre | Modification |
-|---|---|
-| Documents de bibliothèque | Retrait de la génération `DOC-2026-*`, du dépôt et du téléchargement de fichiers conservés uniquement dans le navigateur, de la validation et de l’archivage locaux et du compteur fictif. Les formulaires et la fiche utilisent les DTO réels. |
-| Stockage local | Le champ historique `documents` est retiré de `comite-scientifique:demo-data:v1` lors de la lecture. Les documents ne sont plus chargés ni écrits dans ce store dans le navigateur. Les autres entrées du store ne sont pas effacées. |
-| Tableau de bord | Le compteur de mandats utilise `GET /members?status=active`. Les indicateurs et l’activité personnelle utilisent les avis réels de Réunions, Agenda et Décisions. L’indicateur est libellé **Avis personnels**, puisque ces endpoints ne fournissent pas l’état de lecture. La date de démonstration codée en dur a été retirée. |
-| Votes et pièces jointes | Le vote propre dans la fiche historique utilise l’UUID réel du membre de session. Les pièces d’agenda utilisent le dépôt privé et le téléchargement autorisés. |
-| Utilitaires | `makeId`, `initials`, `DEMO_REFERENCE_DATE` et la projection fictive du tableau de bord retirés après vérification des appels. |
+| Périmètre                 | Modification                                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Documents de bibliothèque | Retrait de la génération `DOC-2026-*`, du dépôt et du téléchargement de fichiers conservés uniquement dans le navigateur, de la validation et de l’archivage locaux et du compteur fictif. Les formulaires et la fiche utilisent les DTO réels.                                                                                  |
+| Stockage local            | Le champ historique `documents` est retiré de `comite-scientifique:demo-data:v1` lors de la lecture. Les documents ne sont plus chargés ni écrits dans ce store dans le navigateur. Les autres entrées du store ne sont pas effacées.                                                                                            |
+| Tableau de bord           | Le compteur de mandats utilise `GET /members?status=active`. Les indicateurs et l’activité personnelle utilisent les avis réels de Réunions, Agenda et Décisions. L’indicateur est libellé **Avis personnels**, puisque ces endpoints ne fournissent pas l’état de lecture. La date de démonstration codée en dur a été retirée. |
+| Votes et pièces jointes   | Le vote propre dans la fiche historique utilise l’UUID réel du membre de session. Les pièces d’agenda utilisent le dépôt privé et le téléchargement autorisés.                                                                                                                                                                   |
+| Utilitaires               | `makeId`, `initials`, `DEMO_REFERENCE_DATE` et la projection fictive du tableau de bord retirés après vérification des appels.                                                                                                                                                                                                   |
 
 Aucun fichier de fixtures n’a été supprimé. Les fixtures encore utilisées par `prisma/seed/data.ts`, les tests et la résolution des liens historiques sont conservées. `demo-store`, `demo-business`, `demo-visibility`, `demo-accounts` et `demo-audit` servent encore au prototype des PV métier, aux rappels et indicateurs de notification locaux, à l’audit du prototype ou à leurs tests. Ils ne fournissent plus les documents de la bibliothèque ni les indicateurs du tableau de bord. Le centre de notifications et le menu global conservent leurs fonctions locales en attendant un contrat de lecture, d’archivage et de marquage global. Les avis backend déjà exposés restent consultables. Aucun stockage de préférences graphiques n’a été modifié.
 
@@ -57,13 +57,13 @@ En développement, démarrer PostgreSQL et l’application avec `docker compose 
 
 Pour la recette automatisée, configurer la [base de test isolée](../database/TESTS_BDD.md) puis appeler le fichier `backend/tests/documents.test.ts` sous Node avec `tsx` et un environnement `npm_execpath` fourni par pnpm. Le fichier crée une base de test locale au nom unique, y déploie les migrations et le seed, puis ouvre un répertoire de stockage temporaire. Le scénario Chromium `qa/e2e/documents.spec.ts` doit pointer sur une instance de recette et utiliser les comptes de son seed. Les contrôles du client seuls se lancent avec `node --import tsx qa/documents-api.test.ts`.
 
-| Vérification exécutée | Résultat |
-|---|---|
-| `backend/tests/documents.test.ts` sur PostgreSQL isolé avec un volume temporaire | 9 réussis. Métadonnées et octets réels, visibilité, autorisations, filtres, versions concurrentes, quota d’agenda et compensation d’erreur. Le cas de validation avec un flux vide est testé ainsi que le refus d’un flux non vide. |
-| `qa/documents-api.test.ts` et `qa/decisions-api.test.ts` sous Node avec transpilation TypeScript | 4 réussis. Encodage multipart, en-têtes et session, binaire et 503, contrats Décisions/Scrutins préservés. |
-| Playwright Chromium bureau, `documents.spec.ts` sur base et volume isolés | 1 réussi. Création multipart, lecture et téléchargement avec comparaison d’octets, modification, deuxième version, validation et persistance après rechargement. Un premier essai a saturé le disque. L’essai suivant a identifié le traitement incorrect du flux vide. La reprise après correction a réussi. |
-| `pnpm exec tsc --noEmit --incremental false` et `git diff --check` | Réussis. |
-| Comparaison avec `bcb8ac9` | Six classes de structure vérifiées dans les deux versions. La comparaison visuelle exhaustive des écrans et des tailles reste dans la recette manuelle. |
+| Vérification exécutée                                                                            | Résultat                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/tests/documents.test.ts` sur PostgreSQL isolé avec un volume temporaire                 | 9 réussis. Métadonnées et octets réels, visibilité, autorisations, filtres, versions concurrentes, quota d’agenda et compensation d’erreur. Le cas de validation avec un flux vide est testé ainsi que le refus d’un flux non vide.                                                                           |
+| `qa/documents-api.test.ts` et `qa/decisions-api.test.ts` sous Node avec transpilation TypeScript | 4 réussis. Encodage multipart, en-têtes et session, binaire et 503, contrats Décisions/Scrutins préservés.                                                                                                                                                                                                    |
+| Playwright Chromium bureau, `documents.spec.ts` sur base et volume isolés                        | 1 réussi. Création multipart, lecture et téléchargement avec comparaison d’octets, modification, deuxième version, validation et persistance après rechargement. Un premier essai a saturé le disque. L’essai suivant a identifié le traitement incorrect du flux vide. La reprise après correction a réussi. |
+| `pnpm exec tsc --noEmit --incremental false` et `git diff --check`                               | Réussis.                                                                                                                                                                                                                                                                                                      |
+| Comparaison avec `bcb8ac9`                                                                       | Six classes de structure vérifiées dans les deux versions. La comparaison visuelle exhaustive des écrans et des tailles reste dans la recette manuelle.                                                                                                                                                       |
 
 ## Checklist manuelle depuis le navigateur
 

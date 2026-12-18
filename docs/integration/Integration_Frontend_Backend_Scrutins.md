@@ -18,14 +18,14 @@ Les URL historiques connues dans la page Votes sont redirigées vers les UUID co
 
 ## Fichiers et périmètre
 
-| Fichier | Modification |
-|---|---|
-| `src/features/votes/votes-client.tsx` | Révisions de la liste et de la sélection dissociées. Chaque fiche est liée à l’UUID du scrutin sélectionné. |
-| `src/features/decisions/connected-ballot.tsx` | Relecture explicite d’un scrutin ouvert, lien vers les présences et verrou de soumission immédiat. Les mutations réussies relisent la décision ou le scrutin selon l’opération. |
-| `src/features/decisions/decision-details.tsx` | Lien de la fiche ouverte depuis Votes vers la fiche Décisions et Actions. |
-| `src/features/meetings/meetings-client.tsx` et `meeting-details.tsx` | Lien profond vers l’onglet Participants, avec nettoyage du paramètre lors de la fermeture ou d’une autre sélection. |
-| `src/features/ui-text.ts` | Libellé d’actualisation en anglais et en arabe. |
-| `docs/integration/Integration_Frontend_Backend_Scrutins.md` | Recette, règles contrôlées et résultats de vérification. |
+| Fichier                                                              | Modification                                                                                                                                                                    |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/votes/votes-client.tsx`                                | Révisions de la liste et de la sélection dissociées. Chaque fiche est liée à l’UUID du scrutin sélectionné.                                                                     |
+| `src/features/decisions/connected-ballot.tsx`                        | Relecture explicite d’un scrutin ouvert, lien vers les présences et verrou de soumission immédiat. Les mutations réussies relisent la décision ou le scrutin selon l’opération. |
+| `src/features/decisions/decision-details.tsx`                        | Lien de la fiche ouverte depuis Votes vers la fiche Décisions et Actions.                                                                                                       |
+| `src/features/meetings/meetings-client.tsx` et `meeting-details.tsx` | Lien profond vers l’onglet Participants, avec nettoyage du paramètre lors de la fermeture ou d’une autre sélection.                                                             |
+| `src/features/ui-text.ts`                                            | Libellé d’actualisation en anglais et en arabe.                                                                                                                                 |
+| `docs/integration/Integration_Frontend_Backend_Scrutins.md`          | Recette, règles contrôlées et résultats de vérification.                                                                                                                        |
 
 Le client `src/lib/api/ballots.ts` réutilise `apiRequest` et `apiPageRequest`, les DTO backend et la session existante. Les règles et calculs demeurent dans les services et la base. Cette intervention a porté sur le frontend et sa documentation, sans évolution du schéma ou des migrations.
 
@@ -33,29 +33,29 @@ Le client `src/lib/api/ballots.ts` réutilise `apiRequest` et `apiPageRequest`, 
 
 Les chemins sont relatifs à `/api/v1`.
 
-| Méthode et chemin | Usage et contrat |
-|---|---|
-| `GET /ballots` | Recherche `q` par référence ou titre, filtre `state`, pagination `page` et `pageSize`. L’API accepte aussi `meetingId`. Renvoie les scrutins visibles et `page.total`. |
-| `GET /ballots/{id}` | Seuils, état, représentation, `canVote`, vote propre et résultat définitif nullable. |
-| `POST /decisions/{id}/ballot` | Seuils décimaux facultatifs au contrat. L’interface propose 60 % et 50 %. Retour 201. |
-| `PATCH /ballots/{id}/thresholds` | Enregistre au moins un seuil pendant `OPEN`. Retour 200. |
-| `PUT /ballots/{id}/my-vote` | `{ "choice": "FOR" }`, `AGAINST` ou `ABSTAIN`. Retour 200 avec le vote propre. |
-| `DELETE /ballots/{id}/my-vote` | Retrait du vote propre. Retour 204. |
-| `POST /ballots/{id}/close` | Clôture et retour du détail avec le résultat enregistré. Retour 200. |
-| `GET /decisions/{id}` | État de la décision et de la séance, lien du scrutin, provenance de la décision et éventuel blocage sans quorum. |
+| Méthode et chemin                | Usage et contrat                                                                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /ballots`                   | Recherche `q` par référence ou titre, filtre `state`, pagination `page` et `pageSize`. L’API accepte aussi `meetingId`. Renvoie les scrutins visibles et `page.total`. |
+| `GET /ballots/{id}`              | Seuils, état, représentation, `canVote`, vote propre et résultat définitif nullable.                                                                                   |
+| `POST /decisions/{id}/ballot`    | Seuils décimaux facultatifs au contrat. L’interface propose 60 % et 50 %. Retour 201.                                                                                  |
+| `PATCH /ballots/{id}/thresholds` | Enregistre au moins un seuil pendant `OPEN`. Retour 200.                                                                                                               |
+| `PUT /ballots/{id}/my-vote`      | `{ "choice": "FOR" }`, `AGAINST` ou `ABSTAIN`. Retour 200 avec le vote propre.                                                                                         |
+| `DELETE /ballots/{id}/my-vote`   | Retrait du vote propre. Retour 204.                                                                                                                                    |
+| `POST /ballots/{id}/close`       | Clôture et retour du détail avec le résultat enregistré. Retour 200.                                                                                                   |
+| `GET /decisions/{id}`            | État de la décision et de la séance, lien du scrutin, provenance de la décision et éventuel blocage sans quorum.                                                       |
 
 L’interface affiche les erreurs avec `ApiFeedback`. Une entrée mal formée produit un 400. Une session manquante ou révoquée produit un 401. Une capacité absente ou un vote inéligible sur un scrutin visible produit un 403. Un scrutin hors périmètre produit un 404 à la lecture. Les états incompatibles produisent un 409, notamment `BALLOT_ALREADY_CLOSED`, `BALLOT_ALREADY_EXISTS` et `BALLOT_MEETING_STATE_CONFLICT`.
 
 ## Permissions et règles vérifiées dans le code
 
-| Rôle | Scrutins et résultats visibles | Ouvrir, régler et clôturer | Déposer, changer ou retirer son vote | Gérer les présences |
-|---|---|---|---|---|
-| Président | Réunions accessibles au rôle | Pendant la séance. Ouverture sur décision `PENDING` sans scrutin. Modification et clôture sur scrutin `OPEN`. | Oui, si membre lié et représentant éligible | Pendant la séance |
-| Secrétaire | Réunions accessibles au rôle | — | Oui, si membre lié et représentant éligible | Pendant la séance |
-| Membre titulaire | Réunions auxquelles le membre participe | — | Oui, si titulaire présent et mandat valide | — |
-| Membre suppléant | Réunions auxquelles le membre participe | — | Oui, si présent avec mandat valide et représentant effectif du siège | — |
-| Archiviste | Réunions clôturées ou avec PV signé, ainsi que ses réunions comme participant si le compte est lié | — | — | — |
-| Administrateur | Réunions auxquelles son membre lié participe, si applicable | — | — | — |
+| Rôle             | Scrutins et résultats visibles                                                                     | Ouvrir, régler et clôturer                                                                                    | Déposer, changer ou retirer son vote                                 | Gérer les présences |
+| ---------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------- |
+| Président        | Réunions accessibles au rôle                                                                       | Pendant la séance. Ouverture sur décision `PENDING` sans scrutin. Modification et clôture sur scrutin `OPEN`. | Oui, si membre lié et représentant éligible                          | Pendant la séance   |
+| Secrétaire       | Réunions accessibles au rôle                                                                       | —                                                                                                             | Oui, si membre lié et représentant éligible                          | Pendant la séance   |
+| Membre titulaire | Réunions auxquelles le membre participe                                                            | —                                                                                                             | Oui, si titulaire présent et mandat valide                           | —                   |
+| Membre suppléant | Réunions auxquelles le membre participe                                                            | —                                                                                                             | Oui, si présent avec mandat valide et représentant effectif du siège | —                   |
+| Archiviste       | Réunions clôturées ou avec PV signé, ainsi que ses réunions comme participant si le compte est lié | —                                                                                                             | —                                                                    | —                   |
+| Administrateur   | Réunions auxquelles son membre lié participe, si applicable                                        | —                                                                                                             | —                                                                    | —                   |
 
 La politique de lecture est partagée avec Réunions et Décisions. Le serveur déduit l’identité de la session, contrôle les capacités et revalide l’acteur dans la transaction. Un compte dépourvu de membre lié ne peut pas voter. Le titulaire présent prime. Le suppléant présent ne représente le siège que si le titulaire est absent ou si le siège est vacant. Une présence inconnue ne rend pas le participant éligible. Les votes invalidés par une modification de présence sont retirés de tous les scrutins ouverts de la séance, sans rétablissement automatique. Un mandat référencé par une participation ou un vote est protégé contre les modifications par le service Comité.
 
@@ -69,15 +69,15 @@ Références [livrable Scrutins](../backend/SCRUTINS_BACKEND.md), [spécificatio
 
 ## Vérifications réalisées
 
-| Vérification | Commande ou méthode | Résultat |
-|---|---|---|
-| Contrats HTTP Décisions et Scrutins | `node --import tsx qa/decisions-api.test.ts` | 2 réussis, 0 échec. Contrats des sept opérations, session, pagination et propagation d’erreur. |
-| Règles de calcul et validation | Script Node par entrée standard, important les fonctions réelles `computeBallotOutcome`, `thresholdPercentSchema` et `castVoteSchema` avec la transpilation TypeScript en mémoire | 4 réussis, 0 échec. Arrondi du quorum, majorité stricte avec abstention, zéro siège ou suffrage, seuils décimaux et rejet d’un siège fourni dans le vote. Le premier lancement par `tsx` sur l’entrée standard a été bloqué par `spawn EPERM`, puis les quatre vérifications ont été exécutées avec le compilateur TypeScript en mémoire. |
-| TypeScript ciblé | Programme TypeScript construit avec `tsconfig.json`, diagnostics syntaxiques et sémantiques sur les six fichiers frontend modifiés | 6 fichiers vérifiés, zéro diagnostic. |
-| Diff | `git diff --check` | Réussi. |
-| Documentation | Contrôle des liens relatifs et des identifiants de recette avec Node | 7 liens locaux valides et 15 scénarios uniques. |
-| Suite d’intégration réelle `backend/tests/ballots.test.ts` | Contrôle préalable de `TEST_DATABASE_URL` et de Docker | Suite non lancée. L’URL de test dédiée est absente et l’accès à Docker Desktop est refusé dans la session de travail. |
-| Navigation réelle | Checklist ci-dessous | À valider sur une instance de recette. |
+| Vérification                                               | Commande ou méthode                                                                                                                                                               | Résultat                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contrats HTTP Décisions et Scrutins                        | `node --import tsx qa/decisions-api.test.ts`                                                                                                                                      | 2 réussis, 0 échec. Contrats des sept opérations, session, pagination et propagation d’erreur.                                                                                                                                                                                                                                            |
+| Règles de calcul et validation                             | Script Node par entrée standard, important les fonctions réelles `computeBallotOutcome`, `thresholdPercentSchema` et `castVoteSchema` avec la transpilation TypeScript en mémoire | 4 réussis, 0 échec. Arrondi du quorum, majorité stricte avec abstention, zéro siège ou suffrage, seuils décimaux et rejet d’un siège fourni dans le vote. Le premier lancement par `tsx` sur l’entrée standard a été bloqué par `spawn EPERM`, puis les quatre vérifications ont été exécutées avec le compilateur TypeScript en mémoire. |
+| TypeScript ciblé                                           | Programme TypeScript construit avec `tsconfig.json`, diagnostics syntaxiques et sémantiques sur les six fichiers frontend modifiés                                                | 6 fichiers vérifiés, zéro diagnostic.                                                                                                                                                                                                                                                                                                     |
+| Diff                                                       | `git diff --check`                                                                                                                                                                | Réussi.                                                                                                                                                                                                                                                                                                                                   |
+| Documentation                                              | Contrôle des liens relatifs et des identifiants de recette avec Node                                                                                                              | 7 liens locaux valides et 15 scénarios uniques.                                                                                                                                                                                                                                                                                           |
+| Suite d’intégration réelle `backend/tests/ballots.test.ts` | Contrôle préalable de `TEST_DATABASE_URL` et de Docker                                                                                                                            | Suite non lancée. L’URL de test dédiée est absente et l’accès à Docker Desktop est refusé dans la session de travail.                                                                                                                                                                                                                     |
+| Navigation réelle                                          | Checklist ci-dessous                                                                                                                                                              | À valider sur une instance de recette.                                                                                                                                                                                                                                                                                                    |
 
 Les suites complètes, le build et ESLint sont hors périmètre de cette validation. Pour préparer une base de test sans utiliser la base de développement, suivre le [guide PostgreSQL](../database/TESTS_BDD.md). Le fichier de tests backend des scrutins couvre notamment les vérifications transactionnelles et la confidentialité sur PostgreSQL.
 

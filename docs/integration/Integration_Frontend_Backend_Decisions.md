@@ -4,17 +4,17 @@
 
 La liste et la création de décisions utilisaient le store de démonstration. Le prototype attribuait une référence et une date dans le navigateur, liait un éventuel point d’agenda et calculait l’issue des scrutins localement. Le backend fournissait déjà la liste, le détail et la création des décisions, ainsi que les opérations transactionnelles de scrutin.
 
-| Point comparé | Règle appliquée |
-| --- | --- |
-| Consultation | Le prototype limitait la liste du membre aux adoptions. Le contrat Décisions partage le périmètre des réunions pour la liste et le détail. L’interface applique les décisions accessibles retournées par l’API, y compris les issues en attente ou rejetées dans ce périmètre |
-| Création | Président uniquement en réunion `IN_PROGRESS`. Le serveur affecte la référence `DEC-YYYY-XXXX`, le jour de la séance, `PENDING` et la provenance vide. Les plafonds du formulaire suivent le contrat serveur, 250 caractères pour le titre et 10 000 pour la description |
-| Point d’agenda | Le prototype exigeait un point validé. L’API vérifiait seulement sa réunion. Le formulaire utilise l’agenda officiel et le service valide à la fois la réunion et l’état `APPROVED`. Les décisions existantes restent consultables |
-| Recherche | Le prototype recherchait la référence, le titre, la description et le nom de la réunion. Le service filtre ces quatre champs avant la pagination. Le tri suit le jour de séance décroissant puis l’UUID |
-| Modification et suppression | Les routes ordinaires exposent la création et la lecture. Les décisions définitives font l’objet d’une protection SQL. Les anciens contrôles locaux de décision ont été retirés |
-| Publication | La clôture avec quorum produit le statut définitif et les avis aux participants actifs dans la même transaction. La matrice réserve une éventuelle commande distincte de publication à un arbitrage |
-| Sans quorum | Le résultat est figé, la décision reste `PENDING`, `finalSource` reste vide et l’API projette `QUORUM_NOT_REACHED`. La contrainte d’un scrutin par décision interdit un second vote |
-| Import historique | La provenance `HISTORICAL_IMPORT` est affichée séparément de la provenance `BALLOT`. Les décisions importées peuvent être définitives sans scrutin. Leurs références sont conservées |
-| Archives et dépendances | Le droit d’archivage de l’archiviste relève du service Archives prévu au sprint 03. Les lignes Actions et les instantanés PV existants conservent leur provenance et leurs références |
+| Point comparé               | Règle appliquée                                                                                                                                                                                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Consultation                | Le prototype limitait la liste du membre aux adoptions. Le contrat Décisions partage le périmètre des réunions pour la liste et le détail. L’interface applique les décisions accessibles retournées par l’API, y compris les issues en attente ou rejetées dans ce périmètre |
+| Création                    | Président uniquement en réunion `IN_PROGRESS`. Le serveur affecte la référence `DEC-YYYY-XXXX`, le jour de la séance, `PENDING` et la provenance vide. Les plafonds du formulaire suivent le contrat serveur, 250 caractères pour le titre et 10 000 pour la description      |
+| Point d’agenda              | Le prototype exigeait un point validé. L’API vérifiait seulement sa réunion. Le formulaire utilise l’agenda officiel et le service valide à la fois la réunion et l’état `APPROVED`. Les décisions existantes restent consultables                                            |
+| Recherche                   | Le prototype recherchait la référence, le titre, la description et le nom de la réunion. Le service filtre ces quatre champs avant la pagination. Le tri suit le jour de séance décroissant puis l’UUID                                                                       |
+| Modification et suppression | Les routes ordinaires exposent la création et la lecture. Les décisions définitives font l’objet d’une protection SQL. Les anciens contrôles locaux de décision ont été retirés                                                                                               |
+| Publication                 | La clôture avec quorum produit le statut définitif et les avis aux participants actifs dans la même transaction. La matrice réserve une éventuelle commande distincte de publication à un arbitrage                                                                           |
+| Sans quorum                 | Le résultat est figé, la décision reste `PENDING`, `finalSource` reste vide et l’API projette `QUORUM_NOT_REACHED`. La contrainte d’un scrutin par décision interdit un second vote                                                                                           |
+| Import historique           | La provenance `HISTORICAL_IMPORT` est affichée séparément de la provenance `BALLOT`. Les décisions importées peuvent être définitives sans scrutin. Leurs références sont conservées                                                                                          |
+| Archives et dépendances     | Le droit d’archivage de l’archiviste relève du service Archives prévu au sprint 03. Les lignes Actions et les instantanés PV existants conservent leur provenance et leurs références                                                                                         |
 
 Sources de référence [livrable Décisions](../backend/DECISIONS_DELIBERATIONS_BACKEND.md), [spécification Décisions](../backend/sprint02/SPEC_BACKEND_DECISIONS.md), [spécification Scrutins](../backend/sprint02/SPEC_BACKEND_SCRUTINS.md), [matrice des permissions](../ROLES_ET_PERMISSIONS.md) et [règles d’intégrité](../database/REGLES_INTEGRITE.md).
 
@@ -22,45 +22,45 @@ Sources de référence [livrable Décisions](../backend/DECISIONS_DELIBERATIONS_
 
 Les services typés `src/lib/api/decisions.ts` et `src/lib/api/ballots.ts` réutilisent `client.ts`, les enveloppes `data` et `page`, le cookie de session et `useApiQuery`. Les DTO réseau proviennent des types serveur. Les dates de décision utilisent le jour civil renvoyé par PostgreSQL. Une écriture réussie recharge les projections utiles.
 
-| Route relative à `/api/v1` | Utilisation |
-| --- | --- |
-| GET `/decisions` | Liste paginée et compteurs filtrés par `meetingId`, `status`, `q`, `page`, `pageSize` |
-| GET `/decisions/{id}` | Détail, état de séance, provenance, motif de blocage et lien de scrutin |
-| POST `/meetings/{id}/decisions` | Création de `title`, `description?`, `agendaProposalId?` |
-| GET `/meetings`, GET `/meetings/{id}` | Sélection paginée de séances en cours et état courant de la séance choisie |
-| GET `/meetings/{id}/agenda` | Liste officielle des points admissibles au rattachement |
-| GET `/ballots`, GET `/ballots/{id}` | Recherche par référence ou titre, liste par état, détail et résultats enregistrés |
-| POST `/decisions/{id}/ballot` | Ouverture et seuils décimaux de quorum et de majorité |
-| PATCH `/ballots/{id}/thresholds` | Ajustement des seuils par la présidence avant clôture |
-| PUT et DELETE `/ballots/{id}/my-vote` | Dépôt, remplacement et retrait du vote du siège représenté |
-| POST `/ballots/{id}/close` | Clôture et écriture atomique du résultat, de la décision, de l’audit et des avis définitifs |
-| GET `/decisions/inbox?page=…` | Avis du destinataire authentifié. Les avis archivés ou retirés sont exclus de cette lecture |
+| Route relative à `/api/v1`            | Utilisation                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| GET `/decisions`                      | Liste paginée et compteurs filtrés par `meetingId`, `status`, `q`, `page`, `pageSize`       |
+| GET `/decisions/{id}`                 | Détail, état de séance, provenance, motif de blocage et lien de scrutin                     |
+| POST `/meetings/{id}/decisions`       | Création de `title`, `description?`, `agendaProposalId?`                                    |
+| GET `/meetings`, GET `/meetings/{id}` | Sélection paginée de séances en cours et état courant de la séance choisie                  |
+| GET `/meetings/{id}/agenda`           | Liste officielle des points admissibles au rattachement                                     |
+| GET `/ballots`, GET `/ballots/{id}`   | Recherche par référence ou titre, liste par état, détail et résultats enregistrés           |
+| POST `/decisions/{id}/ballot`         | Ouverture et seuils décimaux de quorum et de majorité                                       |
+| PATCH `/ballots/{id}/thresholds`      | Ajustement des seuils par la présidence avant clôture                                       |
+| PUT et DELETE `/ballots/{id}/my-vote` | Dépôt, remplacement et retrait du vote du siège représenté                                  |
+| POST `/ballots/{id}/close`            | Clôture et écriture atomique du résultat, de la décision, de l’audit et des avis définitifs |
+| GET `/decisions/inbox?page=…`         | Avis du destinataire authentifié. Les avis archivés ou retirés sont exclus de cette lecture |
 
 La page combinée **Décisions et suivi des actions** garde ses onglets. Le bouton **Décisions** de la fiche Réunions ouvre la liste filtrée par UUID. La présidence dispose d’une commande de création pendant la séance. Le lien vers un point d’agenda utilise son UUID et repasse par son périmètre de lecture. L’écran **Votes et résultats** lit les scrutins réels et réutilise les mêmes commandes que le détail d’une décision. Les avis de décision sont consultables en lecture seule dans le centre de notifications. Les liens historiques connus sont calculés avec les UUID du seed. Une fixture jamais importée ou une ressource invisible reste introuvable.
 
 ## Permissions et intégrité
 
-| Rôle | Lecture des décisions et scrutins | Création de décision | Gestion de scrutin | Vote | Archivage métier |
-| --- | --- | --- | --- | --- | --- |
-| Président | Toutes les réunions | Pendant `IN_PROGRESS` | Ouvrir, paramétrer et clôturer selon état | Si représentant éligible | — |
-| Secrétaire | Toutes les réunions | — | — | Si représentant éligible | — |
-| Titulaire | Réunions auxquelles son membre participe | — | — | Si présent et mandat valide | — |
-| Suppléant | Réunions auxquelles son membre participe | — | — | Si présent et représentant effectif | — |
-| Archiviste | Participations et séances clôturées ou avec PV signé | — | — | — | Droit prévu pour une décision définitive de séance clôturée ou avec PV signé. Commande réservée au futur service Archives |
-| Administrateur | Participations de son éventuel membre lié | — | — | — | — |
+| Rôle           | Lecture des décisions et scrutins                    | Création de décision  | Gestion de scrutin                        | Vote                                | Archivage métier                                                                                                          |
+| -------------- | ---------------------------------------------------- | --------------------- | ----------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Président      | Toutes les réunions                                  | Pendant `IN_PROGRESS` | Ouvrir, paramétrer et clôturer selon état | Si représentant éligible            | —                                                                                                                         |
+| Secrétaire     | Toutes les réunions                                  | —                     | —                                         | Si représentant éligible            | —                                                                                                                         |
+| Titulaire      | Réunions auxquelles son membre participe             | —                     | —                                         | Si présent et mandat valide         | —                                                                                                                         |
+| Suppléant      | Réunions auxquelles son membre participe             | —                     | —                                         | Si présent et représentant effectif | —                                                                                                                         |
+| Archiviste     | Participations et séances clôturées ou avec PV signé | —                     | —                                         | —                                   | Droit prévu pour une décision définitive de séance clôturée ou avec PV signé. Commande réservée au futur service Archives |
+| Administrateur | Participations de son éventuel membre lié            | —                     | —                                         | —                                   | —                                                                                                                         |
 
 La liste, le détail et les liens directs appliquent la politique des réunions. Le frontend masque les commandes non autorisées. Le backend revalide l’acteur, les capacités et l’état sous le verrou transactionnel avant création, vote ou clôture. Les seuils utilisent le contrat du scrutin. Le navigateur affiche le vote du compte connecté et les résultats agrégés enregistrés par le serveur.
 
-| Transition ou garantie | Contrôle |
-| --- | --- |
-| Nouvelle décision → `PENDING` | Président en séance. L’API rejette les champs de statut ou de provenance fournis par le client. La référence est unique et l’écriture est auditée |
-| `PENDING` → scrutin `OPEN` | Président en séance, décision toujours en attente et absence de scrutin précédent |
-| Scrutin `OPEN` → vote | Titulaire présent prioritaire. À défaut, suppléant présent représentant le siège. Le backend déduit le mandat et la participation, avec un vote par siège |
-| Scrutin `OPEN` → `CLOSED` | Président en séance. Le quorum compte les sièges représentés et la majorité ne compte que les suffrages exprimés. L’égalité au seuil ne suffit pas |
-| Avec quorum | `ADOPTED` ou `REJECTED` avec `finalSource=BALLOT`. Publication aux comptes actifs des participants |
-| Sans quorum | `PENDING` et `QUORUM_NOT_REACHED`, scrutin clos et aucun second tour |
-| Après clôture | SQL fige scrutin, votes, résultat et décision définitive. L’exception d’archivage est réservée à sa commande métier |
-| Liens intermodules | Clés composites entre décision, réunion et agenda, entre scrutin et décision, et entre vote, participation et mandat. L’API refuse les points d’une autre réunion et les points non validés |
+| Transition ou garantie        | Contrôle                                                                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nouvelle décision → `PENDING` | Président en séance. L’API rejette les champs de statut ou de provenance fournis par le client. La référence est unique et l’écriture est auditée                                           |
+| `PENDING` → scrutin `OPEN`    | Président en séance, décision toujours en attente et absence de scrutin précédent                                                                                                           |
+| Scrutin `OPEN` → vote         | Titulaire présent prioritaire. À défaut, suppléant présent représentant le siège. Le backend déduit le mandat et la participation, avec un vote par siège                                   |
+| Scrutin `OPEN` → `CLOSED`     | Président en séance. Le quorum compte les sièges représentés et la majorité ne compte que les suffrages exprimés. L’égalité au seuil ne suffit pas                                          |
+| Avec quorum                   | `ADOPTED` ou `REJECTED` avec `finalSource=BALLOT`. Publication aux comptes actifs des participants                                                                                          |
+| Sans quorum                   | `PENDING` et `QUORUM_NOT_REACHED`, scrutin clos et aucun second tour                                                                                                                        |
+| Après clôture                 | SQL fige scrutin, votes, résultat et décision définitive. L’exception d’archivage est réservée à sa commande métier                                                                         |
+| Liens intermodules            | Clés composites entre décision, réunion et agenda, entre scrutin et décision, et entre vote, participation et mandat. L’API refuse les points d’une autre réunion et les points non validés |
 
 Les lectures paginées utilisent un instantané PostgreSQL cohérent. Les erreurs d’entrée renvoient 400, d’authentification 401 et d’autorisation 403. Les ressources hors périmètre renvoient 404. Une séance incompatible ou un scrutin déjà traité renvoient 409. Un rattachement inter-réunions ou un point non validé renvoie 422. Le schéma Prisma et les sept migrations existantes suffisent.
 
@@ -96,16 +96,16 @@ pnpm.cmd exec tsx --test qa/auth.test.ts qa/frontend.test.ts qa/committee-api.te
 pnpm.cmd test:e2e
 ```
 
-| Validation | Résultat |
-| --- | --- |
-| `pnpm.cmd typecheck`, `pnpm.cmd lint`, `pnpm.cmd build` | Réussis avec la configuration standard de Next.js |
-| Tests de contrats frontend | 14 réussis, avec les services Décisions et Scrutins |
-| Suites backend sur PostgreSQL isolé, exécutées en série | 120 réussis, dont les permissions, les issues de scrutin et le refus d’un point non validé |
-| `pnpm.cmd db:test` | 27 réussis, dont les contraintes de référence et d’immuabilité |
-| Parcours Décisions Playwright ciblé sur ordinateur | Création en séance, vote, clôture, avis au secrétaire et relecture dans Votes réussis |
-| `pnpm.cmd test:e2e` | 72 réussis, 0 échoué en 5,2 minutes. 24 scénarios par format Chromium sur ordinateur, tablette et mobile |
-| Contrôles Chromium complémentaires à 390 px | 4 réussis. Historique en anglais et en arabe RTL, lecture par l’archiviste et refus pour l’administrateur sans membre lié |
-| Lecture directe de PostgreSQL | Rattachement au point approuvé, résultat `ADOPTED`, provenance `BALLOT`, avis aux deux rôles participants et événements `DECISION_CREATED` et `BALLOT_CLOSED` constatés |
+| Validation                                              | Résultat                                                                                                                                                                |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm.cmd typecheck`, `pnpm.cmd lint`, `pnpm.cmd build` | Réussis avec la configuration standard de Next.js                                                                                                                       |
+| Tests de contrats frontend                              | 14 réussis, avec les services Décisions et Scrutins                                                                                                                     |
+| Suites backend sur PostgreSQL isolé, exécutées en série | 120 réussis, dont les permissions, les issues de scrutin et le refus d’un point non validé                                                                              |
+| `pnpm.cmd db:test`                                      | 27 réussis, dont les contraintes de référence et d’immuabilité                                                                                                          |
+| Parcours Décisions Playwright ciblé sur ordinateur      | Création en séance, vote, clôture, avis au secrétaire et relecture dans Votes réussis                                                                                   |
+| `pnpm.cmd test:e2e`                                     | 72 réussis, 0 échoué en 5,2 minutes. 24 scénarios par format Chromium sur ordinateur, tablette et mobile                                                                |
+| Contrôles Chromium complémentaires à 390 px             | 4 réussis. Historique en anglais et en arabe RTL, lecture par l’archiviste et refus pour l’administrateur sans membre lié                                               |
+| Lecture directe de PostgreSQL                           | Rattachement au point approuvé, résultat `ADOPTED`, provenance `BALLOT`, avis aux deux rôles participants et événements `DECISION_CREATED` et `BALLOT_CLOSED` constatés |
 
 Les validations ont utilisé un PostgreSQL de recette isolé. Le serveur a signalé l’avertissement de dépréciation du pilote `pg` déjà relevé lors des intégrations précédentes. La checklist reste à exécuter manuellement.
 
