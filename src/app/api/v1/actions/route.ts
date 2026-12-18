@@ -11,7 +11,7 @@ import {
   listActions,
 } from "@backend/modules/actions/actions.service"
 
-export const GET = protectedHandler({}, async ({ request, actor }) => {
+const handleGET = protectedHandler({}, async ({ request, actor }) => {
   const entries = [...new URL(request.url).searchParams]
   const raw = Object.fromEntries(entries)
   if (entries.length !== Object.keys(raw).length) {
@@ -20,10 +20,18 @@ export const GET = protectedHandler({}, async ({ request, actor }) => {
   return listActions(actor, listActionsQuerySchema.parse(raw))
 })
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { body: createActionSchema, maxBodyBytes: ACTION_MAX_BODY_BYTES },
   async ({ actor, body }) => ({
     status: 201,
     data: await createAction(actor, body),
   })
 )
+
+export function GET(request: Request) {
+  return handleGET(request)
+}
+
+export function POST(request: Request) {
+  return handlePOST(request)
+}

@@ -12,7 +12,7 @@ import {
 
 export const runtime = "nodejs"
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { capability: "documents.manage" },
   async ({ actor, params, request }) => {
     const id = documentIdSchema.parse(params.id)
@@ -29,3 +29,10 @@ export const POST = protectedHandler(
     return { status: 201, data: version }
   }
 )
+
+export function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePOST(request, context)
+}

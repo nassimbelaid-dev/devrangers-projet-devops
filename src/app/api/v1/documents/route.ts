@@ -23,7 +23,7 @@ import {
 
 export const runtime = "nodejs"
 
-export const GET = protectedHandler({}, async ({ actor, request }) => {
+const handleGET = protectedHandler({}, async ({ actor, request }) => {
   const entries = [...new URL(request.url).searchParams]
   const filters = Object.fromEntries(entries)
   if (entries.length !== Object.keys(filters).length)
@@ -31,7 +31,7 @@ export const GET = protectedHandler({}, async ({ actor, request }) => {
   return listDocuments(actor, listDocumentsQuerySchema.parse(filters))
 })
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { capability: "documents.manage" },
   async ({ actor, request }) => {
     if (requestMediaType(request) === "multipart/form-data") {
@@ -63,3 +63,11 @@ export const POST = protectedHandler(
     return { status: 201, data: await createDocument(actor, input) }
   }
 )
+
+export function GET(request: Request) {
+  return handleGET(request)
+}
+
+export function POST(request: Request) {
+  return handlePOST(request)
+}

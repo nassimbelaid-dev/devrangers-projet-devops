@@ -5,7 +5,7 @@ import { approveDocument } from "@backend/modules/documents/documents.service"
 
 export const runtime = "nodejs"
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { capability: "documents.manage" },
   async ({ actor, params, request }) => {
     await assertEmptyBody(request, "La validation ne prend aucun corps.")
@@ -14,3 +14,10 @@ export const POST = protectedHandler(
     }
   }
 )
+
+export function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePOST(request, context)
+}

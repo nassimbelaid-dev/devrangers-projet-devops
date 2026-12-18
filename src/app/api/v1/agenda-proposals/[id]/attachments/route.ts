@@ -9,7 +9,7 @@ import {
 
 export const runtime = "nodejs"
 
-export const POST = protectedHandler(
+const handlePOST = protectedHandler(
   { capability: "agenda.propose" },
   async ({ request, actor, params }) => {
     const id = fileIdSchema.parse(params.id)
@@ -19,3 +19,10 @@ export const POST = protectedHandler(
     return { status: 201, data: await addAgendaAttachment(actor, id, file) }
   }
 )
+
+export function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePOST(request, context)
+}

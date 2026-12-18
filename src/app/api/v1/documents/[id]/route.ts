@@ -12,11 +12,11 @@ import {
 
 export const runtime = "nodejs"
 
-export const GET = protectedHandler({}, async ({ actor, params }) => ({
+const handleGET = protectedHandler({}, async ({ actor, params }) => ({
   data: await getDocument(actor, documentIdSchema.parse(params.id)),
 }))
 
-export const PATCH = protectedHandler(
+const handlePATCH = protectedHandler(
   {
     capability: "documents.manage",
     body: updateDocumentSchema,
@@ -26,3 +26,13 @@ export const PATCH = protectedHandler(
     data: await updateDocument(actor, documentIdSchema.parse(params.id), body),
   })
 )
+
+type RouteContext = { params: Promise<{ id: string }> }
+
+export function GET(request: Request, context: RouteContext) {
+  return handleGET(request, context)
+}
+
+export function PATCH(request: Request, context: RouteContext) {
+  return handlePATCH(request, context)
+}

@@ -5,6 +5,13 @@ import { downloadFile } from "@backend/modules/files/files.service"
 
 export const runtime = "nodejs"
 
-export const GET = protectedHandler({}, async ({ actor, params }) =>
+const handleGET = protectedHandler({}, async ({ actor, params }) =>
   downloadFile(actor, fileIdSchema.parse(params.id))
 )
+
+export function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handleGET(request, context)
+}
