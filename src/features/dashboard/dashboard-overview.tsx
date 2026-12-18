@@ -33,7 +33,11 @@ import { listMeetings } from "@/lib/api/meetings"
 
 import { useApiQuery } from "@/hooks/use-api-query"
 import { ApiFeedback } from "@/components/auth/api-feedback"
-import { frenchDate, useDashboardData } from "./dashboard-data"
+import {
+  frenchDate,
+  loadDashboardMemberCount,
+  loadDashboardNotices,
+} from "./dashboard-data"
 
 type DashboardProps = { lang: string }
 type Tone = "blue" | "amber" | "emerald" | "violet"
@@ -519,9 +523,15 @@ function DecisionBreakdown({
   )
 }
 
-function RecentActivity({ lang }: DashboardProps) {
+function RecentActivity({
+  lang,
+  notices,
+}: DashboardProps & {
+  notices: ReturnType<
+    typeof useApiQuery<Awaited<ReturnType<typeof loadDashboardNotices>>>
+  >
+}) {
   const t = useUiText()
-  const { dashboardRecentNotifications } = useDashboardData()
   return (
     <Panel>
       <SectionHeading
@@ -529,49 +539,55 @@ function RecentActivity({ lang }: DashboardProps) {
         hint={t("Dernières notifications")}
         href={`/${lang}/notifications`}
       />
+      {notices.status === "loading" && <p role="status">{t("Chargement…")}</p>}
+      {notices.status === "error" && (
+        <ApiFeedback error={notices.error} retry={notices.retry} />
+      )}
+      {notices.status === "ready" && notices.data.recent.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t("Aucun avis personnel.")}
+        </p>
+      )}
       <div className="divide-y divide-border/70">
-        {dashboardRecentNotifications.map((notification) => {
-          const kindColor =
-            notification.kind === "convocation"
-              ? "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
-              : notification.kind === "echeance-action"
-                ? "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+        {notices.status === "ready" &&
+          notices.data.recent.map((notification) => {
+            const kindColor =
+              notification.kind === "convocation"
+                ? "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
                 : notification.kind === "avis-decision"
                   ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                   : "bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"
-          const Icon =
-            notification.kind === "convocation"
-              ? CalendarDays
-              : notification.kind === "echeance-action"
-                ? Clock3
+            const Icon =
+              notification.kind === "convocation"
+                ? CalendarDays
                 : notification.kind === "avis-decision"
                   ? CheckCircle2
                   : Bell
-          return (
-            <Link
-              key={notification.id}
-              href={`/${lang}/notifications`}
-              className="group flex items-start gap-3 py-4 first:pt-0 last:pb-0"
-            >
-              <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${kindColor}`}
+            return (
+              <Link
+                key={notification.id}
+                href={`/${lang}/notifications`}
+                className="group flex items-start gap-3 py-4 first:pt-0 last:pb-0"
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
-                  {notification.title}
-                </p>
-                <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-                  {notification.preview}
-                </p>
-              </div>
-              <span className="shrink-0 text-[11px] text-muted-foreground">
-                {frenchDate(notification.createdAt)}
-              </span>
-            </Link>
-          )
-        })}
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${kindColor}`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
+                    {notification.title}
+                  </p>
+                  <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
+                    {notification.detail}
+                  </p>
+                </div>
+                <span className="shrink-0 text-[11px] text-muted-foreground">
+                  {frenchDate(notification.createdAt)}
+                </span>
+              </Link>
+            )
+          })}
       </div>
     </Panel>
   )
@@ -655,7 +671,8 @@ function QuickAccess({ lang }: DashboardProps) {
 
 export function DashboardOverview({ lang }: DashboardProps) {
   const t = useUiText()
-  const { dashboardMetrics, dashboardNotifications } = useDashboardData()
+  const members = useApiQuery(loadDashboardMemberCount)
+  const notices = useApiQuery(loadDashboardNotices)
   const upcoming = useApiQuery(loadUpcomingMeetings)
   const decisions = useApiQuery(loadDecisionCounts)
   const totalDecisions =
@@ -708,11 +725,9 @@ export function DashboardOverview({ lang }: DashboardProps) {
       href: `/${lang}/actions?view=decisions`,
     },
     {
-      title: t("Notifications non lues"),
-      value: dashboardMetrics.unreadNotifications,
-      description: t("{count} notifications actives", {
-        count: dashboardNotifications.length,
-      }),
+      title: t("Avis personnels"),
+      value: notices.status === "ready" ? notices.data.total : "—",
+      description: t("Réunions, ordre du jour et décisions"),
       icon: Bell,
       tone: "violet",
       href: `/${lang}/notifications`,
@@ -737,7 +752,7 @@ export function DashboardOverview({ lang }: DashboardProps) {
         </div>
         <span className="inline-flex w-fit items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-medium text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("Activité du comité · novembre 2026")}
+          {t("Activité du comité")}
         </span>
       </header>
 
@@ -843,7 +858,7 @@ export function DashboardOverview({ lang }: DashboardProps) {
 
       <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="lg:col-span-7">
-          <RecentActivity lang={lang} />
+          <RecentActivity lang={lang} notices={notices} />
         </div>
         <div className="lg:col-span-5">
           <QuickAccess lang={lang} />
@@ -852,16 +867,12 @@ export function DashboardOverview({ lang }: DashboardProps) {
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-4 text-xs text-muted-foreground">
         <span>
-          {dashboardMetrics.activeMembers}{" "}
-          {t(
-            "membres avec mandat en cours · Données fictives au 12 novembre 2026"
-          )}
+          {members.status === "ready" ? members.data : "—"}{" "}
+          {t("membres avec mandat en cours")}
         </span>
-        <span>
-          {t(
-            "Les changements des autres modules ne sont pas encore synchronisés."
-          )}
-        </span>
+        {members.status === "error" && (
+          <ApiFeedback error={members.error} retry={members.retry} />
+        )}
       </footer>
     </main>
   )

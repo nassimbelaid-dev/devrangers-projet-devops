@@ -2637,6 +2637,11 @@ Object.assign(translations.en, {
   "Procès-verbal signé (simulation)": "Signed minutes (simulation)",
   "Ajouter une pièce jointe": "Add attachment",
   "Pièce jointe": "Attachment",
+  "Avis personnels": "Personal notices",
+  "Aucun avis personnel.": "No personal notices.",
+  "Réunions, ordre du jour et décisions": "Meetings, agenda and decisions",
+  "Activité du comité": "Committee activity",
+  "membres avec mandat en cours": "members with an active mandate",
 })
 
 Object.assign(translations.ar, {
@@ -2657,6 +2662,11 @@ Object.assign(translations.ar, {
   "Procès-verbal signé (simulation)": "محضر موقّع (محاكاة)",
   "Ajouter une pièce jointe": "إضافة مرفق",
   "Pièce jointe": "مرفق",
+  "Avis personnels": "الإشعارات الشخصية",
+  "Aucun avis personnel.": "لا توجد إشعارات شخصية.",
+  "Réunions, ordre du jour et décisions": "الاجتماعات وجدول الأعمال والقرارات",
+  "Activité du comité": "نشاط اللجنة",
+  "membres avec mandat en cours": "أعضاء بولاية سارية",
 })
 
 export function useUiText() {
