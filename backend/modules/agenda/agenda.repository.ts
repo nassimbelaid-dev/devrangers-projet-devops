@@ -10,6 +10,7 @@ import type { AgendaNoticeDto, AgendaProposalDto } from "./agenda.dto"
 import { hasCapability } from "../auth/permissions"
 import { fileMetadataSelect, toFileMetadataDto } from "../files/files.dto"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
+import { emit } from "../notifications/notifications.emission"
 
 /* -------------------------------- Sélections & Mapping ---------------------- */
 
@@ -426,12 +427,9 @@ export async function insertAgendaNotifications(
     proposalId: string
   }
 ) {
-  if (params.recipientAccountIds.length === 0) return
-
-  const uniqueRecipients = [...new Set(params.recipientAccountIds)]
-
-  await tx.notification.createMany({
-    data: uniqueRecipients.map((recipientAccountId) => ({
+  await emit(
+    tx,
+    params.recipientAccountIds.map((recipientAccountId) => ({
       recipientAccountId,
       senderAccountId: params.senderAccountId,
       senderName: params.senderName,
@@ -445,9 +443,8 @@ export async function insertAgendaNotifications(
       dedupeKey: `${params.dedupePrefix}:${recipientAccountId}`,
       targetType: "AGENDA",
       targetId: params.proposalId,
-    })),
-    skipDuplicates: true,
-  })
+    }))
+  )
 }
 
 export function insertAgendaAuditEvent(

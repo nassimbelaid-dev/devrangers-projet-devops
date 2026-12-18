@@ -6,7 +6,7 @@ import {
 } from "@backend/modules/actions/actions.dto"
 import { updateActionStatus } from "@backend/modules/actions/actions.service"
 
-export const PATCH = protectedHandler(
+const handlePATCH = protectedHandler(
   { body: updateActionStatusSchema },
   async ({ actor, params, body }) => ({
     data: await updateActionStatus(
@@ -16,3 +16,10 @@ export const PATCH = protectedHandler(
     ),
   })
 )
+
+export function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePATCH(request, context)
+}

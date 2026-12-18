@@ -1,14 +1,16 @@
 import { prisma } from "@/lib/prisma"
 
 import { purgeExpiredSessions } from "../modules/auth/auth.service"
+import { runNotificationReminders } from "../modules/notifications/notifications.reminders"
 
 /**
  * Tâche de maintenance périodique (cron ou boucle Compose, une fois par minute).
- * Pour l'instant : purge des sessions expirées. Les rappels s'ajouteront ici.
+ * Purge les sessions expirées et émet les rappels internes arrivés à échéance.
  */
 export async function runMaintenance(now = new Date()) {
   const expiredSessionsDeleted = await purgeExpiredSessions(now)
-  return { ranAt: now.toISOString(), expiredSessionsDeleted }
+  const reminders = await runNotificationReminders(now)
+  return { ranAt: now.toISOString(), expiredSessionsDeleted, ...reminders }
 }
 
 async function main() {

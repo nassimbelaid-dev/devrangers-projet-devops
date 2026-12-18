@@ -14,6 +14,7 @@ import type {
 } from "./meetings.dto"
 
 import { hasCapability } from "../auth/permissions"
+import { emit } from "../notifications/notifications.emission"
 
 /* -------------------------------- Helpers Date/Heure ------------------------ */
 
@@ -589,12 +590,9 @@ export async function insertMeetingNotifications(
     meetingId: string
   }
 ) {
-  if (params.recipientAccountIds.length === 0) return
-
-  const uniqueRecipients = [...new Set(params.recipientAccountIds)]
-
-  await tx.notification.createMany({
-    data: uniqueRecipients.map((recipientAccountId) => ({
+  await emit(
+    tx,
+    params.recipientAccountIds.map((recipientAccountId) => ({
       recipientAccountId,
       senderAccountId: params.senderAccountId,
       senderName: params.senderName,
@@ -608,9 +606,8 @@ export async function insertMeetingNotifications(
       dedupeKey: `${params.dedupePrefix}:${recipientAccountId}`,
       targetType: "MEETING",
       targetId: params.meetingId,
-    })),
-    skipDuplicates: true,
-  })
+    }))
+  )
 }
 
 export function insertAuditEvent(

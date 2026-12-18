@@ -186,6 +186,7 @@ export async function createAgendaProposal(
 ): Promise<AgendaProposalDto> {
   requireCapability(actor, "agenda.propose")
   const authorMemberId = requireLinkedMemberId(actor)
+  const occurrence = crypto.randomUUID()
 
   return runInCommitteeTransaction(async (tx) => {
     await revalidateActor(tx, actor)
@@ -233,7 +234,7 @@ export async function createAgendaProposal(
       preview: `${actorDisplayName(actor)} a proposé un point pour « ${meeting.title} »`,
       detail: `Proposition « ${created.title} » soumise pour la réunion « ${meeting.title} ».`,
       context: meeting.title,
-      dedupePrefix: `agenda-proposal:${created.id}:created`,
+      dedupePrefix: `agenda-proposal:${occurrence}:created`,
       proposalId: created.id,
     })
 

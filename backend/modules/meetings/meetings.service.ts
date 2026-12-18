@@ -215,6 +215,7 @@ export async function updateMeeting(
   input: UpdateMeetingInput
 ): Promise<MeetingDetailDto> {
   requireCapability(actor, "meetings.manage")
+  const occurrence = crypto.randomUUID()
 
   await runInCommitteeTransaction(async (tx) => {
     const freshActor = await revalidateActor(tx, actor)
@@ -308,7 +309,7 @@ export async function updateMeeting(
         preview: `Nouvelle planification le ${nextDate} de ${nextStart} à ${nextEnd} (${nextLocation}).`,
         detail: `La réunion "${nextTitle}" a été mise à jour : ${nextDate}, ${nextStart} - ${nextEnd}, lieu : ${nextLocation}.`,
         context: `${nextDate} · ${nextStart}-${nextEnd}`,
-        dedupePrefix: `meeting:${id}:updated:${crypto.randomUUID()}`,
+        dedupePrefix: `meeting:${id}:updated:${occurrence}`,
         meetingId: id,
       })
     }
@@ -338,6 +339,7 @@ export async function replaceParticipants(
   input: ReplaceParticipantsInput
 ): Promise<MeetingDetailDto> {
   requireCapability(actor, "meetings.manage")
+  const occurrence = crypto.randomUUID()
 
   await runInCommitteeTransaction(async (tx) => {
     const freshActor = await revalidateActor(tx, actor)
@@ -389,7 +391,7 @@ export async function replaceParticipants(
         preview: `La liste des participants de la réunion du ${meetingDate} a été mise à jour.`,
         detail: `La composition des participants pour "${existing.title}" (${meetingDate}, ${start}-${end}) a été modifiée.`,
         context: `${meetingDate} · ${start}-${end}`,
-        dedupePrefix: `meeting:${id}:participants:${crypto.randomUUID()}`,
+        dedupePrefix: `meeting:${id}:participants:${occurrence}`,
         meetingId: id,
       })
     }
@@ -414,6 +416,7 @@ export async function sendInvitations(
   id: string
 ): Promise<MeetingDetailDto> {
   requireCapability(actor, "meetings.manage")
+  const occurrence = crypto.randomUUID()
 
   await runInCommitteeTransaction(async (tx) => {
     const freshActor = await revalidateActor(tx, actor)
@@ -454,7 +457,7 @@ export async function sendInvitations(
       preview: `Vous êtes convoqué(e) le ${meetingDate} de ${start} à ${end} (${existing.location}).`,
       detail: `Convocation officielle à la réunion "${existing.title}" prévue le ${meetingDate} de ${start} à ${end}, salle : ${existing.location}.`,
       context: `${meetingDate} · ${start}-${end}`,
-      dedupePrefix: `meeting:${id}:convocation:${crypto.randomUUID()}`,
+      dedupePrefix: `meeting:${id}:convocation:${occurrence}`,
       meetingId: id,
     })
 
