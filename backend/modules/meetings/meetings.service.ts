@@ -17,6 +17,7 @@ import { getApplicableMandateForDate } from "../../workflows/mandate-changes"
 import { record } from "../audit/audit.service"
 import { revalidateActor } from "../auth/auth.service"
 import { requireCapability } from "../auth/permissions"
+import { listDomainNotices } from "../notifications/notifications.service"
 import * as repository from "./meetings.repository"
 
 /* -------------------------------- Erreurs métier ---------------------------- */
@@ -152,11 +153,7 @@ export async function getMeeting(
 }
 
 export function listMeetingNotices(actor: Actor, page: number) {
-  requireCapability(actor, "notifications.self")
-  return readDb.$transaction(
-    (tx) => repository.findMeetingNotices(tx, actor.accountId, page),
-    { isolationLevel: "RepeatableRead" }
-  )
+  return listDomainNotices(actor, "MEETING", page)
 }
 
 /* -------------------------------- Planification & Édition ------------------- */

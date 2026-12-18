@@ -22,11 +22,11 @@ import { toFileMetadataDto } from "../files/files.dto"
 import { insertStoredFile } from "../files/files.repository"
 import { runWithUpload } from "../files/files.service"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
+import { listDomainNotices } from "../notifications/notifications.service"
 import {
   deleteAgendaProposalRecord,
   findActiveAccountIdByMemberId,
   findActivePresidentAccountIds,
-  findAgendaNotices,
   findApprovedProposalIdsForMeeting,
   findMeetingForAgendaLock,
   findNextApprovedSortOrder,
@@ -149,13 +149,7 @@ export async function listAgendaProposals(
 }
 
 export function listAgendaNotices(actor: Actor, page: number) {
-  requireCapability(actor, "notifications.self")
-  return prisma.$transaction(
-    (tx) => findAgendaNotices(tx, actor.accountId, page),
-    {
-      isolationLevel: "RepeatableRead",
-    }
-  )
+  return listDomainNotices(actor, "AGENDA", page)
 }
 
 export async function getAgendaProposal(

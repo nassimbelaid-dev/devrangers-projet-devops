@@ -1,4 +1,4 @@
-import type { Prisma } from "@/generated/prisma/client"
+import type { NotificationKind, Prisma } from "@/generated/prisma/client"
 import type { DbClient, Tx } from "../../db/transaction"
 import type {
   ListNotificationsQuery,
@@ -45,7 +45,8 @@ function currentUnreadWhere(accountId: string) {
 export async function findNotificationsPage(
   db: DbClient,
   accountId: string,
-  query: ListNotificationsQuery
+  query: ListNotificationsQuery,
+  domain?: { type: NotificationTarget["type"]; kinds: NotificationKind[] }
 ) {
   const where: Prisma.NotificationWhereInput = {
     ...personalWhere(accountId),
@@ -54,6 +55,7 @@ export async function findNotificationsPage(
       ? {}
       : { readAt: query.read ? { not: null } : null }),
     category: query.category,
+    ...(domain && { targetType: domain.type, kind: { in: domain.kinds } }),
   }
   const total = await db.notification.count({ where })
   // Évite un OFFSET hors de la plage acceptée par Prisma pour les pages très élevées.

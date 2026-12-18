@@ -16,10 +16,10 @@ import { record } from "../audit/audit.service"
 import { revalidateActor } from "../auth/auth.service"
 import { requireCapability } from "../auth/permissions"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
+import { listDomainNotices } from "../notifications/notifications.service"
 import {
   allocateNextDecisionReference,
   findAgendaProposalForDecision,
-  findDecisionNotices,
   findMeetingForDecisionLock,
   findVisibleAdoptedDecisionForAction,
   findVisibleDecisionById,
@@ -84,13 +84,7 @@ export async function listDecisions(actor: Actor, query: ListDecisionsQuery) {
 }
 
 export function listDecisionNotices(actor: Actor, page: number) {
-  requireCapability(actor, "notifications.self")
-  return prisma.$transaction(
-    (tx) => findDecisionNotices(tx, actor.accountId, page),
-    {
-      isolationLevel: "RepeatableRead",
-    }
-  )
+  return listDomainNotices(actor, "DECISION", page)
 }
 
 export async function getDecision(
