@@ -32,7 +32,12 @@ test("décisions et scrutins : contrats HTTP, pagination, filtre et sessions", a
   })
   await getDecision("decision")
   await createDecision("meeting", { title: "Objet", agendaProposalId: "point" })
-  await listBallots({ state: "CLOSED", page: 2, q: "DEC-2026" })
+  await listBallots({
+    state: "CLOSED",
+    outcome: "ADOPTED",
+    page: 2,
+    q: "DEC-2026",
+  })
   await getBallot("ballot")
   await openBallot("decision", { quorumPercent: "60", majorityPercent: "50" })
   await updateBallotThresholds("ballot", { majorityPercent: "66.5" })
@@ -65,7 +70,11 @@ test("décisions et scrutins : contrats HTTP, pagination, filtre et sessions", a
       "POST",
       { title: "Objet", agendaProposalId: "point" },
     ],
-    ["/api/v1/ballots?state=CLOSED&page=2&q=DEC-2026", "GET", null],
+    [
+      "/api/v1/ballots?state=CLOSED&outcome=ADOPTED&page=2&q=DEC-2026",
+      "GET",
+      null,
+    ],
     ["/api/v1/ballots/ballot", "GET", null],
     [
       "/api/v1/decisions/decision/ballot",

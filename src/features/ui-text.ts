@@ -2516,6 +2516,24 @@ Object.assign(translations.en, {
   "Aucun scrutin associé.": "No associated ballot.",
   "Scrutin mis à jour.": "Ballot updated.",
   "Actualiser le scrutin": "Refresh ballot",
+  "Retirer mon vote": "Withdraw my vote",
+  "Résultat définitif": "Final result",
+  "Les décomptes sont disponibles après la clôture du scrutin.":
+    "Vote totals are available once the ballot is closed.",
+  "Les voix Pour ne dépassent pas le seuil de majorité requis ({percent} % des suffrages exprimés).":
+    "Votes for do not exceed the required majority threshold ({percent}% of votes cast for or against).",
+  "Détail des sièges indisponible.": "Seat details are unavailable.",
+  "Les présences se modifient dans les détails de la réunion. Actualisez le scrutin pour revoir les représentants.":
+    "Update attendance in the meeting details. Refresh the ballot to see the current representatives.",
+  "Autre valeur": "Custom value",
+  "Choisissez une décision en attente dans une réunion en cours.":
+    "Choose a pending decision from a meeting in progress.",
+  "Aucune décision disponible pour un nouveau scrutin.":
+    "No decision is available for a new ballot.",
+  "Un seul scrutin peut être ouvert pour chaque décision.":
+    "Each decision can have only one ballot.",
+  "Le résultat sera calculé à partir des présences et des votes enregistrés. La clôture est définitive.":
+    "The result will be calculated from recorded attendance and votes. Closing the ballot is final.",
   "Le vote est réservé aux membres présents qui représentent leur siège.":
     "Only present members representing their seat can vote.",
   "Voir dans Votes et résultats": "View in Votes and results",
@@ -2559,6 +2577,24 @@ Object.assign(translations.ar, {
   "Aucun scrutin associé.": "لا يوجد اقتراع مرتبط.",
   "Scrutin mis à jour.": "تم تحديث الاقتراع.",
   "Actualiser le scrutin": "تحديث الاقتراع",
+  "Retirer mon vote": "سحب صوتي",
+  "Résultat définitif": "النتيجة النهائية",
+  "Les décomptes sont disponibles après la clôture du scrutin.":
+    "تتوفر أعداد الأصوات بعد إغلاق الاقتراع.",
+  "Les voix Pour ne dépassent pas le seuil de majorité requis ({percent} % des suffrages exprimés).":
+    "لا تتجاوز الأصوات المؤيدة حد الأغلبية المطلوب ({percent}٪ من الأصوات المؤيدة والمعارضة).",
+  "Détail des sièges indisponible.": "تفاصيل المقاعد غير متاحة.",
+  "Les présences se modifient dans les détails de la réunion. Actualisez le scrutin pour revoir les représentants.":
+    "عدّل الحضور في تفاصيل الاجتماع ثم حدّث الاقتراع لعرض الممثلين الحاليين.",
+  "Autre valeur": "قيمة أخرى",
+  "Choisissez une décision en attente dans une réunion en cours.":
+    "اختر قرارًا قيد الانتظار من اجتماع جارٍ.",
+  "Aucune décision disponible pour un nouveau scrutin.":
+    "لا يوجد قرار متاح لاقتراع جديد.",
+  "Un seul scrutin peut être ouvert pour chaque décision.":
+    "يمكن فتح اقتراع واحد فقط لكل قرار.",
+  "Le résultat sera calculé à partir des présences et des votes enregistrés. La clôture est définitive.":
+    "ستُحسب النتيجة بناءً على الحضور والأصوات المسجلة. إغلاق الاقتراع نهائي.",
   "Le vote est réservé aux membres présents qui représentent leur siège.":
     "يقتصر التصويت على الأعضاء الحاضرين الذين يمثلون مقاعدهم.",
   "Voir dans Votes et résultats": "عرض في التصويت والنتائج",

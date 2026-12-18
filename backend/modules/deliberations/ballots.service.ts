@@ -99,6 +99,7 @@ export async function listBallots(
       const { total, rows } = await findVisibleBallots(tx, actor, {
         meetingId: query.meetingId,
         state: query.state,
+        outcome: query.outcome,
         q: query.q,
         page: query.page,
         pageSize: query.pageSize,

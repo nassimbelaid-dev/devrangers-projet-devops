@@ -5,6 +5,7 @@ import type {
   BallotState,
   MandateFunction,
   MandateKind,
+  MeetingStatus,
   VoteChoice,
 } from "@/generated/prisma/client"
 
@@ -30,6 +31,7 @@ export const listBallotsQuerySchema = z
   .object({
     meetingId: uuidSchema.optional(),
     state: z.enum(["OPEN", "CLOSED"]).optional(),
+    outcome: z.enum(["ADOPTED", "REJECTED", "QUORUM_NOT_REACHED"]).optional(),
     q: z.string().trim().min(1).max(200).optional(),
     page: z.coerce
       .number()
@@ -87,7 +89,24 @@ export type BallotRepresentativeDto = {
   memberId: string
   fullName: string
   mandateKind: MandateKind
-  mandateFunction: MandateFunction
+  mandateFunction: MandateFunction | null
+}
+
+export type BallotSeatDto = { seatId: string; seatLabel: string }
+
+export type BallotPresenceDto = BallotSeatDto & {
+  memberId: string
+  fullName: string
+  mandateKind: MandateKind
+  attendance: boolean | null
+}
+
+export type BallotQuorumDto = {
+  activeSeatCount: number
+  representedSeatCount: number
+  quorumMinSeats: number
+  participationPercent: number
+  quorumReached: boolean
 }
 
 export type BallotResultDto = {
@@ -116,6 +135,7 @@ export type BallotSummaryDto = {
   decisionId: string
   decisionReference: string
   decisionTitle: string
+  meetingDate: string
   state: BallotState
   quorumPercent: string
   majorityPercent: string
@@ -126,8 +146,14 @@ export type BallotSummaryDto = {
 }
 
 export type BallotDetailDto = BallotSummaryDto & {
+  decisionDescription: string
+  meetingTitle: string
+  meetingStatus: MeetingStatus
   canVote: boolean
   mySeatId: string | null
+  quorum: BallotQuorumDto
+  seats: BallotSeatDto[]
+  presence: BallotPresenceDto[]
   representatives: BallotRepresentativeDto[]
   result: BallotResultDto | null
 }

@@ -9,12 +9,18 @@ import type { DbClient, Tx } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
 import type {
   BallotDetailDto,
+  BallotPresenceDto,
+  BallotQuorumDto,
   BallotRepresentativeDto,
   BallotResultDto,
+  BallotSeatDto,
   BallotSummaryDto,
 } from "./ballots.dto"
 
-import { buildVisibilityWhere } from "../meetings/meetings.repository"
+import {
+  buildVisibilityWhere,
+  toCivilDate,
+} from "../meetings/meetings.repository"
 
 export const BALLOT_RULE_VERSION = "v1"
 export const BALLOT_SNAPSHOT_VERSION = 1
@@ -24,6 +30,26 @@ export const BALLOT_SNAPSHOT_VERSION = 1
 function parsePercentToBasisPoints(percentStr: string): number {
   const num = Number(percentStr)
   return Math.round(num * 100)
+}
+
+function computeQuorum(
+  quorumPercent: string,
+  activeSeatCount: number,
+  representedSeatCount: number
+): BallotQuorumDto {
+  const quorumBps = parsePercentToBasisPoints(quorumPercent)
+  const quorumMinSeats = Math.ceil((activeSeatCount * quorumBps) / 10_000)
+  return {
+    activeSeatCount,
+    representedSeatCount,
+    quorumMinSeats,
+    participationPercent:
+      activeSeatCount === 0
+        ? 0
+        : Math.round((representedSeatCount * 100) / activeSeatCount),
+    quorumReached:
+      activeSeatCount > 0 && representedSeatCount >= quorumMinSeats,
+  }
 }
 
 export function computeBallotOutcome(params: {
@@ -43,22 +69,12 @@ export function computeBallotOutcome(params: {
   quorumReached: boolean
   outcome: BallotOutcome
 } {
-  const quorumBps = parsePercentToBasisPoints(params.quorumPercent)
   const majorityBps = parsePercentToBasisPoints(params.majorityPercent)
-
-  // ceil(activeSeatCount * quorumPercent / 100) en arithmétique entière exacte
-  const quorumMinSeats =
-    params.activeSeatCount === 0
-      ? 0
-      : Math.ceil((params.activeSeatCount * quorumBps) / 10_000)
-
-  const quorumReached =
-    params.activeSeatCount > 0 && params.representedSeatCount >= quorumMinSeats
-
-  const participationPercent =
-    params.activeSeatCount === 0
-      ? 0
-      : Math.round((params.representedSeatCount * 100) / params.activeSeatCount)
+  const { quorumMinSeats, quorumReached, participationPercent } = computeQuorum(
+    params.quorumPercent,
+    params.activeSeatCount,
+    params.representedSeatCount
+  )
 
   const votesCast = params.forCount + params.againstCount + params.abstainCount
   const uncastCount = Math.max(0, params.representedSeatCount - votesCast)
@@ -134,7 +150,7 @@ export async function resolveMeetingRepresentation(
         startDate: { lte: meetingDate },
         endDate: { gte: meetingDate },
       },
-      select: { seatId: true },
+      select: { seatId: true, seat: { select: { label: true } } },
       distinct: ["seatId"],
     }),
     db.meetingParticipant.findMany({
@@ -191,6 +207,10 @@ export async function resolveMeetingRepresentation(
 
   return {
     activeSeatCount,
+    activeSeats: activeMandates.map(({ seatId, seat }) => ({
+      seatId,
+      seatLabel: seat.label,
+    })),
     participants,
     representativesBySeat: bySeat,
   }
@@ -211,6 +231,7 @@ const ballotSelect = {
     select: {
       reference: true,
       title: true,
+      meeting: { select: { meetingDate: true } },
     },
   },
   result: {
@@ -233,6 +254,7 @@ const ballotSelect = {
       quorumReached: true,
       outcome: true,
       representationSnapshot: true,
+      presenceSnapshot: true,
     },
   },
 } satisfies Prisma.BallotSelect
@@ -267,30 +289,101 @@ function mapResultDto(
   }
 }
 
-function extractSnapshotRepresentatives(
-  snapshot: Prisma.JsonValue
-): BallotRepresentativeDto[] {
-  if (!Array.isArray(snapshot)) return []
-  const items: BallotRepresentativeDto[] = []
-  for (const entry of snapshot) {
-    if (
-      typeof entry === "object" &&
-      entry !== null &&
-      "seatId" in entry &&
-      "memberId" in entry
-    ) {
-      const e = entry as Record<string, unknown>
-      items.push({
-        seatId: String(e.seatId ?? ""),
-        seatLabel: String(e.seatLabel ?? ""),
-        memberId: String(e.memberId ?? ""),
-        fullName: String(e.fullName ?? ""),
-        mandateKind: (e.mandateKind as MandateKind) ?? "TITULAR",
-        mandateFunction: (e.mandateFunction as MandateFunction) ?? "MEMBER",
-      })
+function snapshotObject(value: Prisma.JsonValue | undefined) {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value
+    : null
+}
+
+function snapshotSeat(value: Prisma.JsonObject): BallotSeatDto | null {
+  return typeof value.seatId === "string" && typeof value.seatLabel === "string"
+    ? { seatId: value.seatId, seatLabel: value.seatLabel }
+    : null
+}
+
+function snapshotMember(
+  value: Prisma.JsonObject,
+  kind: Prisma.JsonValue | undefined
+): Pick<BallotPresenceDto, "memberId" | "fullName" | "mandateKind"> | null {
+  const fullName = value.fullName ?? value.name
+  if (typeof value.memberId !== "string" || typeof fullName !== "string")
+    return null
+  if (kind !== "TITULAR" && kind !== "SUBSTITUTE") return null
+  return { memberId: value.memberId, fullName, mandateKind: kind }
+}
+
+function readBallotSnapshot(result: NonNullable<BallotRow["result"]>) {
+  const seats = new Map<string, BallotSeatDto>()
+  const representatives: BallotRepresentativeDto[] = []
+  const presence: BallotPresenceDto[] = []
+  const historicalSeats = new Map<
+    string,
+    BallotSeatDto & { mandateKind: MandateKind }
+  >()
+
+  if (Array.isArray(result.representationSnapshot)) {
+    for (const entry of result.representationSnapshot) {
+      const row = snapshotObject(entry)
+      if (!row) continue
+      const seat = snapshotSeat(row)
+      if (!seat) continue
+      seats.set(seat.seatId, seat)
+
+      // Le seed historique stocke les titulaires, suppléants et représentants par siège.
+      const titular = snapshotObject(row.titular)
+      const substitute = snapshotObject(row.substitute)
+      if (typeof titular?.memberId === "string")
+        historicalSeats.set(titular.memberId, {
+          ...seat,
+          mandateKind: "TITULAR",
+        })
+      if (typeof substitute?.memberId === "string")
+        historicalSeats.set(substitute.memberId, {
+          ...seat,
+          mandateKind: "SUBSTITUTE",
+        })
+
+      const representative = snapshotObject(row.representative) ?? row
+      const member = snapshotMember(
+        representative,
+        row.representativeKind ?? row.mandateKind
+      )
+      if (member) {
+        representatives.push({
+          ...seat,
+          ...member,
+          mandateFunction:
+            (row.mandateFunction as MandateFunction | undefined) ?? null,
+        })
+      }
     }
   }
-  return items
+
+  if (Array.isArray(result.presenceSnapshot)) {
+    for (const entry of result.presenceSnapshot) {
+      const row = snapshotObject(entry)
+      if (!row || typeof row.memberId !== "string") continue
+      const historical = historicalSeats.get(row.memberId)
+      const seat = snapshotSeat(row) ?? historical
+      const member = snapshotMember(
+        row,
+        row.mandateKind ?? historical?.mandateKind
+      )
+      if (seat && member) {
+        seats.set(seat.seatId, {
+          seatId: seat.seatId,
+          seatLabel: seat.seatLabel,
+        })
+        presence.push({
+          ...seat,
+          ...member,
+          attendance:
+            typeof row.attendance === "boolean" ? row.attendance : null,
+        })
+      }
+    }
+  }
+  return { seats: [...seats.values()], representatives, presence }
 }
 
 export async function findMyVoteForBallot(
@@ -327,6 +420,7 @@ export async function findVisibleBallots(
   params: {
     meetingId?: string
     state?: "OPEN" | "CLOSED"
+    outcome?: BallotOutcome
     q?: string
     page: number
     pageSize: number
@@ -343,6 +437,10 @@ export async function findVisibleBallots(
 
   if (params.state) {
     filters.push({ state: params.state })
+  }
+
+  if (params.outcome) {
+    filters.push({ result: { outcome: params.outcome } })
   }
 
   if (params.q) {
@@ -365,6 +463,7 @@ export async function findVisibleBallots(
     where,
     select: {
       ...ballotSelect,
+      result: { select: { outcome: true } },
       ...(actor.member?.id
         ? {
             votes: {
@@ -399,6 +498,7 @@ export async function findVisibleBallots(
         decisionId: row.decisionId,
         decisionReference: row.decision.reference,
         decisionTitle: row.decision.title,
+        meetingDate: toCivilDate(row.decision.meeting.meetingDate),
         state: row.state,
         quorumPercent: toDecimalString(row.quorumPercent),
         majorityPercent: toDecimalString(row.majorityPercent),
@@ -429,9 +529,11 @@ export async function findVisibleBallotDetail(
         select: {
           reference: true,
           title: true,
+          description: true,
           meeting: {
             select: {
               id: true,
+              title: true,
               status: true,
               meetingDate: true,
             },
@@ -442,17 +544,30 @@ export async function findVisibleBallotDetail(
   })
 
   if (!row) return null
+  const result = row.state === "CLOSED" ? row.result : null
+  if (row.state === "CLOSED" && !result) return null
 
   const myVote = await findMyVoteForBallot(db, row.id, actor.member?.id)
 
-  let representatives: BallotRepresentativeDto[] = []
+  let representatives: BallotRepresentativeDto[]
+  let seats: BallotSeatDto[]
+  let presence: BallotPresenceDto[]
+  let quorum: BallotQuorumDto
   let canVote = false
   let mySeatId: string | null = null
 
-  if (row.state === "CLOSED" && row.result) {
-    representatives = extractSnapshotRepresentatives(
-      row.result.representationSnapshot
-    )
+  if (result) {
+    const snapshot = readBallotSnapshot(result)
+    representatives = snapshot.representatives
+    seats = snapshot.seats
+    presence = snapshot.presence
+    quorum = {
+      activeSeatCount: result.activeSeatCount,
+      representedSeatCount: result.representedSeatCount,
+      quorumMinSeats: result.quorumMinSeats,
+      participationPercent: result.participationPercent,
+      quorumReached: result.quorumReached,
+    }
   } else {
     const live = await resolveMeetingRepresentation(
       db,
@@ -467,6 +582,20 @@ export async function findVisibleBallotDetail(
       mandateKind: rep.mandateKind,
       mandateFunction: rep.mandateFunction,
     }))
+    seats = live.activeSeats
+    presence = live.participants.map((participant) => ({
+      seatId: participant.mandate.seatId,
+      seatLabel: participant.mandate.seat.label,
+      memberId: participant.memberId,
+      fullName: participant.member.fullName,
+      mandateKind: participant.mandate.kind,
+      attendance: participant.attendance,
+    }))
+    quorum = computeQuorum(
+      toDecimalString(row.quorumPercent),
+      live.activeSeatCount,
+      representatives.length
+    )
 
     if (
       row.state === "OPEN" &&
@@ -492,17 +621,24 @@ export async function findVisibleBallotDetail(
     decisionId: row.decisionId,
     decisionReference: row.decision.reference,
     decisionTitle: row.decision.title,
+    decisionDescription: row.decision.description,
+    meetingDate: toCivilDate(row.decision.meeting.meetingDate),
+    meetingTitle: row.decision.meeting.title,
+    meetingStatus: row.decision.meeting.status,
     state: row.state,
     quorumPercent: toDecimalString(row.quorumPercent),
     majorityPercent: toDecimalString(row.majorityPercent),
     openedAt: row.openedAt ? row.openedAt.toISOString() : null,
     closedAt: row.closedAt ? row.closedAt.toISOString() : null,
     myVote,
-    outcome: row.result ? row.result.outcome : null,
+    outcome: result?.outcome ?? null,
     canVote,
     mySeatId,
+    quorum,
+    seats,
+    presence,
     representatives,
-    result: row.result ? mapResultDto(row.result) : null,
+    result: result ? mapResultDto(result) : null,
   }
 }
 

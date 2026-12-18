@@ -12,6 +12,7 @@ import { apiPageRequest, apiRequest } from "./client"
 
 export type {
   BallotDetailDto,
+  BallotPresenceDto,
   BallotResultDto,
   BallotSummaryDto,
   CastVoteInput,

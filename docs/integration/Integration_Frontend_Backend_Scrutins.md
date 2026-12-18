@@ -1,5 +1,13 @@
 # Intégration frontend-backend des votes, scrutins et résultats
 
+## Restauration de l’interface validée
+
+La page reprend la disposition du commit `bcb8ac9` avec les trois indicateurs, la grille de scrutins, le détail intégré à la page, le panneau de quorum, les onglets **Présences et votes** et **Résultats**, ainsi que les dialogues de création et de clôture. La création, les seuils et le vote utilisent toujours les commandes API existantes.
+
+`GET /ballots` ajoute la date de réunion et un filtre `outcome` pour compter les scrutins adoptés sur toutes les pages. `GET /ballots/{id}` projette le quorum, le contexte de la réunion et les sièges et présences disponibles. Pour un scrutin clos, ces données viennent du résultat et des captures PostgreSQL, y compris celles du seed historique. La liste des sièges n’est pas reconstruite à partir des mandats courants si une capture est incomplète. Les graphiques des suffrages s’affichent après clôture. L’effacement collectif et la réouverture du prototype sont absents, conformément au contrat backend.
+
+Vérification de la restauration avec `pnpm exec tsc --noEmit --incremental false` et huit contrôles ciblés réussis. Deux couvrent les contrats API, trois les nouvelles projections et trois le rendu HTML des graphiques et des commandes de vote. La comparaison visuelle en navigateur et la validation sur PostgreSQL restent à effectuer.
+
 ## État avant et après la vérification
 
 L’intégration livrée avec Décisions couvrait déjà les sept opérations API. La page **Votes et résultats** lisait la liste paginée et le détail réels. Le composant `ConnectedBallot` servait aussi à ouvrir un scrutin, à modifier ses seuils, à déposer, modifier ou retirer son vote et à clôturer le scrutin depuis la fiche d’une décision. Les résultats et la représentation provenaient de l’API. Le calcul du prototype restait utilisé dans le module PV et son store de démonstration.
