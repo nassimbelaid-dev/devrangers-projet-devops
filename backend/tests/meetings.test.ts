@@ -576,8 +576,11 @@ describe("convocations, modifications après envoi et annulation", () => {
     assert.equal(cancelRes.status, 200)
     assert.equal((await cancelRes.json()).data.status, "CANCELLED")
 
-    const cancelNotifs = await sql<{ recipient_account_id: string }>(
-      "SELECT recipient_account_id FROM notifications WHERE target_id = $1 AND kind = 'reunion-annulee'",
+    const cancelNotifs = await sql<{
+      id: string
+      recipient_account_id: string
+    }>(
+      "SELECT id, recipient_account_id FROM notifications WHERE target_id = $1 AND kind = 'reunion-annulee'",
       [meetingId]
     )
     assert.deepEqual(
@@ -591,19 +594,17 @@ describe("convocations, modifications après envoi et annulation", () => {
     )
     assert.equal(inbox.status, 200)
     const notices = (await inbox.json()).data
-    assert.ok(
-      notices.some(
-        (item: { targetId: string; title: string }) =>
-          item.targetId === meetingId &&
-          item.title.startsWith("Réunion annulée")
-      )
+    const cancellation = notices.find(
+      (item: { id: string }) => item.id === cancelNotifs[0].id
     )
+    assert.equal(cancellation?.targetId, null)
+    assert.equal(cancellation.title, "Notification interne")
     const secretaryInbox = await b.listInboxRoute(
       request(`${MEETINGS}/inbox`, { cookie: secretary })
     )
     assert.ok(
       !(await secretaryInbox.json()).data.some(
-        (item: { targetId: string }) => item.targetId === meetingId
+        (item: { id: string }) => item.id === cancelNotifs[0].id
       )
     )
     assert.equal(
