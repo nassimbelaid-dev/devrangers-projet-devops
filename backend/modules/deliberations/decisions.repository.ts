@@ -5,6 +5,7 @@ import type {
   AdoptedDecisionContractDto,
   DecisionBlockedReason,
   DecisionDto,
+  DecisionNoticeDto,
 } from "./decisions.dto"
 
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
@@ -15,6 +16,7 @@ const decisionSelect = {
   id: true,
   reference: true,
   meetingId: true,
+  meeting: { select: { title: true, status: true } },
   agendaProposalId: true,
   title: true,
   description: true,
@@ -64,6 +66,8 @@ export function toDecisionDto(row: DecisionRow): DecisionDto {
     id: row.id,
     reference: row.reference,
     meetingId: row.meetingId,
+    meetingTitle: row.meeting.title,
+    meetingStatus: row.meeting.status,
     agendaProposalId: row.agendaProposalId,
     title: row.title,
     description: row.description,
@@ -121,27 +125,66 @@ export async function findVisibleDecisions(
       OR: [
         { reference: { contains: params.q, mode: "insensitive" } },
         { title: { contains: params.q, mode: "insensitive" } },
+        { description: { contains: params.q, mode: "insensitive" } },
+        { meeting: { title: { contains: params.q, mode: "insensitive" } } },
       ],
     })
   }
 
   const where: Prisma.DecisionWhereInput = { AND: filters }
 
-  const [total, rows] = await Promise.all([
-    db.decision.count({ where }),
-    db.decision.findMany({
-      where,
-      select: decisionSelect,
-      orderBy: [{ decisionDate: "desc" }, { id: "asc" }],
-      skip: (params.page - 1) * params.pageSize,
-      take: params.pageSize,
-    }),
-  ])
+  const total = await db.decision.count({ where })
+  if (params.page > Math.ceil(total / params.pageSize))
+    return { total, rows: [] }
+  const rows = await db.decision.findMany({
+    where,
+    select: decisionSelect,
+    orderBy: [{ decisionDate: "desc" }, { id: "asc" }],
+    skip: (params.page - 1) * params.pageSize,
+    take: params.pageSize,
+  })
 
   return {
     total,
     rows: rows.map(toDecisionDto),
   }
+}
+
+export async function findDecisionNotices(
+  db: DbClient,
+  accountId: string,
+  page: number
+) {
+  const size = 25
+  const where: Prisma.NotificationWhereInput = {
+    recipientAccountId: accountId,
+    targetType: "DECISION",
+    kind: "AVIS_DECISION",
+    archivedAt: null,
+    deletedAt: null,
+  }
+  const total = await db.notification.count({ where })
+  const rows =
+    page > Math.ceil(total / size)
+      ? []
+      : await db.notification.findMany({
+          where,
+          select: {
+            id: true,
+            targetId: true,
+            title: true,
+            detail: true,
+            createdAt: true,
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * size,
+          take: size,
+        })
+  const data: DecisionNoticeDto[] = rows.map((row) => ({
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+  }))
+  return { data, page: { number: page, size, total } }
 }
 
 export async function findVisibleDecisionById(

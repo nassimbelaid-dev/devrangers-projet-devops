@@ -193,6 +193,7 @@ export function NotificationsClient() {
 
       <PersonalNotices locale={locale} scope="meetings" />
       <PersonalNotices locale={locale} scope="agenda" />
+      <PersonalNotices locale={locale} scope="decisions" />
 
       <section
         aria-label={t("Résumé des notifications")}

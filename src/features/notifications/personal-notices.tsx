@@ -4,6 +4,7 @@ import { useCallback, useState } from "react"
 import Link from "next/link"
 import { useUiText } from "@/features/ui-text"
 
+import { listDecisionNotices } from "@/lib/api/decisions"
 import { listAgendaNotices } from "@/lib/api/meeting-agenda"
 import { listMeetingNotices } from "@/lib/api/meetings"
 
@@ -12,34 +13,49 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ApiFeedback } from "@/components/auth/api-feedback"
 
+const notices = {
+  meetings: {
+    load: listMeetingNotices,
+    title: "Convocations et avis des réunions",
+    empty: "Aucun avis de réunion.",
+    path: "/meetings?meeting=",
+    link: "Détails de la réunion",
+  },
+  agenda: {
+    load: listAgendaNotices,
+    title: "Avis d’ordre du jour",
+    empty: "Aucun avis d’ordre du jour.",
+    path: "/agenda?proposal=",
+    link: "Voir la proposition",
+  },
+  decisions: {
+    load: listDecisionNotices,
+    title: "Avis de décision",
+    empty: "Aucun avis de décision.",
+    path: "/actions?decision=",
+    link: "Voir la décision",
+  },
+}
+
 export function PersonalNotices({
   locale,
   scope,
 }: {
   locale: string
-  scope: "meetings" | "agenda"
+  scope: keyof typeof notices
 }) {
   const t = useUiText()
   const [page, setPage] = useState(1)
-  const isAgenda = scope === "agenda"
+  const section = notices[scope]
   const load = useCallback(
-    (signal: AbortSignal) =>
-      isAgenda
-        ? listAgendaNotices(page, signal)
-        : listMeetingNotices(page, signal),
-    [isAgenda, page]
+    (signal: AbortSignal) => section.load(page, signal),
+    [section, page]
   )
   const query = useApiQuery(load)
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          {t(
-            isAgenda
-              ? "Avis d’ordre du jour"
-              : "Convocations et avis des réunions"
-          )}
-        </CardTitle>
+        <CardTitle>{t(section.title)}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {query.status === "loading" && (
@@ -54,11 +70,7 @@ export function PersonalNotices({
           <>
             {!query.data.data.length && (
               <p className="text-sm text-muted-foreground">
-                {t(
-                  isAgenda
-                    ? "Aucun avis d’ordre du jour."
-                    : "Aucun avis de réunion."
-                )}
+                {t(section.empty)}
               </p>
             )}
             {query.data.data.map((notice) => (
@@ -78,15 +90,9 @@ export function PersonalNotices({
                 {notice.targetId && (
                   <Link
                     className="text-primary underline"
-                    href={
-                      isAgenda
-                        ? `/${locale}/agenda?proposal=${notice.targetId}`
-                        : `/${locale}/meetings?meeting=${notice.targetId}`
-                    }
+                    href={`/${locale}${section.path}${notice.targetId}`}
                   >
-                    {t(
-                      isAgenda ? "Voir la proposition" : "Détails de la réunion"
-                    )}
+                    {t(section.link)}
                   </Link>
                 )}
               </article>

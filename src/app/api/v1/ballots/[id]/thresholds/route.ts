@@ -6,7 +6,7 @@ import {
 } from "@backend/modules/deliberations/ballots.dto"
 import { updateBallotThresholds } from "@backend/modules/deliberations/ballots.service"
 
-export const PATCH = protectedHandler(
+const handlePATCH = protectedHandler(
   { capability: "decisions.manage", body: updateBallotThresholdsSchema },
   async ({ params, actor, body }) => {
     const ballotId = ballotIdSchema.parse(params.id)
@@ -17,3 +17,10 @@ export const PATCH = protectedHandler(
     }
   }
 )
+
+export function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return handlePATCH(request, context)
+}

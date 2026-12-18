@@ -65,7 +65,6 @@ const viewCapabilities: Partial<Record<string, Capability>> = {
   audit: "audit.read",
   profile: "profile.self",
   notifications: "notifications.self",
-  decisions: "decisions.manage",
 }
 
 // Associe les commandes de l'interface aux capacités de /me.

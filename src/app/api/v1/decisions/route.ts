@@ -1,10 +1,13 @@
 import { protectedHandler } from "@backend/http/handler"
+import { Errors } from "@backend/shared/errors"
 
 import { listDecisionsQuerySchema } from "@backend/modules/deliberations/decisions.dto"
 import { listDecisions } from "@backend/modules/deliberations/decisions.service"
 
-export const GET = protectedHandler({}, async ({ request, actor }) => {
-  const raw = Object.fromEntries(new URL(request.url).searchParams.entries())
+const handleGET = protectedHandler({}, async ({ request, actor }) => {
+  const params = new URL(request.url).searchParams
+  const raw = Object.fromEntries(params)
+  if (params.size !== Object.keys(raw).length) throw Errors.validation()
   const query = listDecisionsQuerySchema.parse(raw)
   const result = await listDecisions(actor, query)
   return {
@@ -13,3 +16,7 @@ export const GET = protectedHandler({}, async ({ request, actor }) => {
     page: result.page,
   }
 })
+
+export function GET(request: Request) {
+  return handleGET(request)
+}

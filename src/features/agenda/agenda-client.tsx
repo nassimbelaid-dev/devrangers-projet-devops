@@ -186,11 +186,13 @@ function AgendaWorkspace() {
       )}
       {proposalId && !wrongMeeting && (
         <AgendaDetails
+          key={proposalId}
           item={openedProposal}
           meetingTitle={
             rows.find(({ id }) => id === openedProposal?.meetingId)?.title
           }
           close={() => navigate(activeId)}
+          onAttachmentAdded={proposal.retry}
         />
       )}
       {proposalId &&

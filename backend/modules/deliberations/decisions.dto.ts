@@ -3,6 +3,7 @@ import { z } from "zod"
 import type {
   DecisionFinalSource,
   DecisionStatus,
+  MeetingStatus,
 } from "@/generated/prisma/client"
 
 const uuidSchema = z.string().uuid("Identifiant UUID invalide")
@@ -25,10 +26,19 @@ export const listDecisionsQuerySchema = z
     meetingId: uuidSchema.optional(),
     status: z.enum(["PENDING", "ADOPTED", "REJECTED"]).optional(),
     q: z.string().trim().min(1).max(200).optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(Number.MAX_SAFE_INTEGER)
+      .default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
   })
   .strict()
+
+export const decisionsInboxQuerySchema = listDecisionsQuerySchema.pick({
+  page: true,
+})
 
 export const createDecisionSchema = z
   .object({
@@ -47,6 +57,8 @@ export type DecisionDto = {
   id: string
   reference: string
   meetingId: string
+  meetingTitle: string
+  meetingStatus: MeetingStatus
   agendaProposalId: string | null
   title: string
   description: string
@@ -56,6 +68,14 @@ export type DecisionDto = {
   archivedAt: string | null
   ballotId: string | null
   blockedReason: DecisionBlockedReason | null
+}
+
+export type DecisionNoticeDto = {
+  id: string
+  targetId: string | null
+  title: string
+  detail: string
+  createdAt: string
 }
 
 /**

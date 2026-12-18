@@ -250,8 +250,14 @@ describe("création de décision, validation métier et intégrité", () => {
       "2026-10-15"
     )
 
-    // 3. Refus 403 pour SECRETARY et MEMBER
-    for (const cookie of [secretary, member]) {
+    // 3. Le président est le seul rôle qui peut créer la décision.
+    for (const cookie of [
+      secretary,
+      member,
+      await signInAs("sara@comite.test"),
+      await signInAs("archives@comite.test"),
+      await signInAs("admin@comite.test"),
+    ]) {
       const forbiddenRes = await b.createDecisionRoute(
         request(`${MEETINGS}/${meetingId}/decisions`, {
           ...jsonReq("POST", { title: "Tentative non autorisée" }),
@@ -330,6 +336,42 @@ describe("création de décision, validation métier et intégrité", () => {
     const linked = (await linkedRes.json()).data
     assert.equal(linked.agendaProposalId, proposalId)
     assert.notEqual(linked.reference, created.reference)
+
+    const [pendingProposal] = await sql<{ id: string }>(
+      "INSERT INTO agenda_proposals (id, meeting_id, author_member_id, title) VALUES (gen_random_uuid(), $1, $2, 'Point non validé') RETURNING id",
+      [meetingId, accPresident.member_id]
+    )
+    const nonOfficial = await b.createDecisionRoute(
+      request(`${MEETINGS}/${meetingId}/decisions`, {
+        ...jsonReq("POST", {
+          title: "Rattachement refusé",
+          agendaProposalId: pendingProposal.id,
+        }),
+        cookie: president,
+      }),
+      routeParams(meetingId)
+    )
+    assert.equal(nonOfficial.status, 422)
+    assert.equal(
+      (await nonOfficial.json()).error.code,
+      "DECISION_AGENDA_NOT_APPROVED"
+    )
+    assert.equal(
+      (
+        await sql("SELECT id FROM decisions WHERE agenda_proposal_id = $1", [
+          pendingProposal.id,
+        ])
+      ).length,
+      0
+    )
+
+    const filtered = await b.listDecisionsRoute(
+      request(`${DECISIONS}?meetingId=${meetingId}&q=lib%C3%A9ration`, {
+        cookie: secretary,
+      })
+    )
+    assert.equal(filtered.status, 200)
+    assert.equal((await filtered.json()).data[0].id, linked.id)
   })
 
   it("rejette avec 422 DECISION_AGENDA_MISMATCH un point visible appartenant à une autre réunion", async () => {
@@ -410,11 +452,14 @@ describe("consultation, issues de scrutin, historique et contrat Actions", () =>
       [adminAcc.password_hash, outsiderMember.id]
     )
     const outsiderCookie = await signInAs("out.dec@comite.test")
+    const [accMember] = await sql<{ member_id: string }>(
+      "SELECT member_id FROM accounts WHERE email = 'membre@comite.test'"
+    )
 
     const { meetingId } = await createInProgressMeeting(
       secretary,
       president,
-      [accSecretary.member_id, accPresident.member_id],
+      [accSecretary.member_id, accPresident.member_id, accMember.member_id],
       "2026-12-01"
     )
 
@@ -514,6 +559,15 @@ describe("consultation, issues de scrutin, historique et contrat Actions", () =>
     assert.equal(noQuorumDetail.finalSource, null)
     assert.equal(noQuorumDetail.ballotId, ballotRow.id)
     assert.equal(noQuorumDetail.blockedReason, "QUORUM_NOT_REACHED")
+    const memberDetail = await b.getDecisionRoute(
+      request(`${DECISIONS}/${dNoQuorumId}`, { cookie: member }),
+      routeParams(dNoQuorumId)
+    )
+    assert.equal(memberDetail.status, 200)
+    assert.equal(
+      (await memberDetail.json()).data.blockedReason,
+      "QUORUM_NOT_REACHED"
+    )
 
     const histDetailRes = await b.getDecisionRoute(
       request(`${DECISIONS}/${dHistorical.id}`, { cookie: secretary }),

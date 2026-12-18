@@ -69,12 +69,15 @@ export async function findDocumentPage(
       {
         meetingId: query.meetingId,
         type: query.type,
-        status: query.status,
+        status: query.excludeArchived
+          ? { equals: query.status, not: "ARCHIVED" }
+          : query.status,
         OR: needle
           ? [
               { reference: { contains: needle, mode: "insensitive" } },
               { title: { contains: needle, mode: "insensitive" } },
               { description: { contains: needle, mode: "insensitive" } },
+              { meeting: { title: { contains: needle, mode: "insensitive" } } },
             ]
           : undefined,
       },
@@ -86,7 +89,14 @@ export async function findDocumentPage(
       ? []
       : await db.document.findMany({
           where,
-          select: documentSelect,
+          select: {
+            ...documentSelect,
+            versions: {
+              select: { number: true },
+              orderBy: { number: "desc" },
+              take: 1,
+            },
+          },
           orderBy: [
             { updatedAt: { sort: "desc", nulls: "last" } },
             { id: "asc" },

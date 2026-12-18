@@ -9,8 +9,7 @@ import {
   XCircle,
 } from "lucide-react"
 
-import type { CommitteeMemberRecord } from "@/features/members/types"
-import type { BallotSession, BallotSummary } from "./types"
+import type { BallotDetailDto, BallotResultDto } from "@/lib/api/ballots"
 
 import { Badge } from "@/components/ui/badge"
 import {
@@ -21,29 +20,27 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { outcomeLabel } from "./utils"
 
-interface Props {
-  ballot: BallotSession
-  summary: BallotSummary
-  members: CommitteeMemberRecord[]
-}
+const outcomes = {
+  ADOPTED: { label: "Adoptée", icon: CheckCircle2 },
+  REJECTED: { label: "Rejetée", icon: XCircle },
+  QUORUM_NOT_REACHED: { label: "Quorum non atteint", icon: AlertCircle },
+} satisfies Record<
+  BallotResultDto["outcome"],
+  { label: string; icon: typeof CircleHelp }
+>
 
-export function ResultsPanel({ ballot, summary, members }: Props) {
+export function ResultsPanel({ ballot }: { ballot: BallotDetailDto }) {
   const t = useUiText()
-  const { pour, contre, abstention, votesCast } = summary
-  const percentage = (value: number) =>
-    votesCast ? Math.round((value * 100) / votesCast) : 0
-  const memberName = (id: string) =>
-    members.find((member) => member.id === id)?.name ?? "Membre inconnu"
-  const ResultIcon =
-    ballot.state === "Ouvert"
-      ? CircleHelp
-      : summary.outcome === "Adoptée"
-        ? CheckCircle2
-        : summary.outcome === "Rejetée"
-          ? XCircle
-          : AlertCircle
+  const result = ballot.state === "CLOSED" ? ballot.result : null
+  const outcome = result && outcomes[result.outcome]
+  const ResultIcon = outcome ? outcome.icon : CircleHelp
+  const reps = new Map(
+    ballot.representatives.map((representative) => [
+      representative.seatId,
+      representative,
+    ])
+  )
 
   return (
     <div className="space-y-10">
@@ -63,74 +60,24 @@ export function ResultsPanel({ ballot, summary, members }: Props) {
         </div>
         <div className="space-y-2">
           <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            {t(
-              ballot.state === "Ouvert"
-                ? "En attente de clôture"
-                : "Décision finale (simulation)"
-            )}
+            {t(outcome ? "Résultat définitif" : "En attente de clôture")}
           </p>
-          <p className="text-xl font-semibold tracking-tight">
-            {t(outcomeLabel(summary.outcome))}
-          </p>
+          {outcome && (
+            <p className="text-xl font-semibold tracking-tight">
+              {t(outcome.label)}
+            </p>
+          )}
           <p className="text-sm leading-6 text-muted-foreground">
-            {ballot.state === "Ouvert"
-              ? t(
-                  "Le décompte est provisoire tant que le scrutin reste ouvert."
-                )
-              : summary.outcome === "Quorum non atteint"
-                ? t(
-                    "Le nombre de sièges représentés ne permet pas de valider la décision."
-                  )
-                : summary.outcome === "Adoptée"
-                  ? t(
-                      "Les voix Pour dépassent le seuil de majorité requis ({percent} % des suffrages exprimés).",
-                      { percent: ballot.majorityPercent ?? 50 }
-                    )
-                  : t(
-                      "Les voix Pour n'atteignent pas le seuil de majorité requis ({percent} % des suffrages exprimés).",
-                      { percent: ballot.majorityPercent ?? 50 }
-                    )}
+            {result
+              ? describeOutcome(result, t)
+              : t(
+                  "Les décomptes sont disponibles après la clôture du scrutin."
+                )}
           </p>
         </div>
       </section>
 
-      {/* Une seule surface pour les trois votes : pas de trois cartes imbriquées. */}
-      <section className="space-y-6" aria-label={t("Répartition des voix")}>
-        <div className="grid grid-cols-3 divide-x rounded-xl border bg-card py-6">
-          <ResultMetric label={t("Pour")} count={pour} />
-          <ResultMetric label={t("Contre")} count={contre} />
-          <ResultMetric label={t("Abstention")} count={abstention} />
-        </div>
-        <div className="space-y-5 rounded-2xl border bg-card px-6 py-7 sm:px-8 sm:py-8">
-          <h4 className="text-sm font-semibold">
-            {t("Répartition des bulletins")}
-          </h4>
-          <VoteBar
-            label={t("Pour")}
-            count={pour}
-            percent={percentage(pour)}
-            color="bg-emerald-500"
-          />
-          <VoteBar
-            label={t("Contre")}
-            count={contre}
-            percent={percentage(contre)}
-            color="bg-rose-500"
-          />
-          <VoteBar
-            label={t("Abstention")}
-            count={abstention}
-            percent={percentage(abstention)}
-            color="bg-amber-500"
-          />
-          <p className="pt-2 text-xs text-muted-foreground">
-            {t(
-              "{count} bulletins enregistrés · {uncast} siège(s) représenté(s) sans bulletin",
-              { count: votesCast, uncast: summary.uncastCount }
-            )}
-          </p>
-        </div>
-      </section>
+      {result && <VoteDistribution result={result} />}
 
       <section className="space-y-4" aria-labelledby="quorum-summary-heading">
         <h4 id="quorum-summary-heading" className="text-sm font-semibold">
@@ -138,21 +85,27 @@ export function ResultsPanel({ ballot, summary, members }: Props) {
         </h4>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border bg-card p-6 sm:p-7">
           <span className="text-2xl font-semibold tracking-tight">
-            {summary.participationPercent} %
+            {ballot.quorum.participationPercent} %
           </span>
           <div className="flex-1 text-sm leading-6 text-muted-foreground">
             {t(
               "{represented} sièges représentés sur {active} · Seuil requis : {count} sièges ({percent} %)",
               {
-                represented: summary.representedSeatCount,
-                active: summary.activeSeatCount,
-                count: summary.quorumMinSeats,
+                represented: ballot.quorum.representedSeatCount,
+                active: ballot.quorum.activeSeatCount,
+                count: ballot.quorum.quorumMinSeats,
                 percent: ballot.quorumPercent,
               }
             )}
           </div>
-          <Badge variant={summary.quorumReached ? "secondary" : "outline"}>
-            {t(summary.quorumReached ? "Quorum atteint" : "Quorum non atteint")}
+          <Badge
+            variant={ballot.quorum.quorumReached ? "secondary" : "outline"}
+          >
+            {t(
+              ballot.quorum.quorumReached
+                ? "Quorum atteint"
+                : "Quorum non atteint"
+            )}
           </Badge>
         </div>
       </section>
@@ -172,73 +125,112 @@ export function ResultsPanel({ ballot, summary, members }: Props) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {summary.seats.map((seat) => {
+              {ballot.seats.map((seat) => {
+                const representative = reps.get(seat.seatId)
                 return (
                   <TableRow key={seat.seatId}>
                     <TableCell className="font-medium">
                       {seat.seatLabel}
                     </TableCell>
+                    <TableCell>{representative?.fullName ?? "—"}</TableCell>
                     <TableCell>
-                      {seat.representativeId
-                        ? memberName(seat.representativeId)
+                      {representative
+                        ? t(
+                            representative.mandateKind === "TITULAR"
+                              ? "Titulaire"
+                              : "Suppléant"
+                          )
                         : "—"}
                     </TableCell>
-                    <TableCell>{seat.representativeKind ?? "—"}</TableCell>
                   </TableRow>
                 )
               })}
+              {ballot.seats.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3} className="text-muted-foreground">
+                    {t("Aucun siège représenté.")}
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>
       </details>
-
-      <p className="text-xs leading-6 text-muted-foreground">
-        {t(
-          "Mode de calcul : quorum sur les sièges représentés et seuil de majorité configurable ({percent} % des suffrages exprimés). Les abstentions comptent pour le quorum, pas pour la majorité. Le règlement réel devra être vérifié avant tout usage officiel.",
-          { percent: ballot.majorityPercent ?? 50 }
-        )}
-      </p>
     </div>
   )
 }
 
-function ResultMetric({ label, count }: { label: string; count: number }) {
-  return (
-    <div className="space-y-2 px-3 text-center sm:px-6">
-      <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
-      <p className="text-2xl font-semibold sm:text-3xl">{count}</p>
-    </div>
-  )
+function describeOutcome(
+  result: BallotResultDto,
+  t: ReturnType<typeof useUiText>
+) {
+  if (result.outcome === "QUORUM_NOT_REACHED")
+    return t(
+      "Le nombre de sièges représentés ne permet pas de valider la décision."
+    )
+  const text =
+    result.outcome === "ADOPTED"
+      ? "Les voix Pour dépassent le seuil de majorité requis ({percent} % des suffrages exprimés)."
+      : "Les voix Pour ne dépassent pas le seuil de majorité requis ({percent} % des suffrages exprimés)."
+  return t(text, { percent: result.majorityPercent })
 }
 
-function VoteBar({
-  label,
-  count,
-  percent,
-  color,
-}: {
-  label: string
-  count: number
-  percent: number
-  color: string
-}) {
+function VoteDistribution({ result }: { result: BallotResultDto }) {
+  const t = useUiText()
+  const votes = [
+    { label: t("Pour"), count: result.forCount, color: "bg-emerald-500" },
+    { label: t("Contre"), count: result.againstCount, color: "bg-rose-500" },
+    {
+      label: t("Abstention"),
+      count: result.abstainCount,
+      color: "bg-amber-500",
+    },
+  ]
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-4 text-sm">
-        <span>{label}</span>
-        <span className="font-medium tabular-nums">
-          {count}{" "}
-          <span className="font-normal text-muted-foreground">
-            · {percent} %
-          </span>
-        </span>
+    <section className="space-y-6" aria-label={t("Répartition des voix")}>
+      <div className="grid grid-cols-3 divide-x rounded-xl border bg-card py-6">
+        {votes.map(({ label, count }) => (
+          <div key={label} className="space-y-2 px-3 text-center sm:px-6">
+            <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
+            <p className="text-2xl font-semibold sm:text-3xl">{count}</p>
+          </div>
+        ))}
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-muted">
-        <div
-          className={`h-full rounded-full ${color} transition-all`}
-          style={{ width: `${percent}%` }}
-        />
+      <div className="space-y-5 rounded-2xl border bg-card px-6 py-7 sm:px-8 sm:py-8">
+        <h4 className="text-sm font-semibold">
+          {t("Répartition des bulletins")}
+        </h4>
+        {votes.map(({ label, count, color }) => {
+          const percent = result.votesCast
+            ? Math.round((count * 100) / result.votesCast)
+            : 0
+          return (
+            <div key={label} className="space-y-3">
+              <div className="flex items-center justify-between gap-4 text-sm">
+                <span>{label}</span>
+                <span className="font-medium tabular-nums">
+                  {count}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    · {percent} %
+                  </span>
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div
+                  className={`h-full rounded-full ${color} transition-all`}
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+            </div>
+          )
+        })}
+        <p className="pt-2 text-xs text-muted-foreground">
+          {t(
+            "{count} bulletins enregistrés · {uncast} siège(s) représenté(s) sans bulletin",
+            { count: result.votesCast, uncast: result.uncastCount }
+          )}
+        </p>
       </div>
-    </div>
+    </section>
   )
 }

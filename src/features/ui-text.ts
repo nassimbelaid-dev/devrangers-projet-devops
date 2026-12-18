@@ -2496,6 +2496,179 @@ Object.assign(translations.ar, {
     "تمت مراجعة هذا المقترح من قبل.",
 })
 
+Object.assign(translations.en, {
+  "La référence, la date et le statut initial sont attribués par le serveur.":
+    "The server assigns the reference, date and initial status.",
+  "Aucune réunion en cours.": "No meeting is in progress.",
+  "Une décision ne peut être créée que pendant une réunion en cours":
+    "A decision can only be created during a meeting in progress.",
+  "Le point d'ordre du jour doit être validé.":
+    "The agenda item must be approved.",
+  "Consultez les décisions du comité et suivez les actions.":
+    "View committee decisions and track actions.",
+  "Actions de suivi de démonstration": "Demo follow-up actions",
+  "Délibération, provenance et résultat du scrutin.":
+    "Deliberation, source and ballot result.",
+  "Reprise historique": "Historical import",
+  "Voir le point d’ordre du jour": "View agenda item",
+  "Sans quorum, la décision reste en attente et aucun second scrutin ne peut être ouvert.":
+    "Without quorum, the decision stays pending and another ballot cannot be opened.",
+  "Aucun scrutin associé.": "No associated ballot.",
+  "Scrutin mis à jour.": "Ballot updated.",
+  "Actualiser le scrutin": "Refresh ballot",
+  "Retirer mon vote": "Withdraw my vote",
+  "Résultat définitif": "Final result",
+  "Les décomptes sont disponibles après la clôture du scrutin.":
+    "Vote totals are available once the ballot is closed.",
+  "Les voix Pour ne dépassent pas le seuil de majorité requis ({percent} % des suffrages exprimés).":
+    "Votes for do not exceed the required majority threshold ({percent}% of votes cast for or against).",
+  "Détail des sièges indisponible.": "Seat details are unavailable.",
+  "Les présences se modifient dans les détails de la réunion. Actualisez le scrutin pour revoir les représentants.":
+    "Update attendance in the meeting details. Refresh the ballot to see the current representatives.",
+  "Autre valeur": "Custom value",
+  "Choisissez une décision en attente dans une réunion en cours.":
+    "Choose a pending decision from a meeting in progress.",
+  "Aucune décision disponible pour un nouveau scrutin.":
+    "No decision is available for a new ballot.",
+  "Un seul scrutin peut être ouvert pour chaque décision.":
+    "Each decision can have only one ballot.",
+  "Le résultat sera calculé à partir des présences et des votes enregistrés. La clôture est définitive.":
+    "The result will be calculated from recorded attendance and votes. Closing the ballot is final.",
+  "Le vote est réservé aux membres présents qui représentent leur siège.":
+    "Only present members representing their seat can vote.",
+  "Voir dans Votes et résultats": "View in Votes and results",
+  "Choisir une décision à soumettre au vote": "Select a decision for a vote",
+  "Voir le scrutin": "View ballot",
+  "Aucun scrutin trouvé.": "No ballots found.",
+  "Sièges requis pour le quorum": "Seats required for quorum",
+  "Consulter les décisions": "View decisions",
+  "L’archivage des décisions dépend du service Archives.":
+    "Decision archiving requires the Archives service.",
+  "Aucun avis de décision.": "No decision notices.",
+  "Décision introuvable": "Decision not found",
+  "Scrutin introuvable": "Ballot not found",
+  "Votes déposés": "Votes cast",
+  "Votes non déposés": "Votes not cast",
+  "Aucun siège représenté.": "No seats represented.",
+  "Aucun vote": "No vote",
+  "Mon vote": "My vote",
+  "Seuil de quorum (%)": "Quorum threshold (%)",
+  "Seuil de majorité (%)": "Majority threshold (%)",
+  "Confirmer la clôture du scrutin ?": "Close this ballot?",
+  "Enregistrer les seuils": "Save thresholds",
+})
+
+Object.assign(translations.ar, {
+  "La référence, la date et le statut initial sont attribués par le serveur.":
+    "يعيّن الخادم المرجع والتاريخ والحالة الأولية.",
+  "Aucune réunion en cours.": "لا يوجد اجتماع جارٍ.",
+  "Une décision ne peut être créée que pendant une réunion en cours":
+    "لا يمكن إنشاء قرار إلا أثناء اجتماع جارٍ.",
+  "Le point d'ordre du jour doit être validé.": "يجب اعتماد بند جدول الأعمال.",
+  "Consultez les décisions du comité et suivez les actions.":
+    "اطّلع على قرارات اللجنة وتابع الإجراءات.",
+  "Actions de suivi de démonstration": "إجراءات المتابعة التجريبية",
+  "Délibération, provenance et résultat du scrutin.":
+    "المداولة والمصدر ونتيجة الاقتراع.",
+  "Reprise historique": "استيراد تاريخي",
+  "Voir le point d’ordre du jour": "عرض بند جدول الأعمال",
+  "Sans quorum, la décision reste en attente et aucun second scrutin ne peut être ouvert.":
+    "عند عدم اكتمال النصاب يبقى القرار معلقًا ولا يمكن فتح اقتراع آخر.",
+  "Aucun scrutin associé.": "لا يوجد اقتراع مرتبط.",
+  "Scrutin mis à jour.": "تم تحديث الاقتراع.",
+  "Actualiser le scrutin": "تحديث الاقتراع",
+  "Retirer mon vote": "سحب صوتي",
+  "Résultat définitif": "النتيجة النهائية",
+  "Les décomptes sont disponibles après la clôture du scrutin.":
+    "تتوفر أعداد الأصوات بعد إغلاق الاقتراع.",
+  "Les voix Pour ne dépassent pas le seuil de majorité requis ({percent} % des suffrages exprimés).":
+    "لا تتجاوز الأصوات المؤيدة حد الأغلبية المطلوب ({percent}٪ من الأصوات المؤيدة والمعارضة).",
+  "Détail des sièges indisponible.": "تفاصيل المقاعد غير متاحة.",
+  "Les présences se modifient dans les détails de la réunion. Actualisez le scrutin pour revoir les représentants.":
+    "عدّل الحضور في تفاصيل الاجتماع ثم حدّث الاقتراع لعرض الممثلين الحاليين.",
+  "Autre valeur": "قيمة أخرى",
+  "Choisissez une décision en attente dans une réunion en cours.":
+    "اختر قرارًا قيد الانتظار من اجتماع جارٍ.",
+  "Aucune décision disponible pour un nouveau scrutin.":
+    "لا يوجد قرار متاح لاقتراع جديد.",
+  "Un seul scrutin peut être ouvert pour chaque décision.":
+    "يمكن فتح اقتراع واحد فقط لكل قرار.",
+  "Le résultat sera calculé à partir des présences et des votes enregistrés. La clôture est définitive.":
+    "ستُحسب النتيجة بناءً على الحضور والأصوات المسجلة. إغلاق الاقتراع نهائي.",
+  "Le vote est réservé aux membres présents qui représentent leur siège.":
+    "يقتصر التصويت على الأعضاء الحاضرين الذين يمثلون مقاعدهم.",
+  "Voir dans Votes et résultats": "عرض في التصويت والنتائج",
+  "Choisir une décision à soumettre au vote": "اختر قرارًا للتصويت عليه",
+  "Voir le scrutin": "عرض الاقتراع",
+  "Aucun scrutin trouvé.": "لم يتم العثور على اقتراعات.",
+  "Sièges requis pour le quorum": "المقاعد المطلوبة لاكتمال النصاب",
+  "Consulter les décisions": "عرض القرارات",
+  "L’archivage des décisions dépend du service Archives.":
+    "تتطلب أرشفة القرارات خدمة الأرشيف.",
+  "Aucun avis de décision.": "لا توجد إشعارات بالقرارات.",
+  "Décision introuvable": "القرار غير موجود",
+  "Scrutin introuvable": "الاقتراع غير موجود",
+  "Votes déposés": "الأصوات المدلى بها",
+  "Votes non déposés": "الأصوات التي لم يُدلَ بها",
+  "Aucun siège représenté.": "لا توجد مقاعد ممثلة.",
+  "Aucun vote": "لا يوجد صوت",
+  "Mon vote": "صوتي",
+  "Seuil de quorum (%)": "نسبة النصاب (%)",
+  "Seuil de majorité (%)": "نسبة الأغلبية (%)",
+  "Confirmer la clôture du scrutin ?": "هل تريد إغلاق الاقتراع؟",
+  "Enregistrer les seuils": "حفظ النسب",
+})
+
+Object.assign(translations.en, {
+  "Renseignez les informations du document et son périmètre d’accès.":
+    "Enter the document details and choose who can read it.",
+  "Cette visibilité retire le document de la bibliothèque du secrétaire.":
+    "With this visibility, the document is removed from the secretary's library.",
+  "Document enregistré. Cette visibilité ne permet plus sa consultation dans votre bibliothèque.":
+    "Document saved. With this visibility, it is no longer available in your library.",
+  "Le document a été modifié.": "Document updated.",
+  "Le document a été ajouté.": "Document added.",
+  "Une version historique sans fichier ne peut pas être téléchargée.":
+    "Historical versions without a file cannot be downloaded.",
+  "Aucune version de fichier.": "No file versions.",
+  "Fichier indisponible": "File unavailable",
+  "Fichier (facultatif)": "File (optional)",
+  "Version enregistrée.": "Version saved.",
+  "Procès-verbal signé (simulation)": "Signed minutes (simulation)",
+  "Ajouter une pièce jointe": "Add attachment",
+  "Pièce jointe": "Attachment",
+  "Avis personnels": "Personal notices",
+  "Aucun avis personnel.": "No personal notices.",
+  "Réunions, ordre du jour et décisions": "Meetings, agenda and decisions",
+  "Activité du comité": "Committee activity",
+  "membres avec mandat en cours": "members with an active mandate",
+})
+
+Object.assign(translations.ar, {
+  "Renseignez les informations du document et son périmètre d’accès.":
+    "أدخل معلومات المستند وحدد من يمكنه قراءته.",
+  "Cette visibilité retire le document de la bibliothèque du secrétaire.":
+    "يؤدي خيار الرؤية هذا إلى إزالة المستند من مكتبة السكرتير.",
+  "Document enregistré. Cette visibilité ne permet plus sa consultation dans votre bibliothèque.":
+    "تم حفظ المستند. لا يمكن عرضه في مكتبتك وفقًا لخيار الرؤية هذا.",
+  "Le document a été modifié.": "تم تعديل المستند.",
+  "Le document a été ajouté.": "تمت إضافة المستند.",
+  "Une version historique sans fichier ne peut pas être téléchargée.":
+    "لا يمكن تنزيل نسخة تاريخية بلا ملف.",
+  "Aucune version de fichier.": "لا توجد إصدارات للملف.",
+  "Fichier indisponible": "الملف غير متاح",
+  "Fichier (facultatif)": "ملف (اختياري)",
+  "Version enregistrée.": "تم حفظ الإصدار.",
+  "Procès-verbal signé (simulation)": "محضر موقّع (محاكاة)",
+  "Ajouter une pièce jointe": "إضافة مرفق",
+  "Pièce jointe": "مرفق",
+  "Avis personnels": "الإشعارات الشخصية",
+  "Aucun avis personnel.": "لا توجد إشعارات شخصية.",
+  "Réunions, ordre du jour et décisions": "الاجتماعات وجدول الأعمال والقرارات",
+  "Activité du comité": "نشاط اللجنة",
+  "membres avec mandat en cours": "أعضاء بولاية سارية",
+})
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

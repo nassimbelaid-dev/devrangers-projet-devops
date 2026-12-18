@@ -176,11 +176,21 @@ function migrateStoredNotifications(records: unknown): CommitteeNotification[] {
 function initialize() {
   if (initialized || typeof window === "undefined") return
   initialized = true
+  const browserInitial = { ...initial, documents: [] }
+  current = browserInitial
   try {
     const stored = JSON.parse(
       window.localStorage.getItem(STORAGE_KEY) ?? "null"
     ) as Partial<DemoState> | null
     if (stored && typeof stored === "object") {
+      if (Object.hasOwn(stored, "documents")) {
+        delete stored.documents
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+        } catch {
+          // Les autres données de simulation restent utilisables en mémoire.
+        }
+      }
       current = {
         meetings: Array.isArray(stored.meetings)
           ? stored.meetings
@@ -197,9 +207,7 @@ function initialize() {
         ballots: Array.isArray(stored.ballots)
           ? stored.ballots
           : initial.ballots,
-        documents: Array.isArray(stored.documents)
-          ? stored.documents
-          : initial.documents,
+        documents: [],
         minutes: Array.isArray(stored.minutes)
           ? stored.minutes
           : initial.minutes,
@@ -276,17 +284,18 @@ function initialize() {
       }
     }
   } catch {
-    current = initial
+    current = browserInitial
   }
 }
 
 function persist() {
   if (typeof window === "undefined") return
   try {
-    // Les métadonnées des fichiers sont conservées ; les objets File ne sont pas sérialisables.
+    const snapshot: Partial<DemoState> = { ...current }
+    delete snapshot.documents
     window.localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify(current, (key, value) =>
+      JSON.stringify(snapshot, (key, value) =>
         key === "file" ? undefined : value
       )
     )
