@@ -3,8 +3,10 @@ import type { ArchiveEntryDto, ListArchivesQuery } from "./archives.dto"
 
 import { readDb, runInCommitteeTransaction } from "../../db/transaction"
 import { AppError, Errors } from "../../shared/errors"
+import { record } from "../audit/audit.service"
 import { revalidateActor } from "../auth/auth.service"
 import { requireCapability } from "../auth/permissions"
+import { buildDocumentVisibilityWhere } from "../documents/documents.access"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
 import { findVisibleArchives } from "./archives.repository"
 
@@ -51,8 +53,8 @@ export async function archiveDecision(actor: Actor, decisionId: string) {
     const freshActor = await revalidateActor(tx, actor)
     requireCapability(freshActor, "archives.archive")
 
-    const decision = await tx.decision.findUnique({
-      where: { id: decisionId },
+    const decision = await tx.decision.findFirst({
+      where: { id: decisionId, meeting: buildVisibilityWhere(freshActor) },
       select: {
         id: true,
         reference: true,
@@ -96,13 +98,11 @@ export async function archiveDecision(actor: Actor, decisionId: string) {
       },
     })
 
-    await tx.auditEvent.create({
-      data: {
+    await record(tx, {
         actorAccountId: freshActor.accountId,
         operation: "DECISION_ARCHIVED",
         entityType: "DECISION",
         entityId: decisionId,
-      },
     })
 
     return {
@@ -119,8 +119,8 @@ export async function archiveDocument(actor: Actor, documentId: string) {
     const freshActor = await revalidateActor(tx, actor)
     requireCapability(freshActor, "archives.archive")
 
-    const document = await tx.document.findUnique({
-      where: { id: documentId },
+    const document = await tx.document.findFirst({
+      where: { AND: [{ id: documentId }, buildDocumentVisibilityWhere(freshActor)] },
       select: {
         id: true,
         reference: true,
@@ -163,13 +163,11 @@ export async function archiveDocument(actor: Actor, documentId: string) {
       },
     })
 
-    await tx.auditEvent.create({
-      data: {
+    await record(tx, {
         actorAccountId: freshActor.accountId,
         operation: "DOCUMENT_ARCHIVED",
         entityType: "DOCUMENT",
         entityId: documentId,
-      },
     })
 
     return {

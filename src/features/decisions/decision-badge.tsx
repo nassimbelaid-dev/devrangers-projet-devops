@@ -10,7 +10,7 @@ export const decisionLabels = {
   PENDING: "En attente",
   ADOPTED: "Adoptée",
   REJECTED: "Rejetée",
-} satisfies Record<DecisionDto["status"], string>
+} as const satisfies Record<DecisionDto["status"], string>
 
 export function DecisionBadge({ decision }: { decision: DecisionDto }) {
   const t = useUiText()

@@ -103,7 +103,7 @@ test("reprend le texte persistant et construit uniquement les liens métier disp
     "toString"
   )
   assert.equal(notificationHref(null, "fr"), null)
-  assert.equal(notificationHref({ type: "MINUTES", id: "pv" }, "fr"), null)
+  assert.equal(notificationHref({ type: "MINUTES", id: "pv" }, "fr"), "/fr/documents?minutes=pv")
   assert.equal(
     notificationHref({ type: "MEETING", id: "r/1" }, "fr"),
     "/fr/meetings?meeting=r%2F1"

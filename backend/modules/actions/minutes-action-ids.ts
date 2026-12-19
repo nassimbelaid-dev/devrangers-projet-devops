@@ -2,7 +2,10 @@ import { z } from "zod"
 
 import { actionIdSchema } from "./actions.dto"
 
-const snapshotV1 = z.object({ actions: z.array(z.unknown()) })
+const snapshotV1 = z.object({ actions: z.array(z.unknown()) }).or(
+  z.object({ decisions: z.array(z.object({ actions: z.array(z.unknown()) })) })
+    .transform(({ decisions }) => ({ actions: decisions.flatMap(({ actions }) => actions) }))
+)
 const actionReference = z.object({ id: actionIdSchema })
 
 /** Format de capture partagé par la conservation des actions et la signature des PV. */

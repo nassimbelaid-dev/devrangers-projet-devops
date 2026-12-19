@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation"
 import { civilDate, statusLabels } from "@/features/meetings/meeting-display"
 import { useUiText } from "@/features/ui-text"
 import {
+  Archive,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
@@ -38,6 +39,7 @@ import {
   updateActionStatus,
 } from "@/lib/api/actions"
 import { getDecision, listDecisions } from "@/lib/api/decisions"
+import { archiveDecision } from "@/lib/api/archives"
 import { listMeetings } from "@/lib/api/meetings"
 import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
@@ -783,6 +785,7 @@ function DecisionsActions({ user }: { user: AuthUser }) {
           id={detailDecisionId}
           revision={decisionRevision}
           onChanged={refreshDecisions}
+          canArchive={hasPermission(user, "minutes", "archive")}
           close={() => setLocation("decisions")}
           actions={list}
           showAction={showAction}
@@ -1109,6 +1112,7 @@ function DecisionWithActionsDetails({
   actions,
   showAction,
   addAction,
+  canArchive,
 }: {
   id: string
   revision: number
@@ -1117,6 +1121,7 @@ function DecisionWithActionsDetails({
   actions: ActionList
   showAction: (id: string) => void
   addAction?: (id: string) => void
+  canArchive: boolean
 }) {
   const t = useUiText()
   const { lang } = useParams<{ lang: string }>()
@@ -1126,6 +1131,29 @@ function DecisionWithActionsDetails({
   )
   const query = useApiQuery(load, revision)
   const decision = query.status === "ready" ? query.data : null
+  const [archiveError, setArchiveError] = useState<{ cause: unknown }>()
+  const [archiving, setArchiving] = useState(false)
+  const pendingArchive = useRef(false)
+  const eligibleArchive = canArchive && decision && !decision.archivedAt &&
+    decision.status !== "PENDING" &&
+    (decision.meetingStatus === "CLOSED" || decision.meetingStatus === "MINUTES_SIGNED")
+
+  async function archive() {
+    if (pendingArchive.current || !eligibleArchive ||
+      !window.confirm(t("Archiver définitivement cette décision ?"))) return
+    pendingArchive.current = true
+    setArchiving(true)
+    setArchiveError(undefined)
+    try {
+      await archiveDecision(id)
+      onChanged()
+    } catch (cause) {
+      setArchiveError({ cause })
+    } finally {
+      pendingArchive.current = false
+      setArchiving(false)
+    }
+  }
   const linkedActions =
     decision && actions.status === "ready"
       ? actions.data.filter((action) => action.decision?.id === decision.id)
@@ -1242,10 +1270,16 @@ function DecisionWithActionsDetails({
             </div>
           </>
         )}
+        {archiveError && <ApiFeedback error={archiveError.cause} />}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={close}>
             {t("Fermer")}
           </Button>
+          {eligibleArchive && (
+            <Button type="button" disabled={archiving} onClick={() => void archive()}>
+              <Archive className="mr-2 size-4" /> {t("Archiver la décision")}
+            </Button>
+          )}
           {decision?.status === "ADOPTED" && addAction && (
             <Button type="button" onClick={() => addAction(decision.id)}>
               <Plus className="mr-2 size-4" /> {t("Ajouter une action")}

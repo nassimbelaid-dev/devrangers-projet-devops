@@ -4,22 +4,15 @@ import { useUiText } from "@/features/ui-text"
 import { outcomeLabel } from "@/features/votes/utils"
 
 import type { MeetingMinutes } from "./types"
+import type { MinutesContent } from "./minutes-content"
 
-import { useDemoData } from "@/lib/demo-store"
+import { formatDate } from "./utils"
 
-import { formatDate, resolveMinutesContent } from "./utils"
-
-export function MinutesPreview({ minutes: pv }: { minutes: MeetingMinutes }) {
+export function MinutesPreview({ minutes: pv, content }: {
+  minutes: MeetingMinutes
+  content?: MinutesContent
+}) {
   const t = useUiText()
-  const state = useDemoData()
-  const content = resolveMinutesContent(
-    pv,
-    state.meetings,
-    state.decisions,
-    state.members,
-    state.actions,
-    state.ballots
-  )
   if (!content)
     return (
       <article className="space-y-3 rounded-lg border p-5 text-sm">
@@ -75,7 +68,7 @@ export function MinutesPreview({ minutes: pv }: { minutes: MeetingMinutes }) {
         </p>
         <p className="text-muted-foreground">{meeting.location}</p>
         <p className="text-xs text-muted-foreground">
-          {t("État de la réunion")}: {t(meeting.status)}
+          {t("État de la réunion")}: {meeting.status ? t(meeting.status) : "—"}
           {meeting.startedAt
             ? ` · ${t("Démarrée")}: ${formatDate(meeting.startedAt)}`
             : ""}
@@ -115,9 +108,7 @@ export function MinutesPreview({ minutes: pv }: { minutes: MeetingMinutes }) {
               members.find((m) => m.id === id && m.kind === "Suppléant")
             )
             .filter(Boolean)
-            .map(
-              (member) => `${member!.name} (${t("remplaçant du titulaire")})`
-            )
+            .map((member) => member!.name)
             .join(", ") || "—"}
         </p>
       </section>
@@ -192,7 +183,7 @@ export function MinutesPreview({ minutes: pv }: { minutes: MeetingMinutes }) {
                   {members.find((member) => member.id === action.assigneeId)
                     ?.name ?? "—"}{" "}
                   · {action.dueDate ? formatDate(action.dueDate) : "—"} ·{" "}
-                  {t(action.status)}
+                  {action.status ? t(action.status) : "—"}
                 </li>
               ))}
           </ul>
@@ -224,21 +215,23 @@ export function MinutesPreview({ minutes: pv }: { minutes: MeetingMinutes }) {
         <p className="border-t pt-4 text-xs text-muted-foreground">
           {t("Soumis par {name} le {date}", {
             name: pv.secretary,
-            date: new Date(pv.submittedAt).toLocaleString(),
+            date: new Date(pv.submittedAt).toLocaleString(undefined, { timeZone: "Africa/Algiers" }),
           })}
         </p>
       )}
       {pv.signedBy && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/30">
-          <p className="font-medium">{t("Signature simulée du président")}</p>
+          <p className="font-medium">{t("Signature du président")}</p>
           <p className="mt-1 text-muted-foreground">
             {pv.signedBy} ·{" "}
-            {pv.signedAt ? new Date(pv.signedAt).toLocaleString() : "—"}
+            {pv.signedAt ? (pv.signedAt.length === 10
+              ? formatDate(pv.signedAt)
+              : new Date(pv.signedAt).toLocaleString(undefined, { timeZone: "Africa/Algiers" })) : "—"}
           </p>
           {pv.archivedAt && (
             <p className="mt-1 text-xs text-muted-foreground">
               {t("Archivé le {date}", {
-                date: new Date(pv.archivedAt).toLocaleString(),
+                date: new Date(pv.archivedAt).toLocaleString(undefined, { timeZone: "Africa/Algiers" }),
               })}{" "}
               · {pv.archivedBy}
             </p>

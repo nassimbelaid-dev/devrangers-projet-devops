@@ -14,7 +14,7 @@ import {
  * et Archives (archives) — 12 tests.
  *
  * Exécuté sur une base PostgreSQL vierge et dédiée via tests/database/environment.ts.
- * Lancement : pnpm test:backend
+ * Lancement ciblé : pnpm exec tsx --test backend/tests/minutes-archives.test.ts
  */
 
 const ORIGIN = "http://localhost:3000"
@@ -306,6 +306,12 @@ describe("procès-verbaux : droits, création, édition et unicité", () => {
     assert.equal(pv.status, "DRAFT")
     assert.equal(pv.version, 1)
     assert.match(pv.reference, /^PV-2026-\d{4}$/)
+    assert.equal(pv.officialSnapshot, null)
+    assert.equal(pv.draftPreview.meeting.status, "IN_PROGRESS")
+    assert.deepEqual(
+      new Set(pv.draftPreview.participants.map(({ memberId }: { memberId: string }) => memberId)),
+      new Set([accSec.member_id, accPres.member_id])
+    )
 
     // Édition partielle du brouillon
     const patchRes = await b.updateMinutesRoute(
@@ -718,6 +724,37 @@ describe("soumission, retour, resoumission, signature et concurrence", () => {
     assert.ok(signedPv.signedAt)
     assert.ok(signedPv.signedByName)
     assert.equal(signedPv.meeting.status, "MINUTES_SIGNED")
+    assert.equal(signedPv.draftPreview, null)
+    assert.deepEqual(signedPv.officialSnapshot, submitted.officialSnapshot)
+    assert.equal(signedPv.officialSnapshot.meeting.status, "CLOSED")
+    assert.equal(signedPv.officialSnapshot.agenda[0].title, "Point officiel pour PV")
+
+    await sql("UPDATE meetings SET title = 'Titre source remplace' WHERE id = $1", [meetingId])
+    const relisted = await b.listMinutesRoute(request(
+      `${MINUTES}?meetingId=${meetingId}&q=Point+officiel`,
+      { cookie: secretary }
+    ))
+    assert.equal(relisted.status, 200)
+    const found = await relisted.json()
+    assert.equal(found.page.total, 1)
+    assert.equal(found.data[0].meeting.title, signedPv.officialSnapshot.meeting.title)
+    const liveTitle = await b.listMinutesRoute(request(
+      `${MINUTES}?meetingId=${meetingId}&q=Titre+source+remplace`,
+      { cookie: secretary }
+    ))
+    assert.equal((await liveTitle.json()).page.total, 0)
+
+    assert.equal((await b.updateMinutesRoute(
+      request(`${MINUTES}/${pv.id}`, {
+        ...jsonReq("PATCH", { summary: "Modification interdite" }),
+        cookie: secretary,
+      }),
+      routeParams(pv.id)
+    )).status, 409)
+    await assert.rejects(
+      sql("UPDATE meeting_minutes SET summary = 'Modification interdite' WHERE id = $1", [pv.id]),
+      { code: "23514" }
+    )
 
     const notifSec = await sql(
       "SELECT id FROM notifications WHERE kind = 'pv-signe' AND target_id = $1",
@@ -975,7 +1012,7 @@ describe("archivage (PV, décisions, documents) et recherche unifiée", () => {
     assert.ok(archivedDec.archivedAt)
   })
 
-  it("11. archive un document APPROVED et refuse un document DRAFT ou lié à une séance IN_PROGRESS (409)", async () => {
+  it("11. archive un document approuvé visible et refuse un brouillon ou un document hors périmètre", async () => {
     const secretary = await signInAs("secretaire@comite.test")
     const president = await signInAs("president@comite.test")
     const archivist = await signInAs("archives@comite.test")
@@ -1014,7 +1051,7 @@ describe("archivage (PV, décisions, documents) et recherche unifiée", () => {
        RETURNING id`
     )
 
-    // Refus sur séance IN_PROGRESS -> 409
+    // L’archiviste est extérieur à la réunion en cours.
     assert.equal(
       (
         await b.archiveDocumentRoute(
@@ -1025,7 +1062,7 @@ describe("archivage (PV, décisions, documents) et recherche unifiée", () => {
           routeParams(docInProgress.id)
         )
       ).status,
-      409
+      404
     )
 
     // Refus sur brouillon -> 409
@@ -1147,5 +1184,20 @@ describe("archivage (PV, décisions, documents) et recherche unifiée", () => {
           item.type === "DOCUMENT" && item.id === docMinutes.id
       )
     )
+    const [privateDocument] = await sql<{ id: string }>(
+      `INSERT INTO documents (id, reference, title, type, status, visibility)
+       VALUES (gen_random_uuid(), 'DOC-PV-PRIVATE', 'Note de présidence confidentielle', 'REPORT', 'APPROVED', 'PRESIDENCY')
+       RETURNING id`
+    )
+    assert.equal((await b.archiveDocumentRoute(
+      request(`${DOCUMENTS}/${privateDocument.id}/archive`, { method: "POST", cookie: archivist }),
+      routeParams(privateDocument.id)
+    )).status, 200)
+    const member = await signInAs("membre@comite.test")
+    const privateSearch = await b.listArchivesRoute(
+      request(`${ARCHIVES}?q=DOC-PV-PRIVATE`, { cookie: member })
+    )
+    assert.equal(privateSearch.status, 200)
+    assert.equal((await privateSearch.json()).page.total, 0)
   })
 })

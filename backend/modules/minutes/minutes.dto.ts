@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { MinutesStatus, Prisma } from "@/generated/prisma/client"
 
 const uuidSchema = z.string().uuid("Identifiant UUID invalide")
+export const minutesTextBodyLimit = 184 * 1024
 
 export const minutesIdSchema = uuidSchema
 export const meetingIdForMinutesSchema = uuidSchema
@@ -11,6 +12,7 @@ export const listMinutesQuerySchema = z
   .object({
     status: z.enum(["DRAFT", "TO_SIGN", "SIGNED", "ARCHIVED"]).optional(),
     meetingId: uuidSchema.optional(),
+    q: z.string().trim().max(200).optional(),
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(25),
   })
@@ -90,4 +92,5 @@ export type MinutesSummaryDto = {
 
 export type MinutesDetailDto = MinutesSummaryDto & {
   officialSnapshot: Prisma.JsonValue | null
+  draftPreview: Prisma.InputJsonValue | null
 }

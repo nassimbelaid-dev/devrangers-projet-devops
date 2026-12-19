@@ -1,137 +1,113 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useUiText } from "@/features/ui-text"
 import { Archive, CheckCircle2, Download, RotateCcw, Save } from "lucide-react"
 
-import type { MeetingMinutes } from "./types"
+import type { MinutesDetailDto } from "@/lib/api/minutes"
 
 import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
-import { useDemoData } from "@/lib/demo-store"
+import { archiveMinutes, returnMinutes, signMinutes, submitMinutes, updateMinutes } from "@/lib/api/minutes"
+
+import { ApiFeedback } from "@/components/auth/api-feedback"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { MinutesPreview } from "./minutes-preview"
-import { printMinutes, today } from "./utils"
+import { projectMinutes } from "./minutes-content"
+import { printMinutes } from "./utils"
 
 interface Props {
-  minutes: MeetingMinutes
-  onSave: (next: MeetingMinutes) => string | null
-  onArchive: (id: string) => string | null
-  onWorkflow: (
-    action: "submit-minutes" | "return-minutes" | "sign-minutes",
-    minutes: MeetingMinutes
-  ) => string | null
+  minutes: MinutesDetailDto
+  onChanged: () => void
 }
 
-export function MinutesEditor({
-  minutes,
-  onSave,
-  onWorkflow,
-  onArchive,
-}: Props) {
+export function MinutesEditor({ minutes, onChanged }: Props) {
   const t = useUiText()
   const { user } = useAuth()
-  const { meetings, members, decisions, actions, ballots } = useDemoData()
-  const [form, setForm] = useState<MeetingMinutes>(() => ({
-    ...minutes,
-    presentMemberIds: [...minutes.presentMemberIds],
-  }))
+  const [current, setCurrent] = useState(minutes)
+  const { minutes: projected, content } = useMemo(() => projectMinutes(current), [current])
+  const [summary, setSummary] = useState(minutes.summary)
+  const [nextSteps, setNextSteps] = useState(minutes.nextSteps)
   const [feedback, setFeedback] = useState("")
-  const meeting = meetings.find((item) => item.id === form.meetingId)
-  const isLocked = form.status === "Signé" || form.status === "Archivé"
-  const recordedPresence =
-    form.status === "Brouillon"
-      ? meeting?.attendance
-      : Object.fromEntries(form.presentMemberIds.map((id) => [id, true]))
+  const [error, setError] = useState<{ cause: unknown }>()
+  const [busy, setBusy] = useState(false)
+  const pending = useRef(false)
+  const form = { ...projected, summary, nextSteps }
+  const isLocked = current.status === "SIGNED" || current.status === "ARCHIVED"
   const canDraft = hasPermission(user, "minutes", "edit")
   const canSign = hasPermission(user, "minutes", "approve")
   const canArchive = hasPermission(user, "minutes", "archive")
+  const changed = current.summary !== summary || current.nextSteps !== nextSteps
 
   useEffect(() => {
-    setForm({ ...minutes, presentMemberIds: [...minutes.presentMemberIds] })
+    setCurrent(minutes)
+    setSummary(minutes.summary)
+    setNextSteps(minutes.nextSteps)
   }, [minutes])
 
-  function update<K extends keyof MeetingMinutes>(
-    key: K,
-    value: MeetingMinutes[K]
-  ) {
-    setForm((current) => ({ ...current, [key]: value }))
+  async function run(task: () => Promise<MinutesDetailDto>, notice: string) {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setError(undefined)
     setFeedback("")
+    try {
+      const saved = await task()
+      setCurrent(saved)
+      setSummary(saved.summary)
+      setNextSteps(saved.nextSteps)
+      setFeedback(t(notice))
+      onChanged()
+    } catch (cause) {
+      setError({ cause })
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
   }
+
+  const saveDraft = () => updateMinutes(current.id, { summary, nextSteps })
   function save() {
-    if (!canDraft || isLocked || form.status !== "Brouillon") return
-    const next = { ...form, version: minutes.version + 1, updatedAt: today() }
-    const issue = onSave(next)
-    setFeedback(
-      t(issue ?? "Brouillon enregistré en mémoire pour cette session.")
-    )
+    void run(saveDraft, "Brouillon enregistré.")
   }
+
   function validate() {
-    if (!canDraft || form.status !== "Brouillon") return
-    const meetingAttendance = meeting
-      ? Object.entries(meeting.attendance ?? {})
-          .filter(([, present]) => present)
-          .map(([id]) => id)
-      : form.presentMemberIds
-    if (!form.summary.trim() || !meetingAttendance.length) {
-      setFeedback(
-        t(
-          "Ajoutez au moins un membre présent et un compte rendu avant de soumettre le PV."
-        )
-      )
+    if (!summary.trim() || !form.presentMemberIds.length) {
+      setFeedback(t("Ajoutez au moins un membre présent et un compte rendu avant de soumettre le PV."))
       return
     }
-    const error = onWorkflow("submit-minutes", {
-      ...form,
-      presentMemberIds: meetingAttendance,
-    })
-    setFeedback(
-      error ? t(error) : t("Le PV est transmis au président pour signature.")
-    )
+    void run(async () => {
+      if (changed) {
+        const saved = await saveDraft()
+        setCurrent(saved)
+        onChanged()
+      }
+      return submitMinutes(current.id)
+    }, "Le PV est transmis au président pour signature.")
   }
+
   function sign() {
-    if (
-      !user ||
-      user.role !== "president" ||
-      form.status !== "À signer" ||
-      !window.confirm(t("Confirmer la signature simulée du PV ?"))
-    )
-      return
-    const error = onWorkflow("sign-minutes", form)
-    setFeedback(
-      error
-        ? t(error)
-        : t("Signature simulée enregistrée. Le PV est maintenant verrouillé.")
-    )
+    if (!window.confirm(t("Confirmer la signature du PV ?"))) return
+    void run(() => signMinutes(current.id, current.version), "Signature enregistrée. Le PV est maintenant verrouillé.")
   }
+
   function returnForCorrection() {
-    if (
-      !user ||
-      user.role !== "president" ||
-      form.status !== "À signer" ||
-      !window.confirm(t("Retourner ce PV au secrétaire pour correction ?"))
-    )
+    const note = window.prompt(t("Note de correction obligatoire"))?.trim()
+    if (note === undefined) return
+    if (!note || note.length > 5000) {
+      setFeedback(t("Saisissez une note de correction de 1 à 5 000 caractères."))
       return
-    const error = onWorkflow("return-minutes", form)
-    setFeedback(
-      error
-        ? t(error)
-        : t("Le PV a été retourné au secrétaire pour correction.")
-    )
+    }
+    void run(() => returnMinutes(current.id, note), "Le PV a été retourné au secrétaire pour correction.")
   }
+
   function archive() {
-    if (
-      !canArchive ||
-      form.status !== "Signé" ||
-      !window.confirm(t("Archiver définitivement ce PV signé ?"))
-    )
-      return
-    const issue = onArchive(form.id)
-    setFeedback(t(issue ?? "Le PV signé a été archivé."))
+    if (!window.confirm(t("Archiver définitivement ce PV signé ?"))) return
+    void run(() => archiveMinutes(current.id), "Le PV signé a été archivé.")
   }
 
   return (
@@ -149,16 +125,7 @@ export function MinutesEditor({
             size="sm"
             variant="outline"
             onClick={() => {
-              if (
-                !printMinutes(
-                  form,
-                  meetings,
-                  decisions,
-                  members,
-                  actions,
-                  ballots
-                )
-              )
+              if (!printMinutes(form, content))
                 setFeedback(
                   t(
                     "Impossible d'ouvrir l'impression : autorisez les fenêtres contextuelles."
@@ -171,11 +138,11 @@ export function MinutesEditor({
           </Button>
           {canDraft && form.status === "Brouillon" && (
             <>
-              <Button size="sm" variant="outline" onClick={save}>
+              <Button size="sm" variant="outline" disabled={busy || !changed} onClick={save}>
                 <Save className="mr-2 size-4" />
                 {t("Enregistrer")}
               </Button>
-              <Button size="sm" onClick={validate}>
+              <Button size="sm" disabled={busy || current.meeting.status !== "CLOSED"} onClick={validate}>
                 <CheckCircle2 className="mr-2 size-4" />
                 {t("Soumettre au président")}
               </Button>
@@ -183,18 +150,18 @@ export function MinutesEditor({
           )}
           {canSign && form.status === "À signer" && (
             <>
-              <Button size="sm" variant="outline" onClick={returnForCorrection}>
+              <Button size="sm" variant="outline" disabled={busy} onClick={returnForCorrection}>
                 <RotateCcw className="mr-2 size-4" />
                 {t("Demander une correction")}
               </Button>
-              <Button size="sm" onClick={sign}>
+              <Button size="sm" disabled={busy} onClick={sign}>
                 <CheckCircle2 className="mr-2 size-4" />
                 {t("Signer le PV")}
               </Button>
             </>
           )}
           {canArchive && form.status === "Signé" && (
-            <Button size="sm" onClick={archive}>
+            <Button size="sm" disabled={busy} onClick={archive}>
               <Archive className="mr-2 size-4" />
               {t("Archiver le PV")}
             </Button>
@@ -215,24 +182,15 @@ export function MinutesEditor({
             </p>
           </div>
           <fieldset
-            disabled={!canDraft || form.status !== "Brouillon"}
+            disabled={busy || !canDraft || current.status !== "DRAFT"}
             className="space-y-7 disabled:opacity-70"
           >
             <div className="space-y-3">
               <Label>{t("Feuille de présence liée à la réunion")}</Label>
               <div className="divide-y rounded-xl border px-4">
-                {(
-                  (form.status === "Brouillon"
-                    ? meeting
-                    : form.officialSnapshot?.meeting
-                  )?.participantIds ?? []
-                ).map((id) => {
-                  const member = (
-                    form.status === "Brouillon"
-                      ? members
-                      : (form.officialSnapshot?.members ?? [])
-                  ).find((item) => item.id === id)
-                  const presence = recordedPresence?.[id]
+                {(content?.meeting.participantIds ?? []).map((id) => {
+                  const member = content?.members.find((item) => item.id === id)
+                  const presence = content?.meeting.attendance?.[id]
                   return (
                     <div
                       key={id}
@@ -242,7 +200,7 @@ export function MinutesEditor({
                         {member?.name ?? t("Inconnu")}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {member?.role ?? t("Membre")}
+                        {t(member?.role ?? "Membre")}
                       </span>
                       <Badge
                         className="ml-auto"
@@ -272,7 +230,8 @@ export function MinutesEditor({
                 id="minutes-summary"
                 rows={7}
                 value={form.summary}
-                onChange={(event) => update("summary", event.target.value)}
+                onChange={(event) => setSummary(event.target.value)}
+                maxLength={20_000}
                 placeholder={t("Résumez les échanges et les conclusions…")}
               />
             </div>
@@ -282,7 +241,8 @@ export function MinutesEditor({
                 id="minutes-actions"
                 rows={4}
                 value={form.nextSteps}
-                onChange={(event) => update("nextSteps", event.target.value)}
+                onChange={(event) => setNextSteps(event.target.value)}
+                maxLength={10_000}
                 placeholder={t("Actions, responsables ou échéances évoquées…")}
               />
             </div>
@@ -301,6 +261,13 @@ export function MinutesEditor({
               </div>
             </div>
           </fieldset>
+          {current.status === "DRAFT" && current.correctionNote && (
+            <p className="whitespace-pre-wrap rounded-lg border px-4 py-3 text-sm">
+              <strong>{t("Note de correction")}</strong><br />
+              {current.correctionNote}
+            </p>
+          )}
+          {error && <ApiFeedback error={error.cause} />}
           {feedback && (
             <p
               role="status"
@@ -324,7 +291,7 @@ export function MinutesEditor({
               {t("Mis à jour automatiquement pendant la saisie.")}
             </p>
           </div>
-          <MinutesPreview minutes={form} />
+          <MinutesPreview minutes={form} content={content} />
         </section>
       </div>
     </div>

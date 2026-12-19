@@ -92,8 +92,7 @@ const targetPaths = {
   DECISION: "/actions?decision",
   BALLOT: "/votes?ballot",
   ACTION: "/actions?action",
-  // Le workflow PV du frontend utilise encore des identifiants locaux.
-  MINUTES: null,
+  MINUTES: "/documents?minutes",
 } satisfies Record<NotificationTarget["type"], string | null>
 
 export function notificationHref(
