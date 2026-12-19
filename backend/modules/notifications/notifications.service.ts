@@ -61,7 +61,11 @@ function project(tx: Tx, actor: Actor) {
   }
 }
 
-function toListItem({ detail: _detail, context: _context, ...item }: NotificationDetailDto): NotificationDto {
+function toListItem({
+  detail: _detail,
+  context: _context,
+  ...item
+}: NotificationDetailDto): NotificationDto {
   return item
 }
 
@@ -161,11 +165,20 @@ export async function readCurrentNotificationSummary(tx: Tx, actor: Actor) {
     repository.countCurrentUnread(tx, actor.accountId),
     repository.findCurrentNotifications(tx, actor.accountId, RECENT_LIMIT),
   ])
-  return { unreadCount, recent: await Promise.all(rows.map(project(tx, actor))) }
+  return {
+    unreadCount,
+    recent: await Promise.all(rows.map(project(tx, actor))),
+  }
 }
 
-async function summarize(tx: Tx, actor: Actor): Promise<NotificationSummaryDto> {
-  const { unreadCount, recent } = await readCurrentNotificationSummary(tx, actor)
+async function summarize(
+  tx: Tx,
+  actor: Actor
+): Promise<NotificationSummaryDto> {
+  const { unreadCount, recent } = await readCurrentNotificationSummary(
+    tx,
+    actor
+  )
   return { unreadCount, recent: recent.map(toListItem) }
 }
 

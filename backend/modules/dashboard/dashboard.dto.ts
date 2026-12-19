@@ -27,8 +27,18 @@ export type DashboardActionDeadlineDto = {
 
 export type DashboardNotificationItemDto = Pick<
   NotificationDetailDto,
-  | "id" | "kind" | "category" | "priority" | "title" | "preview" | "context"
-  | "createdAt" | "readAt" | "titleKey" | "messageKey" | "templateValues"
+  | "id"
+  | "kind"
+  | "category"
+  | "priority"
+  | "title"
+  | "preview"
+  | "context"
+  | "createdAt"
+  | "readAt"
+  | "titleKey"
+  | "messageKey"
+  | "templateValues"
 >
 
 export type DashboardOverviewDto = {

@@ -8,7 +8,11 @@ import {
 import { createMinutes } from "@backend/modules/minutes/minutes.service"
 
 export const POST = protectedHandler(
-  { capability: "minutes.draft", body: createMinutesSchema, maxBodyBytes: minutesTextBodyLimit },
+  {
+    capability: "minutes.draft",
+    body: createMinutesSchema,
+    maxBodyBytes: minutesTextBodyLimit,
+  },
   async ({ params, actor, body }) => {
     const meetingId = meetingIdForMinutesSchema.parse(params.id)
     const data = await createMinutes(actor, meetingId, body)

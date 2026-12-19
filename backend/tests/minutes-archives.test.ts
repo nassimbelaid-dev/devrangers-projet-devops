@@ -309,7 +309,11 @@ describe("procès-verbaux : droits, création, édition et unicité", () => {
     assert.equal(pv.officialSnapshot, null)
     assert.equal(pv.draftPreview.meeting.status, "IN_PROGRESS")
     assert.deepEqual(
-      new Set(pv.draftPreview.participants.map(({ memberId }: { memberId: string }) => memberId)),
+      new Set(
+        pv.draftPreview.participants.map(
+          ({ memberId }: { memberId: string }) => memberId
+        )
+      ),
       new Set([accSec.member_id, accPres.member_id])
     )
 
@@ -727,32 +731,51 @@ describe("soumission, retour, resoumission, signature et concurrence", () => {
     assert.equal(signedPv.draftPreview, null)
     assert.deepEqual(signedPv.officialSnapshot, submitted.officialSnapshot)
     assert.equal(signedPv.officialSnapshot.meeting.status, "CLOSED")
-    assert.equal(signedPv.officialSnapshot.agenda[0].title, "Point officiel pour PV")
+    assert.equal(
+      signedPv.officialSnapshot.agenda[0].title,
+      "Point officiel pour PV"
+    )
 
-    await sql("UPDATE meetings SET title = 'Titre source remplace' WHERE id = $1", [meetingId])
-    const relisted = await b.listMinutesRoute(request(
-      `${MINUTES}?meetingId=${meetingId}&q=Point+officiel`,
-      { cookie: secretary }
-    ))
+    await sql(
+      "UPDATE meetings SET title = 'Titre source remplace' WHERE id = $1",
+      [meetingId]
+    )
+    const relisted = await b.listMinutesRoute(
+      request(`${MINUTES}?meetingId=${meetingId}&q=Point+officiel`, {
+        cookie: secretary,
+      })
+    )
     assert.equal(relisted.status, 200)
     const found = await relisted.json()
     assert.equal(found.page.total, 1)
-    assert.equal(found.data[0].meeting.title, signedPv.officialSnapshot.meeting.title)
-    const liveTitle = await b.listMinutesRoute(request(
-      `${MINUTES}?meetingId=${meetingId}&q=Titre+source+remplace`,
-      { cookie: secretary }
-    ))
+    assert.equal(
+      found.data[0].meeting.title,
+      signedPv.officialSnapshot.meeting.title
+    )
+    const liveTitle = await b.listMinutesRoute(
+      request(`${MINUTES}?meetingId=${meetingId}&q=Titre+source+remplace`, {
+        cookie: secretary,
+      })
+    )
     assert.equal((await liveTitle.json()).page.total, 0)
 
-    assert.equal((await b.updateMinutesRoute(
-      request(`${MINUTES}/${pv.id}`, {
-        ...jsonReq("PATCH", { summary: "Modification interdite" }),
-        cookie: secretary,
-      }),
-      routeParams(pv.id)
-    )).status, 409)
+    assert.equal(
+      (
+        await b.updateMinutesRoute(
+          request(`${MINUTES}/${pv.id}`, {
+            ...jsonReq("PATCH", { summary: "Modification interdite" }),
+            cookie: secretary,
+          }),
+          routeParams(pv.id)
+        )
+      ).status,
+      409
+    )
     await assert.rejects(
-      sql("UPDATE meeting_minutes SET summary = 'Modification interdite' WHERE id = $1", [pv.id]),
+      sql(
+        "UPDATE meeting_minutes SET summary = 'Modification interdite' WHERE id = $1",
+        [pv.id]
+      ),
       { code: "23514" }
     )
 
@@ -1189,10 +1212,18 @@ describe("archivage (PV, décisions, documents) et recherche unifiée", () => {
        VALUES (gen_random_uuid(), 'DOC-PV-PRIVATE', 'Note de présidence confidentielle', 'REPORT', 'APPROVED', 'PRESIDENCY')
        RETURNING id`
     )
-    assert.equal((await b.archiveDocumentRoute(
-      request(`${DOCUMENTS}/${privateDocument.id}/archive`, { method: "POST", cookie: archivist }),
-      routeParams(privateDocument.id)
-    )).status, 200)
+    assert.equal(
+      (
+        await b.archiveDocumentRoute(
+          request(`${DOCUMENTS}/${privateDocument.id}/archive`, {
+            method: "POST",
+            cookie: archivist,
+          }),
+          routeParams(privateDocument.id)
+        )
+      ).status,
+      200
+    )
     const member = await signInAs("membre@comite.test")
     const privateSearch = await b.listArchivesRoute(
       request(`${ARCHIVES}?q=DOC-PV-PRIVATE`, { cookie: member })

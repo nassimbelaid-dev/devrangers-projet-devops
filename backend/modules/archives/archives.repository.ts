@@ -3,9 +3,12 @@ import type { DbClient } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
 import type { ArchiveEntryDto, ArchiveEntryType } from "./archives.dto"
 
-import { buildVisibilityWhere } from "../meetings/meetings.repository"
 import { buildDocumentVisibilityWhere } from "../documents/documents.access"
-import { buildMinutesVisibilityWhere, readMinutesMeetingTitle } from "../minutes/minutes.repository"
+import { buildVisibilityWhere } from "../meetings/meetings.repository"
+import {
+  buildMinutesVisibilityWhere,
+  readMinutesMeetingTitle,
+} from "../minutes/minutes.repository"
 
 /**
  * Normalisation casse, accents et ponctuation pour la recherche d'archives.
@@ -78,7 +81,9 @@ export async function findVisibleArchives(
         archivedByName: d.archivedByName,
         meetingTitle: d.meeting.title,
         archivedAtMs: d.archivedAt.getTime(),
-        searchableText: normalizeArchiveText(`${d.reference} ${d.title} ${d.description} ${d.meeting.title}`),
+        searchableText: normalizeArchiveText(
+          `${d.reference} ${d.title} ${d.description} ${d.meeting.title}`
+        ),
       })
     }
   }
@@ -164,7 +169,9 @@ export async function findVisibleArchives(
         archivedByName: doc.archivedByName,
         meetingTitle: doc.meeting?.title ?? null,
         archivedAtMs: doc.archivedAt.getTime(),
-        searchableText: normalizeArchiveText(`${doc.reference} ${doc.title} ${doc.description} ${doc.meeting?.title ?? ""}`),
+        searchableText: normalizeArchiveText(
+          `${doc.reference} ${doc.title} ${doc.description} ${doc.meeting?.title ?? ""}`
+        ),
       })
     }
   }

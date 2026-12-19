@@ -17,7 +17,11 @@ export const GET = protectedHandler({}, async ({ params, actor }) => {
 })
 
 export const PATCH = protectedHandler(
-  { capability: "minutes.draft", body: updateMinutesSchema, maxBodyBytes: minutesTextBodyLimit },
+  {
+    capability: "minutes.draft",
+    body: updateMinutesSchema,
+    maxBodyBytes: minutesTextBodyLimit,
+  },
   async ({ params, actor, body }) => {
     const id = minutesIdSchema.parse(params.id)
     const data = await updateMinutes(actor, id, body)

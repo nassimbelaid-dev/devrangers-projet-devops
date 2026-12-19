@@ -38,8 +38,8 @@ import {
   updateAction,
   updateActionStatus,
 } from "@/lib/api/actions"
-import { getDecision, listDecisions } from "@/lib/api/decisions"
 import { archiveDecision } from "@/lib/api/archives"
+import { getDecision, listDecisions } from "@/lib/api/decisions"
 import { listMeetings } from "@/lib/api/meetings"
 import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
@@ -1134,13 +1134,21 @@ function DecisionWithActionsDetails({
   const [archiveError, setArchiveError] = useState<{ cause: unknown }>()
   const [archiving, setArchiving] = useState(false)
   const pendingArchive = useRef(false)
-  const eligibleArchive = canArchive && decision && !decision.archivedAt &&
+  const eligibleArchive =
+    canArchive &&
+    decision &&
+    !decision.archivedAt &&
     decision.status !== "PENDING" &&
-    (decision.meetingStatus === "CLOSED" || decision.meetingStatus === "MINUTES_SIGNED")
+    (decision.meetingStatus === "CLOSED" ||
+      decision.meetingStatus === "MINUTES_SIGNED")
 
   async function archive() {
-    if (pendingArchive.current || !eligibleArchive ||
-      !window.confirm(t("Archiver définitivement cette décision ?"))) return
+    if (
+      pendingArchive.current ||
+      !eligibleArchive ||
+      !window.confirm(t("Archiver définitivement cette décision ?"))
+    )
+      return
     pendingArchive.current = true
     setArchiving(true)
     setArchiveError(undefined)
@@ -1276,7 +1284,11 @@ function DecisionWithActionsDetails({
             {t("Fermer")}
           </Button>
           {eligibleArchive && (
-            <Button type="button" disabled={archiving} onClick={() => void archive()}>
+            <Button
+              type="button"
+              disabled={archiving}
+              onClick={() => void archive()}
+            >
               <Archive className="mr-2 size-4" /> {t("Archiver la décision")}
             </Button>
           )}

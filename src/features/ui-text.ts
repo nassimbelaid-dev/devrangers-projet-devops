@@ -2802,16 +2802,20 @@ Object.assign(translations.en, {
     "Prepare, review and sign meeting minutes.",
   "Brouillon enregistré.": "Draft saved.",
   "Confirmer la signature du PV ?": "Confirm signing the minutes?",
-  "Signature enregistrée. Le PV est maintenant verrouillé.": "Signature saved. The minutes are now locked.",
+  "Signature enregistrée. Le PV est maintenant verrouillé.":
+    "Signature saved. The minutes are now locked.",
   "Signature du président": "Chair's signature",
   "Note de correction": "Correction note",
   "Note de correction obligatoire": "Correction note required",
-  "Saisissez une note de correction de 1 à 5 000 caractères.": "Enter a correction note of 1 to 5,000 characters.",
+  "Saisissez une note de correction de 1 à 5 000 caractères.":
+    "Enter a correction note of 1 to 5,000 characters.",
   "Archiver le document": "Archive document",
   "Le document a été archivé.": "The document was archived.",
   "Archiver la décision": "Archive decision",
-  "Archiver définitivement cette décision ?": "Permanently archive this decision?",
-  "Les décisions éligibles peuvent être archivées depuis leur détail.": "Eligible decisions can be archived from their details.",
+  "Archiver définitivement cette décision ?":
+    "Permanently archive this decision?",
+  "Les décisions éligibles peuvent être archivées depuis leur détail.":
+    "Eligible decisions can be archived from their details.",
 })
 
 Object.assign(translations.ar, {
@@ -2819,16 +2823,20 @@ Object.assign(translations.ar, {
     "إعداد محاضر الاجتماعات ومراجعتها وتوقيعها.",
   "Brouillon enregistré.": "تم حفظ المسودة.",
   "Confirmer la signature du PV ?": "هل تريد تأكيد توقيع المحضر؟",
-  "Signature enregistrée. Le PV est maintenant verrouillé.": "تم تسجيل التوقيع وقفل المحضر.",
+  "Signature enregistrée. Le PV est maintenant verrouillé.":
+    "تم تسجيل التوقيع وقفل المحضر.",
   "Signature du président": "توقيع الرئيس",
   "Note de correction": "ملاحظة التصحيح",
   "Note de correction obligatoire": "ملاحظة التصحيح مطلوبة",
-  "Saisissez une note de correction de 1 à 5 000 caractères.": "أدخل ملاحظة تصحيح من حرف واحد إلى 5000 حرف.",
+  "Saisissez une note de correction de 1 à 5 000 caractères.":
+    "أدخل ملاحظة تصحيح من حرف واحد إلى 5000 حرف.",
   "Archiver le document": "أرشفة المستند",
   "Le document a été archivé.": "تمت أرشفة المستند.",
   "Archiver la décision": "أرشفة القرار",
-  "Archiver définitivement cette décision ?": "هل تريد أرشفة هذا القرار نهائيًا؟",
-  "Les décisions éligibles peuvent être archivées depuis leur détail.": "يمكن أرشفة القرارات المؤهلة من صفحة تفاصيلها.",
+  "Archiver définitivement cette décision ?":
+    "هل تريد أرشفة هذا القرار نهائيًا؟",
+  "Les décisions éligibles peuvent être archivées depuis leur détail.":
+    "يمكن أرشفة القرارات المؤهلة من صفحة تفاصيلها.",
 })
 
 export function hasUiText(key: string) {

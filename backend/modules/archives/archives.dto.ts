@@ -1,4 +1,5 @@
 import { z } from "zod"
+
 import type { DocumentType } from "@/generated/prisma/client"
 
 const uuidSchema = z.string().uuid("Identifiant UUID invalide")

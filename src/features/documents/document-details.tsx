@@ -2,18 +2,25 @@
 
 import { useCallback, useRef, useState } from "react"
 import { useUiText } from "@/features/ui-text"
-import { Archive, Download, FileClock, FileText, Pencil, Plus } from "lucide-react"
+import {
+  Archive,
+  Download,
+  FileClock,
+  FileText,
+  Pencil,
+  Plus,
+} from "lucide-react"
 
 import type { DocumentDetailsDto } from "@/lib/api/documents"
 import type { MeetingSummaryDto } from "@/lib/api/meetings"
 
+import { archiveDocument } from "@/lib/api/archives"
 import {
   addDocumentVersion,
   approveDocument,
   getDocument,
 } from "@/lib/api/documents"
 import { downloadStoredFile } from "@/lib/api/files"
-import { archiveDocument } from "@/lib/api/archives"
 
 import { useApiQuery } from "@/hooks/use-api-query"
 import { Badge } from "@/components/ui/badge"
@@ -70,8 +77,13 @@ export function DocumentDetails({
   )
   const query = useApiQuery(load)
   const item = query.status === "ready" ? query.data : null
-  const eligibleArchive = canArchive && item?.status === "APPROVED" &&
-    (!item.meetingId || meetings.some(({ id, status }) => id === item.meetingId && status !== "IN_PROGRESS"))
+  const eligibleArchive =
+    canArchive &&
+    item?.status === "APPROVED" &&
+    (!item.meetingId ||
+      meetings.some(
+        ({ id, status }) => id === item.meetingId && status !== "IN_PROGRESS"
+      ))
 
   async function run(operation: () => Promise<unknown>, saved?: () => void) {
     if (pending.current) return
@@ -305,55 +317,63 @@ export function DocumentDetails({
                 )}
               </section>
               {error && <ApiFeedback error={error.cause} />}
-              {(canApprove || canEdit || eligibleArchive) && item.status !== "ARCHIVED" && (
-                <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
-                  {canApprove && item.status === "DRAFT" && (
-                    <Button
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(
-                          () => approveDocument(id),
-                          () => {
-                            query.retry()
-                            onChanged("Le document a été validé.")
-                          }
-                        )
-                      }
-                    >
-                      {t("Valider le document")}
-                    </Button>
-                  )}
-                  {canEdit && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => onEdit(item)}
-                    >
-                      <Pencil className="mr-2 size-4" />
-                      {t("Modifier les informations")}
-                    </Button>
-                  )}
-                  {eligibleArchive && (
-                    <Button
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(t("Archiver définitivement ce document ?"))) {
-                          void run(() => archiveDocument(id), () => {
-                            query.retry()
-                            onChanged("Le document a été archivé.")
-                          })
+              {(canApprove || canEdit || eligibleArchive) &&
+                item.status !== "ARCHIVED" && (
+                  <div className="flex flex-wrap justify-between gap-3 border-t pt-5">
+                    {canApprove && item.status === "DRAFT" && (
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            () => approveDocument(id),
+                            () => {
+                              query.retry()
+                              onChanged("Le document a été validé.")
+                            }
+                          )
                         }
-                      }}
-                    >
-                      <Archive className="mr-2 size-4" />
-                      {t("Archiver le document")}
-                    </Button>
-                  )}
-                </div>
-              )}
+                      >
+                        {t("Valider le document")}
+                      </Button>
+                    )}
+                    {canEdit && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => onEdit(item)}
+                      >
+                        <Pencil className="mr-2 size-4" />
+                        {t("Modifier les informations")}
+                      </Button>
+                    )}
+                    {eligibleArchive && (
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              t("Archiver définitivement ce document ?")
+                            )
+                          ) {
+                            void run(
+                              () => archiveDocument(id),
+                              () => {
+                                query.retry()
+                                onChanged("Le document a été archivé.")
+                              }
+                            )
+                          }
+                        }}
+                      >
+                        <Archive className="mr-2 size-4" />
+                        {t("Archiver le document")}
+                      </Button>
+                    )}
+                  </div>
+                )}
             </div>
           </>
         )}

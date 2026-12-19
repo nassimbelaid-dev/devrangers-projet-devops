@@ -6,18 +6,23 @@ import { Archive, CheckCircle2, Download, RotateCcw, Save } from "lucide-react"
 
 import type { MinutesDetailDto } from "@/lib/api/minutes"
 
+import {
+  archiveMinutes,
+  returnMinutes,
+  signMinutes,
+  submitMinutes,
+  updateMinutes,
+} from "@/lib/api/minutes"
 import { hasPermission } from "@/lib/auth/permissions"
 import { useAuth } from "@/lib/auth/session"
-import { archiveMinutes, returnMinutes, signMinutes, submitMinutes, updateMinutes } from "@/lib/api/minutes"
-
-import { ApiFeedback } from "@/components/auth/api-feedback"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { MinutesPreview } from "./minutes-preview"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 import { projectMinutes } from "./minutes-content"
+import { MinutesPreview } from "./minutes-preview"
 import { printMinutes } from "./utils"
 
 interface Props {
@@ -29,7 +34,10 @@ export function MinutesEditor({ minutes, onChanged }: Props) {
   const t = useUiText()
   const { user } = useAuth()
   const [current, setCurrent] = useState(minutes)
-  const { minutes: projected, content } = useMemo(() => projectMinutes(current), [current])
+  const { minutes: projected, content } = useMemo(
+    () => projectMinutes(current),
+    [current]
+  )
   const [summary, setSummary] = useState(minutes.summary)
   const [nextSteps, setNextSteps] = useState(minutes.nextSteps)
   const [feedback, setFeedback] = useState("")
@@ -77,7 +85,11 @@ export function MinutesEditor({ minutes, onChanged }: Props) {
 
   function validate() {
     if (!summary.trim() || !form.presentMemberIds.length) {
-      setFeedback(t("Ajoutez au moins un membre présent et un compte rendu avant de soumettre le PV."))
+      setFeedback(
+        t(
+          "Ajoutez au moins un membre présent et un compte rendu avant de soumettre le PV."
+        )
+      )
       return
     }
     void run(async () => {
@@ -92,17 +104,25 @@ export function MinutesEditor({ minutes, onChanged }: Props) {
 
   function sign() {
     if (!window.confirm(t("Confirmer la signature du PV ?"))) return
-    void run(() => signMinutes(current.id, current.version), "Signature enregistrée. Le PV est maintenant verrouillé.")
+    void run(
+      () => signMinutes(current.id, current.version),
+      "Signature enregistrée. Le PV est maintenant verrouillé."
+    )
   }
 
   function returnForCorrection() {
     const note = window.prompt(t("Note de correction obligatoire"))?.trim()
     if (note === undefined) return
     if (!note || note.length > 5000) {
-      setFeedback(t("Saisissez une note de correction de 1 à 5 000 caractères."))
+      setFeedback(
+        t("Saisissez une note de correction de 1 à 5 000 caractères.")
+      )
       return
     }
-    void run(() => returnMinutes(current.id, note), "Le PV a été retourné au secrétaire pour correction.")
+    void run(
+      () => returnMinutes(current.id, note),
+      "Le PV a été retourné au secrétaire pour correction."
+    )
   }
 
   function archive() {
@@ -138,11 +158,20 @@ export function MinutesEditor({ minutes, onChanged }: Props) {
           </Button>
           {canDraft && form.status === "Brouillon" && (
             <>
-              <Button size="sm" variant="outline" disabled={busy || !changed} onClick={save}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !changed}
+                onClick={save}
+              >
                 <Save className="mr-2 size-4" />
                 {t("Enregistrer")}
               </Button>
-              <Button size="sm" disabled={busy || current.meeting.status !== "CLOSED"} onClick={validate}>
+              <Button
+                size="sm"
+                disabled={busy || current.meeting.status !== "CLOSED"}
+                onClick={validate}
+              >
                 <CheckCircle2 className="mr-2 size-4" />
                 {t("Soumettre au président")}
               </Button>
@@ -150,7 +179,12 @@ export function MinutesEditor({ minutes, onChanged }: Props) {
           )}
           {canSign && form.status === "À signer" && (
             <>
-              <Button size="sm" variant="outline" disabled={busy} onClick={returnForCorrection}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={returnForCorrection}
+              >
                 <RotateCcw className="mr-2 size-4" />
                 {t("Demander une correction")}
               </Button>
@@ -263,7 +297,8 @@ export function MinutesEditor({ minutes, onChanged }: Props) {
           </fieldset>
           {current.status === "DRAFT" && current.correctionNote && (
             <p className="whitespace-pre-wrap rounded-lg border px-4 py-3 text-sm">
-              <strong>{t("Note de correction")}</strong><br />
+              <strong>{t("Note de correction")}</strong>
+              <br />
               {current.correctionNote}
             </p>
           )}

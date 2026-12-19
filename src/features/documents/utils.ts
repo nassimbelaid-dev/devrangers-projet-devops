@@ -10,8 +10,8 @@ import type { ActionRecord, DecisionRecord } from "@/features/decisions/types"
 import type { Meeting } from "@/features/meetings/types"
 import type { CommitteeMemberRecord } from "@/features/members/types"
 import type { BallotSession } from "@/features/votes/types"
-import type { MeetingMinutes, MinutesSnapshot } from "./types"
 import type { MinutesContent } from "./minutes-content"
+import type { MeetingMinutes, MinutesSnapshot } from "./types"
 
 export function formatDate(date: string) {
   if (!date) return "—"
@@ -30,7 +30,10 @@ export function meetingLabel(
   return meetings.find((meeting) => meeting.id === id)?.title ?? "Sans réunion"
 }
 
-export function memberName(id: string, members: readonly { id: string; name: string }[] = committeeMembers) {
+export function memberName(
+  id: string,
+  members: readonly { id: string; name: string }[] = committeeMembers
+) {
   return members.find((member) => member.id === id)?.name ?? "Membre inconnu"
 }
 

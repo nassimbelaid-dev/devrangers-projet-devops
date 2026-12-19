@@ -99,10 +99,10 @@ export async function archiveDecision(actor: Actor, decisionId: string) {
     })
 
     await record(tx, {
-        actorAccountId: freshActor.accountId,
-        operation: "DECISION_ARCHIVED",
-        entityType: "DECISION",
-        entityId: decisionId,
+      actorAccountId: freshActor.accountId,
+      operation: "DECISION_ARCHIVED",
+      entityType: "DECISION",
+      entityId: decisionId,
     })
 
     return {
@@ -120,7 +120,9 @@ export async function archiveDocument(actor: Actor, documentId: string) {
     requireCapability(freshActor, "archives.archive")
 
     const document = await tx.document.findFirst({
-      where: { AND: [{ id: documentId }, buildDocumentVisibilityWhere(freshActor)] },
+      where: {
+        AND: [{ id: documentId }, buildDocumentVisibilityWhere(freshActor)],
+      },
       select: {
         id: true,
         reference: true,
@@ -164,10 +166,10 @@ export async function archiveDocument(actor: Actor, documentId: string) {
     })
 
     await record(tx, {
-        actorAccountId: freshActor.accountId,
-        operation: "DOCUMENT_ARCHIVED",
-        entityType: "DOCUMENT",
-        entityId: documentId,
+      actorAccountId: freshActor.accountId,
+      operation: "DOCUMENT_ARCHIVED",
+      entityType: "DOCUMENT",
+      entityId: documentId,
     })
 
     return {

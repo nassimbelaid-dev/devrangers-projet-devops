@@ -4,18 +4,17 @@ import type {
   Prisma,
 } from "@/generated/prisma/client"
 import type { DbClient, Tx } from "../../db/transaction"
-import type { Actor } from "../auth/auth.dto"
 import type { AuditOperation } from "../audit/audit.catalog"
+import type { Actor } from "../auth/auth.dto"
 import type { MinutesDetailDto, MinutesSummaryDto } from "./minutes.dto"
 
 import { record } from "../audit/audit.service"
-import { emit } from "../notifications/notifications.emission"
-
 import {
   buildVisibilityWhere,
   toCivilDate,
   toLocalTime,
 } from "../meetings/meetings.repository"
+import { emit } from "../notifications/notifications.emission"
 
 export const MINUTES_SNAPSHOT_VERSION = 1
 
@@ -83,10 +82,14 @@ function toIsoOrNull(val: Date | null): string | null {
   return val ? val.toISOString() : null
 }
 
-export function readMinutesMeetingTitle(snapshot: Prisma.JsonValue): string | null {
-  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return null
+export function readMinutesMeetingTitle(
+  snapshot: Prisma.JsonValue
+): string | null {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot))
+    return null
   const meeting = snapshot.meeting
-  if (!meeting || typeof meeting !== "object" || Array.isArray(meeting)) return null
+  if (!meeting || typeof meeting !== "object" || Array.isArray(meeting))
+    return null
   return typeof meeting.title === "string" ? meeting.title : null
 }
 
@@ -112,9 +115,10 @@ function toSummaryDto(row: MinutesRow): MinutesSummaryDto {
     snapshotVersion: row.snapshotVersion,
     meeting: {
       id: row.meeting.id,
-      title: row.status === "DRAFT"
-        ? row.meeting.title
-        : readMinutesMeetingTitle(row.officialSnapshot) ?? row.reference,
+      title:
+        row.status === "DRAFT"
+          ? row.meeting.title
+          : (readMinutesMeetingTitle(row.officialSnapshot) ?? row.reference),
       meetingDate: toCivilDate(row.meeting.meetingDate),
       startTime: toLocalTime(row.meeting.startTime),
       endTime: toLocalTime(row.meeting.endTime),
@@ -352,13 +356,25 @@ export async function findVisibleMinutesList(
     })
     const matches = []
     for (const row of rows) {
-      const snapshot = row.status === "DRAFT"
-        ? await buildOfficialMinutesSnapshot(db, row.meetingId)
-        : row.officialSnapshot
-      if ([
-        row.reference, row.summary, row.nextSteps, row.secretaryName,
-        row.presidentName, row.signedByName, JSON.stringify(snapshot),
-      ].join(" ").toLowerCase().includes(query)) matches.push(row)
+      const snapshot =
+        row.status === "DRAFT"
+          ? await buildOfficialMinutesSnapshot(db, row.meetingId)
+          : row.officialSnapshot
+      if (
+        [
+          row.reference,
+          row.summary,
+          row.nextSteps,
+          row.secretaryName,
+          row.presidentName,
+          row.signedByName,
+          JSON.stringify(snapshot),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(query)
+      )
+        matches.push(row)
     }
     const offset = (params.page - 1) * params.pageSize
     return {
@@ -458,7 +474,8 @@ export async function insertMinutesNotifications(
   })
   if (recipients.length === 0) return
 
-  await emit(tx,
+  await emit(
+    tx,
     recipients.map((r) => ({
       recipientAccountId: r.id,
       senderAccountId: params.senderAccountId,

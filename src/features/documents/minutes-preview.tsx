@@ -3,12 +3,15 @@
 import { useUiText } from "@/features/ui-text"
 import { outcomeLabel } from "@/features/votes/utils"
 
-import type { MeetingMinutes } from "./types"
 import type { MinutesContent } from "./minutes-content"
+import type { MeetingMinutes } from "./types"
 
 import { formatDate } from "./utils"
 
-export function MinutesPreview({ minutes: pv, content }: {
+export function MinutesPreview({
+  minutes: pv,
+  content,
+}: {
   minutes: MeetingMinutes
   content?: MinutesContent
 }) {
@@ -215,7 +218,9 @@ export function MinutesPreview({ minutes: pv, content }: {
         <p className="border-t pt-4 text-xs text-muted-foreground">
           {t("Soumis par {name} le {date}", {
             name: pv.secretary,
-            date: new Date(pv.submittedAt).toLocaleString(undefined, { timeZone: "Africa/Algiers" }),
+            date: new Date(pv.submittedAt).toLocaleString(undefined, {
+              timeZone: "Africa/Algiers",
+            }),
           })}
         </p>
       )}
@@ -224,14 +229,20 @@ export function MinutesPreview({ minutes: pv, content }: {
           <p className="font-medium">{t("Signature du président")}</p>
           <p className="mt-1 text-muted-foreground">
             {pv.signedBy} ·{" "}
-            {pv.signedAt ? (pv.signedAt.length === 10
-              ? formatDate(pv.signedAt)
-              : new Date(pv.signedAt).toLocaleString(undefined, { timeZone: "Africa/Algiers" })) : "—"}
+            {pv.signedAt
+              ? pv.signedAt.length === 10
+                ? formatDate(pv.signedAt)
+                : new Date(pv.signedAt).toLocaleString(undefined, {
+                    timeZone: "Africa/Algiers",
+                  })
+              : "—"}
           </p>
           {pv.archivedAt && (
             <p className="mt-1 text-xs text-muted-foreground">
               {t("Archivé le {date}", {
-                date: new Date(pv.archivedAt).toLocaleString(undefined, { timeZone: "Africa/Algiers" }),
+                date: new Date(pv.archivedAt).toLocaleString(undefined, {
+                  timeZone: "Africa/Algiers",
+                }),
               })}{" "}
               · {pv.archivedBy}
             </p>

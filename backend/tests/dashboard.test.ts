@@ -528,9 +528,21 @@ describe("notifications : compteur non lu, lecture, archivage et retrait", () =>
     const { data: bell } = await summary.json()
     assert.equal(data.notifications.unreadCount, bell.unreadCount)
     assert.deepEqual(
-      data.notifications.recent.map(({ id, title, preview }) => ({ id, title, preview })),
-      bell.recent.map(({ id, title, preview }: { id: string; title: string; preview: string }) =>
-        ({ id, title, preview })
+      data.notifications.recent.map(({ id, title, preview }) => ({
+        id,
+        title,
+        preview,
+      })),
+      bell.recent.map(
+        ({
+          id,
+          title,
+          preview,
+        }: {
+          id: string
+          title: string
+          preview: string
+        }) => ({ id, title, preview })
       )
     )
     for (const notice of data.notifications.recent) {

@@ -338,7 +338,9 @@ function ActionBreakdown({
             ))}
           </div>
         </>
-      ) : feedback}
+      ) : (
+        feedback
+      )}
     </Panel>
   )
 }
@@ -409,7 +411,9 @@ function PriorityActions({
             </Link>
           ))}
         </div>
-      ) : feedback}
+      ) : (
+        feedback
+      )}
     </Panel>
   )
 }
@@ -521,43 +525,43 @@ function RecentActivity({
       )}
       <div className="divide-y divide-border/70">
         {notices?.slice(0, 3).map((notification) => {
-            const kindColor =
-              notification.category === "MEETINGS"
-                ? "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
-                : notification.category === "DECISIONS"
-                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                  : "bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"
-            const Icon =
-              notification.category === "MEETINGS"
-                ? CalendarDays
-                : notification.category === "DECISIONS"
-                  ? CheckCircle2
-                  : Bell
-            return (
-              <Link
-                key={notification.id}
-                href={`/${lang}/notifications`}
-                className="group flex items-start gap-3 py-4 first:pt-0 last:pb-0"
+          const kindColor =
+            notification.category === "MEETINGS"
+              ? "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+              : notification.category === "DECISIONS"
+                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                : "bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"
+          const Icon =
+            notification.category === "MEETINGS"
+              ? CalendarDays
+              : notification.category === "DECISIONS"
+                ? CheckCircle2
+                : Bell
+          return (
+            <Link
+              key={notification.id}
+              href={`/${lang}/notifications`}
+              className="group flex items-start gap-3 py-4 first:pt-0 last:pb-0"
+            >
+              <div
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${kindColor}`}
               >
-                <div
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${kindColor}`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
-                    {notificationTitle(notification, t)}
-                  </p>
-                  <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
-                    {notificationMessage(notification, t)}
-                  </p>
-                </div>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
-                  {frenchDate(notification.createdAt)}
-                </span>
-              </Link>
-            )
-          })}
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="line-clamp-1 text-sm font-medium text-foreground group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
+                  {notificationTitle(notification, t)}
+                </p>
+                <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
+                  {notificationMessage(notification, t)}
+                </p>
+              </div>
+              <span className="shrink-0 text-[11px] text-muted-foreground">
+                {frenchDate(notification.createdAt)}
+              </span>
+            </Link>
+          )
+        })}
       </div>
     </Panel>
   )
@@ -644,9 +648,10 @@ export function DashboardOverview({ lang }: DashboardProps) {
   const { revision } = useNotifications()
   const overview = useApiQuery(getDashboardOverview, revision, true)
   const data = overview.status === "ready" ? overview.data : undefined
-  const loading = overview.status === "loading" ? (
-    <p role="status">{t("Chargement…")}</p>
-  ) : null
+  const loading =
+    overview.status === "loading" ? (
+      <p role="status">{t("Chargement…")}</p>
+    ) : null
 
   const stats: {
     title: string
@@ -666,7 +671,9 @@ export function DashboardOverview({ lang }: DashboardProps) {
     },
     {
       title: t("Actions à suivre"),
-      value: data ? data.actions.byStatus.TODO + data.actions.byStatus.IN_PROGRESS : "—",
+      value: data
+        ? data.actions.byStatus.TODO + data.actions.byStatus.IN_PROGRESS
+        : "—",
       description: t("À faire ou en cours"),
       icon: ListChecks,
       tone: "amber",
@@ -675,10 +682,9 @@ export function DashboardOverview({ lang }: DashboardProps) {
     {
       title: t("Décisions adoptées"),
       value: data?.decisions.byStatus.ADOPTED ?? "—",
-      description:
-        data
-          ? t("Parmi {count} décisions", { count: data.decisions.total })
-          : t("Décisions du comité"),
+      description: data
+        ? t("Parmi {count} décisions", { count: data.decisions.total })
+        : t("Décisions du comité"),
       icon: CheckCircle2,
       tone: "emerald",
       href: `/${lang}/actions?view=decisions`,
@@ -763,9 +769,13 @@ export function DashboardOverview({ lang }: DashboardProps) {
           <MeetingList
             lang={lang}
             meetings={data?.meetings.upcoming}
-            feedback={overview.status === "error" ? (
-              <ApiFeedback error={overview.error} retry={overview.retry} />
-            ) : loading}
+            feedback={
+              overview.status === "error" ? (
+                <ApiFeedback error={overview.error} retry={overview.retry} />
+              ) : (
+                loading
+              )
+            }
           />
         </div>
         <div className="lg:col-span-5">
@@ -809,8 +819,7 @@ export function DashboardOverview({ lang }: DashboardProps) {
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-4 text-xs text-muted-foreground">
         <span>
-          {data?.members.activeTotal ?? "—"}{" "}
-          {t("membres avec mandat en cours")}
+          {data?.members.activeTotal ?? "—"} {t("membres avec mandat en cours")}
         </span>
       </footer>
     </main>
