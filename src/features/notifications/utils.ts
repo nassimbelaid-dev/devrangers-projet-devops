@@ -51,8 +51,13 @@ type Translate = (
   values?: Record<string, string | number>
 ) => string
 
+type NotificationText = Pick<
+  NotificationDto,
+  "title" | "preview" | "titleKey" | "messageKey" | "templateValues"
+>
+
 function notificationText(
-  item: NotificationDto,
+  item: NotificationText,
   key: string | null,
   fallback: string,
   t: Translate
@@ -75,12 +80,12 @@ function notificationText(
   )
 }
 
-export function notificationTitle(item: NotificationDto, t: Translate) {
+export function notificationTitle(item: NotificationText, t: Translate) {
   return notificationText(item, item.titleKey, item.title, t)
 }
 
 export function notificationMessage(
-  item: NotificationDto & { detail?: string },
+  item: NotificationText & { detail?: string },
   t: Translate
 ) {
   return notificationText(item, item.messageKey, item.detail ?? item.preview, t)

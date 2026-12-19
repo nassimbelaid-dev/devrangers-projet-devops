@@ -61,22 +61,16 @@ function project(tx: Tx, actor: Actor) {
   }
 }
 
+function toListItem({ detail: _detail, context: _context, ...item }: NotificationDetailDto): NotificationDto {
+  return item
+}
+
 async function projectList(
   tx: Tx,
   actor: Actor,
   rows: repository.NotificationRow[]
 ): Promise<NotificationDto[]> {
-  const toDetail = project(tx, actor)
-  return Promise.all(
-    rows.map(async (row) => {
-      const {
-        detail: _detail,
-        context: _context,
-        ...item
-      } = await toDetail(row)
-      return item
-    })
-  )
+  return (await Promise.all(rows.map(project(tx, actor)))).map(toListItem)
 }
 
 async function requireNotification(tx: Tx, accountId: string, id: string) {
@@ -161,15 +155,18 @@ export function getNotification(actor: Actor, id: string) {
   )
 }
 
-async function summarize(
-  tx: Tx,
-  actor: Actor
-): Promise<NotificationSummaryDto> {
+export async function readCurrentNotificationSummary(tx: Tx, actor: Actor) {
+  requireCapability(actor, "notifications.self")
   const [unreadCount, rows] = await Promise.all([
     repository.countCurrentUnread(tx, actor.accountId),
     repository.findCurrentNotifications(tx, actor.accountId, RECENT_LIMIT),
   ])
-  return { unreadCount, recent: await projectList(tx, actor, rows) }
+  return { unreadCount, recent: await Promise.all(rows.map(project(tx, actor))) }
+}
+
+async function summarize(tx: Tx, actor: Actor): Promise<NotificationSummaryDto> {
+  const { unreadCount, recent } = await readCurrentNotificationSummary(tx, actor)
+  return { unreadCount, recent: recent.map(toListItem) }
 }
 
 export function getNotificationSummary(actor: Actor) {

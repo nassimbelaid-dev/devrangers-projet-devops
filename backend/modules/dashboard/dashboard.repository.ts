@@ -7,16 +7,17 @@ import type { DbClient } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
 import type { DashboardOverviewDto } from "./dashboard.dto"
 
+import { buildActionVisibilityWhere } from "../actions/actions.repository"
 import {
   buildVisibilityWhere,
   fromCivilDate,
   toCivilDate,
   toLocalTime,
 } from "../meetings/meetings.repository"
+import { readCurrentNotificationSummary } from "../notifications/notifications.service"
 
 const UPCOMING_MEETINGS_LIMIT = 3
 const UPCOMING_DEADLINES_LIMIT = 4
-const RECENT_NOTIFICATIONS_LIMIT = 5
 
 /**
  * Date civile courante (YYYY-MM-DD) dans le fuseau Africa/Algiers.
@@ -31,26 +32,6 @@ export function getAlgiersCivilDate(now: Date): string {
 }
 
 /**
- * Périmètre des actions :
- * - PRESIDENT et SECRETARY voient l'ensemble des actions du comité.
- * - MEMBER (et tout compte rattaché à un membre sans rôle de pilotage) voit uniquement ses actions assignées.
- * - ADMIN sans membre rattaché n'a aucun périmètre métier par défaut.
- */
-function buildActionsVisibilityWhere(
-  actor: Actor
-): Prisma.CommitteeActionWhereInput {
-  if (actor.role === "PRESIDENT" || actor.role === "SECRETARY") {
-    return {}
-  }
-
-  if (actor.member?.id) {
-    return { assigneeMemberId: actor.member.id }
-  }
-
-  return { id: { in: [] } }
-}
-
-/**
  * Agrège toutes les vues autorisées du tableau de bord à partir d'une référence temporelle unique.
  */
 export async function findDashboardOverview(
@@ -61,7 +42,7 @@ export async function findDashboardOverview(
   const todayCivil = getAlgiersCivilDate(now)
   const todayDate = fromCivilDate(todayCivil)
   const meetingVisibility = buildVisibilityWhere(actor)
-  const actionVisibility = buildActionsVisibilityWhere(actor)
+  const actionVisibility = buildActionVisibilityWhere(actor)
 
   const upcomingMeetingsWhere: Prisma.MeetingWhereInput = {
     AND: [
@@ -75,12 +56,6 @@ export async function findDashboardOverview(
     meeting: meetingVisibility,
   }
 
-  const activeNotificationsWhere: Prisma.NotificationWhereInput = {
-    recipientAccountId: actor.accountId,
-    archivedAt: null,
-    deletedAt: null,
-  }
-
   const [
     upcomingTotal,
     upcomingRows,
@@ -88,8 +63,7 @@ export async function findDashboardOverview(
     actionCounts,
     deadlineRows,
     decisionCounts,
-    unreadCount,
-    recentNotifications,
+    notifications,
   ] = await Promise.all([
     // 1. Réunions planifiées à venir (total + 3 premières)
     db.meeting.count({ where: upcomingMeetingsWhere }),
@@ -132,6 +106,7 @@ export async function findDashboardOverview(
         title: true,
         dueDate: true,
         status: true,
+        priority: true,
         assigneeMemberId: true,
         assignee: { select: { fullName: true } },
       },
@@ -146,29 +121,8 @@ export async function findDashboardOverview(
       _count: { _all: true },
     }),
 
-    // 5. Notifications non lues + extrait récent (boîte personnelle)
-    db.notification.count({
-      where: {
-        ...activeNotificationsWhere,
-        readAt: null,
-      },
-    }),
-    db.notification.findMany({
-      where: activeNotificationsWhere,
-      select: {
-        id: true,
-        kind: true,
-        category: true,
-        priority: true,
-        title: true,
-        preview: true,
-        context: true,
-        createdAt: true,
-        readAt: true,
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: RECENT_NOTIFICATIONS_LIMIT,
-    }),
+    // 5. Même boîte et même contrôle de visibilité des cibles que la cloche.
+    readCurrentNotificationSummary(db, actor),
   ])
 
   const actionsByStatus: Record<ActionStatus, number> = {
@@ -218,6 +172,7 @@ export async function findDashboardOverview(
           title: a.title,
           dueDate,
           status: a.status,
+          priority: a.priority,
           assigneeMemberId: a.assigneeMemberId,
           assigneeName: a.assignee.fullName,
           overdue: dueDate < todayCivil,
@@ -229,8 +184,8 @@ export async function findDashboardOverview(
       byStatus: decisionsByStatus,
     },
     notifications: {
-      unreadCount,
-      recent: recentNotifications.map((n) => ({
+      unreadCount: notifications.unreadCount,
+      recent: notifications.recent.map((n) => ({
         id: n.id,
         kind: n.kind,
         category: n.category,
@@ -238,8 +193,11 @@ export async function findDashboardOverview(
         title: n.title,
         preview: n.preview,
         context: n.context,
-        createdAt: n.createdAt.toISOString(),
-        readAt: n.readAt ? n.readAt.toISOString() : null,
+        createdAt: n.createdAt,
+        readAt: n.readAt,
+        titleKey: n.titleKey,
+        messageKey: n.messageKey,
+        templateValues: n.templateValues,
       })),
     },
   }

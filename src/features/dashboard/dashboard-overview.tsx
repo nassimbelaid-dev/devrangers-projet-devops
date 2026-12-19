@@ -27,18 +27,15 @@ import {
   Vote,
 } from "lucide-react"
 
-import type { ActionDto } from "@/lib/api/actions"
-import type { MeetingSummaryDto } from "@/lib/api/meetings"
+import type { DashboardOverviewDto } from "@/lib/api/dashboard"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
-import { listAllActions } from "@/lib/api/actions"
-import { listDecisions } from "@/lib/api/decisions"
-import { listMeetings } from "@/lib/api/meetings"
+import { getDashboardOverview } from "@/lib/api/dashboard"
 
 import { useApiQuery } from "@/hooks/use-api-query"
 import { ApiFeedback } from "@/components/auth/api-feedback"
-import { frenchDate, loadDashboardMemberCount } from "./dashboard-data"
+import { frenchDate } from "./dashboard-data"
 
 type DashboardProps = { lang: string }
 type Tone = "blue" | "amber" | "emerald" | "violet"
@@ -159,18 +156,11 @@ function Panel({
 }) {
   return (
     <section
-      className={`min-w-0 rounded-2xl border border-border/70 bg-card p-5 sm:p-7 ${className}`}
+      className={`h-full min-w-0 rounded-2xl border border-border/70 bg-card p-5 sm:p-7 ${className}`}
     >
       {children}
     </section>
   )
-}
-
-function loadUpcomingMeetings(signal: AbortSignal) {
-  const from = new Date().toLocaleDateString("sv-SE", {
-    timeZone: "Africa/Algiers",
-  })
-  return listMeetings({ from, status: "PLANNED", pageSize: 3 }, signal)
 }
 
 function MeetingList({
@@ -178,7 +168,7 @@ function MeetingList({
   meetings,
   feedback,
 }: DashboardProps & {
-  meetings?: MeetingSummaryDto[]
+  meetings?: DashboardOverviewDto["meetings"]["upcoming"]
   feedback?: ReactNode
 }) {
   const t = useUiText()
@@ -251,16 +241,15 @@ function ActionBreakdown({
   actions,
   feedback,
 }: DashboardProps & {
-  actions: ActionDto[] | undefined
+  actions?: DashboardOverviewDto["actions"]
   feedback: ReactNode
 }) {
   const t = useUiText()
-  const dashboardActionTotal = actions?.length ?? 0
+  const dashboardActionTotal = actions?.total ?? 0
   const dashboardActionCounts = {
-    todo: actions?.filter(({ status }) => status === "TODO").length ?? 0,
-    inProgress:
-      actions?.filter(({ status }) => status === "IN_PROGRESS").length ?? 0,
-    done: actions?.filter(({ status }) => status === "DONE").length ?? 0,
+    todo: actions?.byStatus.TODO ?? 0,
+    inProgress: actions?.byStatus.IN_PROGRESS ?? 0,
+    done: actions?.byStatus.DONE ?? 0,
   }
   const total = dashboardActionTotal || 1
   const items = [
@@ -292,7 +281,7 @@ function ActionBreakdown({
         href={`/${lang}/actions`}
         linkLabel={t("Kanban")}
       />
-      {feedback ?? (
+      {actions ? (
         <>
           <div className="flex items-end justify-between gap-4">
             <div>
@@ -349,7 +338,7 @@ function ActionBreakdown({
             ))}
           </div>
         </>
-      )}
+      ) : feedback}
     </Panel>
   )
 }
@@ -359,7 +348,7 @@ function PriorityActions({
   actions,
   feedback,
 }: DashboardProps & {
-  actions: ActionDto[]
+  actions?: DashboardOverviewDto["actions"]["upcomingDeadlines"]
   feedback: ReactNode
 }) {
   const t = useUiText()
@@ -370,7 +359,7 @@ function PriorityActions({
         hint={t("Les prochaines échéances à suivre")}
         href={`/${lang}/actions`}
       />
-      {feedback ?? (
+      {actions ? (
         <div className="divide-y divide-border/70">
           {actions.length === 0 && (
             <p className="text-sm text-muted-foreground">
@@ -398,7 +387,7 @@ function PriorityActions({
                     {action.title}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {action.assignee.fullName} ·{" "}
+                    {action.assigneeName} ·{" "}
                     {t(actionStatusLabels[action.status])}
                   </p>
                 </div>
@@ -420,38 +409,22 @@ function PriorityActions({
             </Link>
           ))}
         </div>
-      )}
+      ) : feedback}
     </Panel>
   )
 }
 
-async function loadDecisionCounts(signal: AbortSignal) {
-  const [adopted, pending, rejected] = await Promise.all(
-    (["ADOPTED", "PENDING", "REJECTED"] as const).map((status) =>
-      listDecisions({ status, pageSize: 1 }, signal)
-    )
-  )
-  return {
-    adopted: adopted.page.total,
-    pending: pending.page.total,
-    rejected: rejected.page.total,
-  }
-}
-
 function DecisionBreakdown({
   lang,
-  dashboardDecisionCounts,
+  decisions,
 }: DashboardProps & {
-  dashboardDecisionCounts: Awaited<ReturnType<typeof loadDecisionCounts>>
+  decisions: DashboardOverviewDto["decisions"]
 }) {
   const t = useUiText()
-  const dashboardDecisionTotal = Object.values(dashboardDecisionCounts).reduce(
-    (total, count) => total + count,
-    0
-  )
+  const { total: dashboardDecisionTotal, byStatus } = decisions
   const total = dashboardDecisionTotal || 1
-  const adopted = (dashboardDecisionCounts.adopted / total) * 360
-  const pending = adopted + (dashboardDecisionCounts.pending / total) * 360
+  const adopted = (byStatus.ADOPTED / total) * 360
+  const pending = adopted + (byStatus.PENDING / total) * 360
   const background = dashboardDecisionTotal
     ? `conic-gradient(#10b981 0deg ${adopted}deg, #fbbf24 ${adopted}deg ${pending}deg, #fb7185 ${pending}deg 360deg)`
     : "hsl(var(--muted))"
@@ -472,9 +445,9 @@ function DecisionBreakdown({
           aria-label={t(
             "{adopted} décisions adoptées, {pending} en attente, {rejected} rejetées",
             {
-              adopted: dashboardDecisionCounts.adopted,
-              pending: dashboardDecisionCounts.pending,
-              rejected: dashboardDecisionCounts.rejected,
+              adopted: byStatus.ADOPTED,
+              pending: byStatus.PENDING,
+              rejected: byStatus.REJECTED,
             }
           )}
         >
@@ -491,17 +464,17 @@ function DecisionBreakdown({
           {[
             {
               name: t("Adoptées"),
-              count: dashboardDecisionCounts.adopted,
+              count: byStatus.ADOPTED,
               dot: "bg-emerald-500",
             },
             {
               name: t("En attente"),
-              count: dashboardDecisionCounts.pending,
+              count: byStatus.PENDING,
               dot: "bg-amber-400",
             },
             {
               name: t("Rejetées"),
-              count: dashboardDecisionCounts.rejected,
+              count: byStatus.REJECTED,
               dot: "bg-rose-400",
             },
           ].map((item) => (
@@ -527,8 +500,10 @@ function DecisionBreakdown({
 function RecentActivity({
   lang,
   notices,
+  feedback,
 }: DashboardProps & {
-  notices: ReturnType<typeof useNotifications>["summary"]
+  notices?: DashboardOverviewDto["notifications"]["recent"]
+  feedback: ReactNode
 }) {
   const t = useUiText()
   return (
@@ -538,18 +513,14 @@ function RecentActivity({
         hint={t("Dernières notifications")}
         href={`/${lang}/notifications`}
       />
-      {notices.status === "loading" && <p role="status">{t("Chargement…")}</p>}
-      {notices.status === "error" && (
-        <ApiFeedback error={notices.error} retry={notices.retry} />
-      )}
-      {notices.status === "ready" && notices.data.recent.length === 0 && (
+      {feedback}
+      {notices?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t("Aucun avis personnel.")}
         </p>
       )}
       <div className="divide-y divide-border/70">
-        {notices.status === "ready" &&
-          notices.data.recent.slice(0, 3).map((notification) => {
+        {notices?.slice(0, 3).map((notification) => {
             const kindColor =
               notification.category === "MEETINGS"
                 ? "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
@@ -670,23 +641,12 @@ function QuickAccess({ lang }: DashboardProps) {
 
 export function DashboardOverview({ lang }: DashboardProps) {
   const t = useUiText()
-  const members = useApiQuery(loadDashboardMemberCount)
-  const { summary: notices } = useNotifications()
-  const upcoming = useApiQuery(loadUpcomingMeetings)
-  const decisions = useApiQuery(loadDecisionCounts)
-  const totalDecisions =
-    decisions.status === "ready"
-      ? Object.values(decisions.data).reduce((total, count) => total + count, 0)
-      : null
-  const actionQuery = useApiQuery(listAllActions)
-  const actions = actionQuery.status === "ready" ? actionQuery.data : undefined
-  const openActions = actions?.filter((action) => action.status !== "DONE")
-  const actionFeedback =
-    actionQuery.status === "loading" ? (
-      <p role="status">{t("Chargement…")}</p>
-    ) : actionQuery.status === "error" ? (
-      <ApiFeedback error={actionQuery.error} retry={actionQuery.retry} />
-    ) : undefined
+  const { revision } = useNotifications()
+  const overview = useApiQuery(getDashboardOverview, revision, true)
+  const data = overview.status === "ready" ? overview.data : undefined
+  const loading = overview.status === "loading" ? (
+    <p role="status">{t("Chargement…")}</p>
+  ) : null
 
   const stats: {
     title: string
@@ -698,7 +658,7 @@ export function DashboardOverview({ lang }: DashboardProps) {
   }[] = [
     {
       title: t("Réunions planifiées"),
-      value: upcoming.status === "ready" ? upcoming.data.page.total : "—",
+      value: data?.meetings.upcomingTotal ?? "—",
       description: t("Les prochaines réunions planifiées"),
       icon: CalendarDays,
       tone: "blue",
@@ -706,7 +666,7 @@ export function DashboardOverview({ lang }: DashboardProps) {
     },
     {
       title: t("Actions à suivre"),
-      value: openActions?.length ?? "—",
+      value: data ? data.actions.byStatus.TODO + data.actions.byStatus.IN_PROGRESS : "—",
       description: t("À faire ou en cours"),
       icon: ListChecks,
       tone: "amber",
@@ -714,18 +674,18 @@ export function DashboardOverview({ lang }: DashboardProps) {
     },
     {
       title: t("Décisions adoptées"),
-      value: decisions.status === "ready" ? decisions.data.adopted : "—",
+      value: data?.decisions.byStatus.ADOPTED ?? "—",
       description:
-        totalDecisions === null
-          ? t("Décisions du comité")
-          : t("Parmi {count} décisions", { count: totalDecisions }),
+        data
+          ? t("Parmi {count} décisions", { count: data.decisions.total })
+          : t("Décisions du comité"),
       icon: CheckCircle2,
       tone: "emerald",
       href: `/${lang}/actions?view=decisions`,
     },
     {
       title: t("Avis personnels"),
-      value: notices.status === "ready" ? notices.data.unreadCount : "—",
+      value: data?.notifications.unreadCount ?? "—",
       description: t("Notifications non lues"),
       icon: Bell,
       tone: "violet",
@@ -798,66 +758,49 @@ export function DashboardOverview({ lang }: DashboardProps) {
         ))}
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
+      <div className="grid items-stretch gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="lg:col-span-7">
           <MeetingList
             lang={lang}
-            meetings={
-              upcoming.status === "ready" ? upcoming.data.data : undefined
-            }
-            feedback={
-              upcoming.status === "loading" ? (
-                <p role="status">{t("Chargement…")}</p>
-              ) : upcoming.status === "error" ? (
-                <ApiFeedback error={upcoming.error} retry={upcoming.retry} />
-              ) : undefined
-            }
+            meetings={data?.meetings.upcoming}
+            feedback={overview.status === "error" ? (
+              <ApiFeedback error={overview.error} retry={overview.retry} />
+            ) : loading}
           />
         </div>
         <div className="lg:col-span-5">
           <ActionBreakdown
             lang={lang}
-            actions={actions}
-            feedback={actionFeedback}
+            actions={data?.actions}
+            feedback={loading}
           />
         </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
+      <div className="grid items-stretch gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="lg:col-span-7">
           <PriorityActions
             lang={lang}
-            actions={
-              openActions
-                ?.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-                .slice(0, 4) ?? []
-            }
-            feedback={actionFeedback}
+            actions={data?.actions.upcomingDeadlines}
+            feedback={loading}
           />
         </div>
         <div className="lg:col-span-5">
-          {decisions.status === "ready" && (
-            <DecisionBreakdown
-              lang={lang}
-              dashboardDecisionCounts={decisions.data}
-            />
-          )}
-          {decisions.status === "loading" && (
-            <Panel>
-              <p role="status">{t("Chargement…")}</p>
-            </Panel>
-          )}
-          {decisions.status === "error" && (
-            <Panel>
-              <ApiFeedback error={decisions.error} retry={decisions.retry} />
-            </Panel>
+          {data ? (
+            <DecisionBreakdown lang={lang} decisions={data.decisions} />
+          ) : (
+            <Panel>{loading}</Panel>
           )}
         </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
+      <div className="grid items-stretch gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="lg:col-span-7">
-          <RecentActivity lang={lang} notices={notices} />
+          <RecentActivity
+            lang={lang}
+            notices={data?.notifications.recent}
+            feedback={loading}
+          />
         </div>
         <div className="lg:col-span-5">
           <QuickAccess lang={lang} />
@@ -866,12 +809,9 @@ export function DashboardOverview({ lang }: DashboardProps) {
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-4 text-xs text-muted-foreground">
         <span>
-          {members.status === "ready" ? members.data : "—"}{" "}
+          {data?.members.activeTotal ?? "—"}{" "}
           {t("membres avec mandat en cours")}
         </span>
-        {members.status === "error" && (
-          <ApiFeedback error={members.error} retry={members.retry} />
-        )}
       </footer>
     </main>
   )

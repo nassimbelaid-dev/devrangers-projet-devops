@@ -10,10 +10,10 @@ import {
 } from "../../tests/database/environment"
 
 /**
- * Tests d'intégration et de règles métier du module Tableau de bord (dashboard) — 20 tests.
+ * Tests d'intégration et de règles métier du module Tableau de bord (dashboard).
  *
  * Exécuté sur une base PostgreSQL vierge et dédiée via tests/database/environment.ts.
- * Lancement : pnpm test:backend
+ * Lancement ciblé : pnpm exec tsx --test backend/tests/dashboard.test.ts
  */
 
 const ORIGIN = "http://localhost:3000"
@@ -27,6 +27,7 @@ async function loadBackend() {
   const [
     signInModule,
     overviewModule,
+    notificationSummaryModule,
     dashboardServiceModule,
     rateLimit,
     env,
@@ -34,6 +35,7 @@ async function loadBackend() {
   ] = await Promise.all([
     import("@/app/api/v1/auth/sign-in/route"),
     import("@/app/api/v1/dashboard/overview/route"),
+    import("@/app/api/v1/notifications/summary/route"),
     import("@backend/modules/dashboard/dashboard.service"),
     import("@backend/modules/auth/rate-limit"),
     import("@backend/config/env"),
@@ -43,6 +45,7 @@ async function loadBackend() {
   return {
     signInRoute: signInModule.POST,
     overviewRoute: overviewModule.GET,
+    notificationSummaryRoute: notificationSummaryModule.GET,
     getDashboardOverview: dashboardServiceModule.getDashboardOverview,
     rateLimit,
     env,
@@ -373,6 +376,23 @@ describe("actions par statut, isolation et échéances", () => {
     assert.equal(data.actions.upcomingDeadlines[0].title, "Mon action")
   })
 
+  it("respecte le périmètre Actions de l’Archiviste et de la Secrétaire", async () => {
+    const archivist = await getActorByEmail("archives@comite.test")
+    const secretary = await getActorByEmail("secretaire@comite.test")
+    await sql(
+      `INSERT INTO actions (id, assignee_member_id, title, description, due_date, priority, status, sort_order)
+       VALUES (gen_random_uuid(), $1, 'Action archiviste', '', '2026-12-25', 'HIGH', 'TODO', 1)`,
+      [archivist.member!.id]
+    )
+
+    const archived = await b.getDashboardOverview(archivist as never)
+    const managed = await b.getDashboardOverview(secretary as never)
+    assert.equal(archived.actions.total, 0)
+    assert.deepEqual(archived.actions.upcomingDeadlines, [])
+    assert.equal(managed.actions.total, 1)
+    assert.equal(managed.actions.upcomingDeadlines[0].priority, "HIGH")
+  })
+
   it("14. limite upcomingDeadlines à 4 actions hors DONE triées par échéance puis UUID", async () => {
     const actor = await getActorByEmail("president@comite.test")
     const [{ member_id }] = await sql<{ member_id: string }>(
@@ -500,6 +520,25 @@ describe("notifications : compteur non lu, lecture, archivage et retrait", () =>
     )
     assert.equal(data.notifications.unreadCount, 6)
     assert.equal(data.notifications.recent.length, 5)
+    const president = await signInAs("president@comite.test")
+    const summary = await b.notificationSummaryRoute(
+      request("/api/v1/notifications/summary", { cookie: president })
+    )
+    assert.equal(summary.status, 200)
+    const { data: bell } = await summary.json()
+    assert.equal(data.notifications.unreadCount, bell.unreadCount)
+    assert.deepEqual(
+      data.notifications.recent.map(({ id, title, preview }) => ({ id, title, preview })),
+      bell.recent.map(({ id, title, preview }: { id: string; title: string; preview: string }) =>
+        ({ id, title, preview })
+      )
+    )
+    for (const notice of data.notifications.recent) {
+      assert.equal(notice.title, "Notification interne")
+      assert.match(notice.preview, /n’est plus accessible/)
+      assert.equal(notice.context, "")
+      assert.equal(notice.templateValues, null)
+    }
   })
 
   it("19. exclut du compteur non lu les notifications déjà lues, archivées ou supprimées", async () => {
