@@ -6,12 +6,7 @@ import type {
 } from "@/generated/prisma/client"
 import type { DbClient, Tx } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
-import type {
-  MeetingDetailDto,
-  MeetingNoticeDto,
-  MeetingSummaryDto,
-  Paginated,
-} from "./meetings.dto"
+import type { MeetingDetailDto, MeetingSummaryDto } from "./meetings.dto"
 
 import { hasCapability } from "../auth/permissions"
 import { emit } from "../notifications/notifications.emission"
@@ -116,45 +111,6 @@ export function toMeetingSummaryDto(row: MeetingSummaryRow): MeetingSummaryDto {
 }
 
 /* -------------------------------- Lectures ---------------------------------- */
-
-export async function findMeetingNotices(
-  db: DbClient,
-  accountId: string,
-  page: number
-): Promise<Paginated<MeetingNoticeDto>> {
-  const size = 25
-  const where: Prisma.NotificationWhereInput = {
-    recipientAccountId: accountId,
-    targetType: "MEETING",
-    kind: { in: ["CONVOCATION", "REUNION_MODIFIEE", "REUNION_ANNULEE"] },
-    archivedAt: null,
-    deletedAt: null,
-  }
-  const total = await db.notification.count({ where })
-  const rows =
-    page > Math.ceil(total / size)
-      ? []
-      : await db.notification.findMany({
-          where,
-          select: {
-            id: true,
-            targetId: true,
-            title: true,
-            detail: true,
-            createdAt: true,
-          },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          skip: (page - 1) * size,
-          take: size,
-        })
-  return {
-    data: rows.map((row) => ({
-      ...row,
-      createdAt: row.createdAt.toISOString(),
-    })),
-    page: { number: page, size, total },
-  }
-}
 
 export async function findVisibleMeetings(
   db: DbClient,

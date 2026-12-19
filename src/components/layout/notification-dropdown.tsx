@@ -1,9 +1,10 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { NotificationIcon } from "@/features/notifications/notification-icon"
+import { useNotifications } from "@/features/notifications/notification-provider"
 import {
   categoryLabels,
   formatNotificationDate,
@@ -16,8 +17,10 @@ import { Bell, CheckCheck, ExternalLink, Inbox } from "lucide-react"
 
 import type { DictionaryType } from "@/lib/get-dictionary"
 
-import { useAuth } from "@/lib/auth/session"
-import { useDemoCollection, useDemoData } from "@/lib/demo-store"
+import {
+  markAllNotificationsRead,
+  updateNotification,
+} from "@/lib/api/notifications"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -25,6 +28,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 
 export function NotificationDropdown({
   dictionary: _dictionary,
@@ -32,48 +36,22 @@ export function NotificationDropdown({
   dictionary: DictionaryType
 }) {
   const t = useUiText()
-  const [items, setItems] = useDemoCollection("notifications")
-  const { user } = useAuth()
-  const state = useDemoData()
+  const { summary, pending, mutationError, refresh, mutate } =
+    useNotifications()
   const [open, setOpen] = useState(false)
-  const pathname = usePathname()
-  const lang = pathname.split("/").filter(Boolean)[0] || "en"
-
-  const recent = useMemo(
-    () =>
-      items
-        .filter((item) => item.recipientId === user?.id)
-        .filter((item) => !item.archived)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, 5),
-    [items, user?.id]
-  )
-  const unreadCount = items.filter(
-    (item) => item.recipientId === user?.id && !item.archived && !item.read
-  ).length
-
-  function markRead(id: string) {
-    setItems((current) =>
-      current.map((item) =>
-        item.id === id && item.recipientId === user?.id
-          ? { ...item, read: true }
-          : item
-      )
-    )
-  }
-
-  function markAllRead() {
-    setItems((current) =>
-      current.map((item) =>
-        item.recipientId !== user?.id || item.archived || item.read
-          ? item
-          : { ...item, read: true }
-      )
-    )
-  }
+  const lang = usePathname().split("/").filter(Boolean)[0] || "en"
+  const router = useRouter()
+  const recent = summary.status === "ready" ? summary.data.recent : []
+  const unreadCount = summary.status === "ready" ? summary.data.unreadCount : 0
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) refresh()
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -104,14 +82,16 @@ export function NotificationDropdown({
             <p className="text-xs text-muted-foreground">
               {unreadCount
                 ? `${unreadCount} ${_dictionary.navigation.notification.unread}`
-                : _dictionary.navigation.notification.allUpToDate}
+                : summary.status === "ready"
+                  ? _dictionary.navigation.notification.allUpToDate
+                  : null}
             </p>
           </div>
           <Button
             variant="ghost"
             size="sm"
-            onClick={markAllRead}
-            disabled={!unreadCount}
+            onClick={() => void mutate(markAllNotificationsRead)}
+            disabled={!unreadCount || pending}
             className="gap-1.5 text-xs"
           >
             <CheckCheck className="size-3.5" />{" "}
@@ -119,54 +99,88 @@ export function NotificationDropdown({
           </Button>
         </div>
         <div className="max-h-[min(420px,65vh)] overflow-y-auto">
-          {recent.length === 0 ? (
+          {mutationError != null && <ApiFeedback error={mutationError} />}
+          {summary.status === "error" ? (
+            <ApiFeedback error={summary.error} retry={summary.retry} />
+          ) : summary.status === "loading" ? (
+            <p
+              role="status"
+              className="px-6 py-10 text-center text-sm text-muted-foreground"
+            >
+              {t("Chargement…")}
+            </p>
+          ) : recent.length === 0 ? (
             <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-sm text-muted-foreground">
               <Inbox className="size-7 opacity-60" />{" "}
               {_dictionary.navigation.notification.empty}
             </div>
           ) : (
             <ul className="divide-y divide-border/60">
-              {recent.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href={
-                      notificationHref(item, lang, user, state) ??
-                      `/${lang}/notifications`
-                    }
-                    onClick={() => {
-                      markRead(item.id)
-                      setOpen(false)
-                    }}
-                    className={`flex gap-3 px-4 py-3.5 transition-colors hover:bg-accent/65 focus-visible:bg-accent ${item.read ? "" : "bg-indigo-500/[0.055]"}`}
-                  >
-                    <NotificationIcon kind={item.kind} />
-                    <span className="min-w-0 flex-1 space-y-1">
-                      <span className="flex items-start justify-between gap-3">
-                        <span className="line-clamp-1 text-xs font-medium text-muted-foreground">
-                          {t(categoryLabels[item.category])}
+              {recent.map((item) => {
+                const href =
+                  notificationHref(item.target, lang) ??
+                  `/${lang}/notifications`
+                return (
+                  <li key={item.id}>
+                    <Link
+                      href={href}
+                      onClick={async (event) => {
+                        if (item.readAt) {
+                          setOpen(false)
+                          return
+                        }
+                        if (
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        ) {
+                          void mutate(() =>
+                            updateNotification(item.id, { read: true })
+                          )
+                          return
+                        }
+                        event.preventDefault()
+                        if (
+                          await mutate(() =>
+                            updateNotification(item.id, { read: true })
+                          )
+                        ) {
+                          setOpen(false)
+                          router.push(href)
+                        }
+                      }}
+                      className={`flex gap-3 px-4 py-3.5 transition-colors hover:bg-accent/65 focus-visible:bg-accent ${item.readAt ? "" : "bg-indigo-500/[0.055]"}`}
+                    >
+                      <NotificationIcon kind={item.kind} />
+                      <span className="min-w-0 flex-1 space-y-1">
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="line-clamp-1 text-xs font-medium text-muted-foreground">
+                            {t(categoryLabels[item.category])}
+                          </span>
+                          {!item.readAt && (
+                            <span
+                              className="mt-1 size-2 shrink-0 rounded-full bg-indigo-500"
+                              aria-label={
+                                _dictionary.navigation.notification.unread
+                              }
+                            />
+                          )}
                         </span>
-                        {!item.read && (
-                          <span
-                            className="mt-1 size-2 shrink-0 rounded-full bg-indigo-500"
-                            aria-label={
-                              _dictionary.navigation.notification.unread
-                            }
-                          />
-                        )}
+                        <span className="block text-sm font-medium leading-5">
+                          {notificationTitle(item, t)}
+                        </span>
+                        <span className="block line-clamp-2 text-xs leading-5 text-muted-foreground">
+                          {notificationMessage(item, t)}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          {formatNotificationDate(item.createdAt, lang)}
+                        </span>
                       </span>
-                      <span className="block text-sm font-medium leading-5">
-                        {notificationTitle(item, t)}
-                      </span>
-                      <span className="block line-clamp-2 text-xs leading-5 text-muted-foreground">
-                        {notificationMessage(item, t)}
-                      </span>
-                      <span className="block text-[11px] text-muted-foreground">
-                        {formatNotificationDate(item.createdAt, lang)}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>

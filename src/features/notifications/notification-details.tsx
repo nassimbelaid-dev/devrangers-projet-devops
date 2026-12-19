@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 
-import type { CommitteeNotification } from "./types"
+import type { NotificationDetailDto } from "@/lib/api/notifications"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { ApiFeedback } from "@/components/auth/api-feedback"
 import { useUiText } from "../ui-text"
 import { NotificationIcon } from "./notification-icon"
 import {
@@ -24,18 +25,22 @@ import {
 } from "./utils"
 
 type Props = {
-  notification: CommitteeNotification | null
+  notification: NotificationDetailDto | null
   locale: string
   href: string | null
+  pending: boolean
+  error: unknown
   onClose: () => void
   onToggleRead: (id: string, read: boolean) => void
-  onToggleArchive: (id: string) => void
+  onToggleArchive: (id: string, archived: boolean) => void
 }
 
 export function NotificationDetails({
   notification,
   locale,
   href,
+  pending,
+  error,
   onClose,
   onToggleRead,
   onToggleArchive,
@@ -57,7 +62,7 @@ export function NotificationDetails({
                 <span className="text-xs font-medium text-muted-foreground">
                   {t(kindLabels[notification.kind])}
                 </span>
-                {notification.priority === "importante" && (
+                {notification.priority === "IMPORTANTE" && (
                   <Badge variant="secondary">{t("À surveiller")}</Badge>
                 )}
               </div>
@@ -73,28 +78,36 @@ export function NotificationDetails({
               <p className="text-sm leading-7">
                 {notificationMessage(notification, t)}
               </p>
-              <div className="space-y-1 border-t pt-5">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {t("Élément associé")}
-                </p>
-                <p className="text-sm">{notification.context}</p>
-              </div>
+              {notification.context && (
+                <div className="space-y-1 border-t pt-5">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {t("Élément associé")}
+                  </p>
+                  <p className="text-sm">{notification.context}</p>
+                </div>
+              )}
+              {error != null && <ApiFeedback error={error} />}
             </div>
             <DialogFooter className="flex flex-col gap-2 sm:flex-row sm:justify-between">
               <Button
                 variant="outline"
+                disabled={pending}
                 onClick={() =>
-                  onToggleRead(notification.id, !notification.read)
+                  onToggleRead(notification.id, !notification.readAt)
                 }
               >
-                {t(notification.read ? "Marquer non lue" : "Marquer comme lue")}
+                {t(
+                  notification.readAt ? "Marquer non lue" : "Marquer comme lue"
+                )}
               </Button>
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
-                  onClick={() => onToggleArchive(notification.id)}
+                  onClick={() =>
+                    onToggleArchive(notification.id, !notification.archivedAt)
+                  }
                 >
-                  {t(notification.archived ? "Restaurer" : "Archiver")}
+                  {t(notification.archivedAt ? "Restaurer" : "Archiver")}
                 </Button>
                 {href ? (
                   <Button asChild>

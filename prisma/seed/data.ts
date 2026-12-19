@@ -11,7 +11,6 @@ import {
 } from "@/features/documents/mock-data"
 import { initialMeetings } from "@/features/meetings/mock-data"
 import { committeeSeats, initialMembers } from "@/features/members/mock-data"
-import { initialNotifications } from "@/features/notifications/mock-data"
 import { initialBallots } from "@/features/votes/mock-data"
 import {
   activeOnDate,
@@ -98,11 +97,6 @@ const instant = (value?: string) =>
   value && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(value) ? new Date(value) : null
 
 export function buildSeedData() {
-  assert.equal(
-    initialNotifications.length,
-    0,
-    "Les fixtures de notifications doivent être revues avant import."
-  )
   const membersById = new Map(
     initialMembers.map((member) => [member.id, member])
   )

@@ -13,8 +13,6 @@ import {
 } from "@/features/documents/mock-data"
 import { initialMeetings } from "@/features/meetings/mock-data"
 import { committeeSeats, initialMembers } from "@/features/members/mock-data"
-import { initialNotifications } from "@/features/notifications/mock-data"
-import { categoryForKind } from "@/features/notifications/utils"
 import { initialBallots } from "@/features/votes/mock-data"
 import {
   calculateBallot,
@@ -22,20 +20,17 @@ import {
   seatRepresentations,
 } from "@/features/votes/utils"
 
-import type { CommitteeNotification } from "@/features/notifications/types"
 import type { SetStateAction } from "react"
 import type { DemoState, WorkflowAction } from "./demo-business"
 
 import { hasPermission } from "@/lib/auth/permissions"
 import { getCurrentUser, useAuth } from "@/lib/auth/session"
-import { demoAccountId, getDemoAccounts } from "@/lib/demo-account-store"
+import { getDemoAccounts } from "@/lib/demo-account-store"
 
-import { auditBusinessChange } from "./demo-audit"
 import {
   applyDemoChange,
   applyMeetingWorkflow,
   attachAgenda,
-  createReminderNotifications,
   isAgendaReviewOnly,
   sendMeetingInvitations,
 } from "./demo-business"
@@ -68,7 +63,6 @@ const initial: DemoState = {
   documents: initialDocuments,
   minutes: initialMinutes,
   agenda: initialAgendaProposals,
-  notifications: initialNotifications,
 }
 
 initial.meetings = attachAgenda(initial.meetings, initial.agenda)
@@ -78,101 +72,6 @@ const STORAGE_KEY = "comite-scientifique:demo-data:v1"
 let initialized = false
 const listeners = new Set<() => void>()
 
-function migrateStoredNotifications(records: unknown): CommitteeNotification[] {
-  if (!Array.isArray(records)) return initial.notifications
-  const accounts = getDemoAccounts().filter(
-    (account) => account.isActive !== false
-  )
-  return records.flatMap((raw) => {
-    if (
-      !raw ||
-      typeof raw !== "object" ||
-      typeof raw.id !== "string" ||
-      typeof raw.kind !== "string"
-    )
-      return []
-    const item = raw as Partial<CommitteeNotification> & {
-      context?: string
-      target?: string
-    }
-    const kind = item.kind
-    if (!kind) return []
-    const category = item.category ?? categoryForKind(kind)
-    if (typeof item.recipientId === "string")
-      return [
-        {
-          ...item,
-          category,
-          recipientId: demoAccountId(item.recipientId),
-        } as CommitteeNotification,
-      ]
-    const refs = item.context?.match(/\b(r\d+|ac\d+|d\d+)\b/g) ?? []
-    let recipients: typeof accounts = []
-    let entityType: CommitteeNotification["entityType"]
-    let entityId: string | undefined
-    if (kind.startsWith("pv-")) {
-      const role =
-        kind === "pv-signature"
-          ? "president"
-          : kind === "pv-archives"
-            ? "archivist"
-            : "secretary"
-      const minutes = current.minutes.find((record) =>
-        item.context?.includes(record.reference)
-      )
-      entityType = "minutes"
-      entityId = minutes?.id
-      recipients = accounts.filter((account) => account.role === role)
-    } else if (kind === "echeance-action" || kind.startsWith("action-")) {
-      entityId = refs.find((ref) => ref.startsWith("ac"))
-      const action = current.actions.find((record) => record.id === entityId)
-      if (action) {
-        entityType = "action"
-        recipients = accounts.filter(
-          (account) => account.memberId === action.assigneeId
-        )
-      }
-    } else if (kind === "avis-decision") {
-      entityId = refs.find((ref) => ref.startsWith("d"))
-      const decision = current.decisions.find(
-        (record) => record.id === entityId
-      )
-      const meeting = current.meetings.find(
-        (record) => record.id === decision?.meetingId
-      )
-      if (decision && meeting) {
-        entityType = "decision"
-        recipients = accounts.filter((account) =>
-          meeting.participantIds.includes(account.memberId ?? "")
-        )
-      }
-    } else {
-      entityId = refs.find((ref) => ref.startsWith("r"))
-      const meeting = current.meetings.find((record) => record.id === entityId)
-      if (meeting) {
-        entityType = "meeting"
-        recipients = accounts.filter((account) =>
-          meeting.participantIds.includes(account.memberId ?? "")
-        )
-      }
-    }
-    if (!recipients.length) return []
-    return recipients.map(
-      (recipient) =>
-        ({
-          ...item,
-          id: `${item.id}:${recipient.id}`,
-          recipientId: recipient.id,
-          category,
-          entityType:
-            entityType ?? (kind.startsWith("pv-") ? "minutes" : undefined),
-          entityId,
-          dedupeKey: item.dedupeKey ?? `legacy:${item.id}:${recipient.id}`,
-        }) as CommitteeNotification
-    )
-  })
-}
-
 function initialize() {
   if (initialized || typeof window === "undefined") return
   initialized = true
@@ -181,9 +80,13 @@ function initialize() {
   try {
     const stored = JSON.parse(
       window.localStorage.getItem(STORAGE_KEY) ?? "null"
-    ) as Partial<DemoState> | null
+    ) as (Partial<DemoState> & { notifications?: unknown }) | null
     if (stored && typeof stored === "object") {
-      if (Object.hasOwn(stored, "documents")) {
+      if (
+        Object.hasOwn(stored, "documents") ||
+        Object.hasOwn(stored, "notifications")
+      ) {
+        delete stored.notifications
         delete stored.documents
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
@@ -212,12 +115,9 @@ function initialize() {
           ? stored.minutes
           : initial.minutes,
         agenda: Array.isArray(stored.agenda) ? stored.agenda : initial.agenda,
-        // Les anciennes notifications anonymes sont reciblées depuis leur référence métier; les autres sont rejetées pour éviter les fuites entre comptes.
-        notifications: initial.notifications,
       }
       current = {
         ...current,
-        notifications: migrateStoredNotifications(stored.notifications),
         meetings: attachAgenda(current.meetings, current.agenda),
       }
       current = {
@@ -356,42 +256,11 @@ export function mutateDemoCollection<K extends keyof DemoState>(
     notify()
     return denial
   }
-  const recipients = getDemoAccounts()
-  const preservedNotifications =
-    key === "notifications"
-      ? (previous as DemoState["notifications"])
-          .filter(
-            (item) =>
-              !(updated as DemoState["notifications"]).some(
-                (next) => next.id === item.id
-              )
-          )
-          .map((item) => ({
-            ...item,
-            deletedAt: item.deletedAt ?? new Date().toISOString(),
-          }))
-      : []
-  const proposed =
-    key === "notifications"
-      ? ([
-          ...preservedNotifications,
-          ...(updated as DemoState["notifications"]),
-        ] as DemoState[K])
-      : updated
-  const result = applyDemoChange(current, key, proposed, recipients)
+  const result = applyDemoChange(current, key, updated, getDemoAccounts())
   feedback = result.error ?? ""
   if (!Object.is(current, result.state) || result.error) {
-    const before = current
     current = result.state
-    if (!result.error) {
-      persist()
-      auditBusinessChange(
-        actor!,
-        before,
-        current,
-        key === "ballots" ? ["ballots", "decisions"] : [key]
-      )
-    }
+    if (!result.error) persist()
     notify()
   }
   return result.error ?? null
@@ -820,34 +689,6 @@ function authorizeDemoWrite<K extends keyof DemoState>(
       return "Un procès-verbal ne peut pas être supprimé du magasin de données."
     return null
   }
-  if (key === "notifications") {
-    const oldItems = before as DemoState["notifications"]
-    const newItems = after as DemoState["notifications"]
-    for (const item of newItems) {
-      const old = oldItems.find((entry) => entry.id === item.id)
-      if (!old) {
-        if (item.recipientId !== actor.id)
-          return "Une notification ne peut être créée que pour son destinataire."
-        continue
-      }
-      const ownStatusOnly =
-        !old.deletedAt &&
-        old.recipientId === actor.id &&
-        JSON.stringify({ ...old, read: undefined, archived: undefined }) ===
-          JSON.stringify({ ...item, read: undefined, archived: undefined })
-      if (JSON.stringify(old) !== JSON.stringify(item) && !ownStatusOnly)
-        return "Vous ne pouvez modifier que vos propres notifications."
-    }
-    if (
-      oldItems.some(
-        (item) =>
-          !newItems.some((nextItem) => nextItem.id === item.id) &&
-          item.recipientId !== actor.id
-      )
-    )
-      return "Vous ne pouvez pas supprimer la notification d'un autre compte."
-    return null
-  }
   return null
 }
 
@@ -895,37 +736,17 @@ export function runMeetingWorkflow(
     return {
       error: "Le compte connecté n'est pas autorisé à exécuter cette action.",
     }
-  const recipients = getDemoAccounts().filter(
-    (account) => account.isActive !== false
-  )
   const result = applyMeetingWorkflow(
     current,
     action,
     meetingId,
     actor,
-    minutesId,
-    recipients
+    minutesId
   )
   feedback = result.error ?? ""
   if (!result.error && result.state !== current) {
-    const before = current
     current = result.state
     persist()
-    const operation = {
-      start: "Démarrer",
-      close: "Clôturer",
-      cancel: "Annuler",
-      "submit-minutes": "Soumettre",
-      "return-minutes": "Demander une correction",
-      "sign-minutes": "Signer",
-    }[action]
-    auditBusinessChange(
-      authenticated,
-      before,
-      current,
-      action.endsWith("-minutes") ? ["minutes"] : ["meetings"],
-      operation
-    )
     notify()
   } else if (result.error) notify()
   return result
@@ -957,40 +778,11 @@ export function sendMeetingInvitationsFromStore(
   )
   feedback = result.error ?? ""
   if (!result.error) {
-    const before = current
     current = result.state
     persist()
-    auditBusinessChange(
-      authenticated,
-      before,
-      current,
-      ["meetings"],
-      "Convoquer"
-    )
     notify()
   } else notify()
   return result
-}
-
-/** Vérifie et persiste les rappels pour les comptes actifs. Appelé au montage et périodiquement. */
-export function checkDemoNotificationReminders(actorId: string) {
-  initialize()
-  const authenticated = getCurrentUser()
-  if (
-    !authenticated ||
-    authenticated.id !== actorId ||
-    authenticated.isActive === false
-  )
-    return
-  const recipients = getDemoAccounts().filter(
-    (account) => account.isActive !== false
-  )
-  const next = createReminderNotifications(current, recipients)
-  if (next !== current) {
-    current = next
-    persist()
-    notify()
-  }
 }
 
 export function archiveDemoRecord(
@@ -1006,7 +798,6 @@ export function archiveDemoRecord(
   const meeting = current.meetings.find((entry) => entry.id === item.meetingId)
   const archivedAt = new Date().toISOString()
   const archivedBy = `${actor.firstName} ${actor.lastName}`
-  const before = current
   if (entity === "documents") {
     const document = current.documents.find((entry) => entry.id === id)!
     if (
@@ -1066,7 +857,6 @@ export function archiveDemoRecord(
     }
   }
   persist()
-  auditBusinessChange(actor, before, current, [entity], "Archiver")
   notify()
   return null
 }
@@ -1118,10 +908,8 @@ export function createMeetingMinutes(
   }
   const result = applyDemoChange(current, "minutes", [next, ...current.minutes])
   if (result.error) return { error: result.error }
-  const before = current
   current = result.state
   persist()
-  auditBusinessChange(authenticated, before, current, ["minutes"])
   notify()
   return { id }
 }

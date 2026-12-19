@@ -43,6 +43,7 @@ async function loadBackend() {
     maintenance,
     invitations,
     cancellation,
+    meetingInbox,
   ] = await Promise.all([
     import("@/app/api/v1/notifications/route"),
     import("@/app/api/v1/notifications/[id]/route"),
@@ -56,6 +57,7 @@ async function loadBackend() {
     import("../jobs/maintenance"),
     import("@/app/api/v1/meetings/[id]/invitations/route"),
     import("@/app/api/v1/meetings/[id]/cancel/route"),
+    import("@/app/api/v1/meetings/inbox/route"),
   ])
   return {
     list: list.GET,
@@ -70,6 +72,7 @@ async function loadBackend() {
     ...maintenance,
     invite: invitations.POST,
     cancel: cancellation.POST,
+    meetingInbox: meetingInbox.GET,
   }
 }
 
@@ -489,6 +492,30 @@ it("masque les textes et traductions lorsqu'une action est réattribuée", async
     assert.equal(item.title, masked.title)
     assert.equal(item.templateValues, null)
   }
+})
+
+it("masque aussi une réunion inaccessible dans l’ancienne boîte Réunions", async () => {
+  const session = await meeting()
+  const { id } = await app.db.notification.create({
+    data: notice("membre", {
+      kind: "REUNION_MODIFIEE",
+      category: "MEETINGS",
+      targetType: "MEETING",
+      targetId: session.id,
+    }),
+  })
+  const path = "/api/v1/meetings/inbox"
+  const { data } = await json<
+    { id: string; title: string; detail: string; targetId: string | null }[]
+  >(await app.meetingInbox(request(path, "GET", "membre")))
+  const item = data.find((entry) => entry.id === id)
+  assert.equal(item?.targetId, null)
+  assert.equal(item.title, "Notification interne")
+  assert.equal(
+    item.detail,
+    "La cible de cette notification n’est plus accessible."
+  )
+  assert.equal((await withdraw("membre", id)).status, 204)
 })
 
 it("filtre les comptes inactifs, valide les cibles et déduplique après retrait", async () => {

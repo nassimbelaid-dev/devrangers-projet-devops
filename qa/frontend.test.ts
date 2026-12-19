@@ -34,7 +34,7 @@ Object.defineProperty(globalThis, "window", {
 const dataKey = "comite-scientifique:demo-data:v1"
 const auditKey = "comite-scientifique:audit:v1"
 function state(): DemoState {
-  return JSON.parse(storage.get(dataKey)!)
+  return { documents: [], ...JSON.parse(storage.get(dataKey)!) }
 }
 function login(name: string) {
   const account = buildSeedData().accounts.find((item) =>
@@ -369,8 +369,8 @@ test("Transitions, permissions, projections et historique du frontend statique",
   )
   assert.equal(workflow("cancel", "sans-convocation").error, undefined)
   assert.equal(
-    state().notifications.some((item) => item.kind === "reunion-annulee"),
-    false
+    state().meetings.find((item) => item.id === "sans-convocation")?.status,
+    "Annulée"
   )
 
   assert.equal(
@@ -385,14 +385,6 @@ test("Transitions, permissions, projections et historique du frontend statique",
   assert.equal(
     state().meetings.find((item) => item.id === "r2")?.status,
     "Annulée"
-  )
-  const cancellations = state().notifications.filter(
-    (item) => item.kind === "reunion-annulee"
-  )
-  assert.equal(cancellations.length, 4)
-  assert.equal(
-    new Set(cancellations.map((item) => item.recipientId)).size,
-    cancellations.length
   )
   assert.ok(workflow("cancel", "r2").error)
   assert.ok(sendMeetingInvitationsFromStore("r2", { role: "secretary" }).error)
@@ -415,9 +407,13 @@ test("Transitions, permissions, projections et historique du frontend statique",
   assert.equal(change("documents", draft.id, { status: "Validé" }), null)
   assert.equal(change("documents", draft.id, { visibility: "Archives" }), null)
   assert.equal(
-    projectDemoState(state(), secretary).documents.some(
-      (item) => item.id === draft.id
-    ),
+    projectDemoState(
+      {
+        ...state(),
+        documents: [{ ...draft, status: "Validé", visibility: "Archives" }],
+      },
+      secretary
+    ).documents.some((item) => item.id === draft.id),
     false
   )
   assert.ok(
@@ -429,8 +425,5 @@ test("Transitions, permissions, projections et historique du frontend statique",
   assert.equal(archiveDemoRecord("documents", draft.id), null)
   login("secretaire")
   assert.ok(change("documents", draft.id, { visibility: "Comité" }))
-  const audit = storage.get(auditKey)!
-  for (const operation of ["Signer", "Archiver", "Annuler", "Convoquer"])
-    assert.match(audit, new RegExp(operation))
-  assert.doesNotMatch(audit, /password|choice|closedResult/)
+  assert.equal(storage.has(auditKey), false)
 })

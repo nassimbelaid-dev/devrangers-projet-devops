@@ -122,6 +122,39 @@ export function listNotifications(actor: Actor, query: ListNotificationsQuery) {
   })
 }
 
+const domainNoticeKinds = {
+  MEETING: ["CONVOCATION", "REUNION_MODIFIEE", "REUNION_ANNULEE"],
+  AGENDA: ["PROPOSITION_AGENDA", "REVUE_AGENDA"],
+  DECISION: ["AVIS_DECISION"],
+} satisfies Record<string, NotificationDto["kind"][]>
+
+export function listDomainNotices(
+  actor: Actor,
+  type: keyof typeof domainNoticeKinds,
+  page: number
+) {
+  return readPersonal(actor, async (tx, current) => {
+    const size = 25
+    const { rows, total } = await repository.findNotificationsPage(
+      tx,
+      current.accountId,
+      { view: "inbox", page, pageSize: size },
+      { type, kinds: domainNoticeKinds[type] }
+    )
+    const data = await Promise.all(rows.map(project(tx, current)))
+    return {
+      data: data.map(({ id, target, title, detail, createdAt }) => ({
+        id,
+        targetId: target?.id ?? null,
+        title,
+        detail,
+        createdAt,
+      })),
+      page: { number: page, size, total },
+    }
+  })
+}
+
 export function getNotification(actor: Actor, id: string) {
   return readPersonal(actor, async (tx, current) =>
     project(tx, current)(await requireNotification(tx, current.accountId, id))

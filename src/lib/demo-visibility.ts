@@ -63,9 +63,6 @@ export function projectDemoState(
           user?.role === "secretary")
     ),
     documents: state.documents.filter((item) => canViewDocument(user, item)),
-    notifications: state.notifications.filter(
-      (item) => user && item.recipientId === user.id && !item.deletedAt
-    ),
     ballots: state.ballots.flatMap((ballot) => {
       const meeting = meetingById.get(
         decisionsById.get(ballot.decisionId)?.meetingId ?? ""

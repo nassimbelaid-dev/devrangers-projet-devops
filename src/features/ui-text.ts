@@ -2669,6 +2669,140 @@ Object.assign(translations.ar, {
   "membres avec mandat en cours": "أعضاء بولاية سارية",
 })
 
+Object.assign(translations.en, {
+  "Modifiez les filtres ou consultez un autre onglet.":
+    "Change the filters or check another tab.",
+  "Les notifications et les rappels sont envoyés dans cet espace.":
+    "Notifications and reminders appear here.",
+  "Notifications non lues": "Unread notifications",
+  "La cible de cette notification n’est plus accessible.":
+    "The item linked to this notification is no longer accessible.",
+})
+
+Object.assign(translations.ar, {
+  "Modifiez les filtres ou consultez un autre onglet.":
+    "غيّر عوامل التصفية أو راجع علامة تبويب أخرى.",
+  "Les notifications et les rappels sont envoyés dans cet espace.":
+    "تظهر الإشعارات والتذكيرات هنا.",
+  "Notifications non lues": "الإشعارات غير المقروءة",
+  "La cible de cette notification n’est plus accessible.":
+    "لم يعد العنصر المرتبط بهذا الإشعار متاحًا.",
+})
+
+Object.assign(translations.en, {
+  "Les événements sont consultables en lecture seule. Les noms et les rôles sont ceux des comptes actuels.":
+    "Audit events are read-only. Names and roles reflect the current accounts.",
+  "Choisissez une période valide.": "Select a valid date range.",
+  "Système ou acteur inconnu": "System or unknown actor",
+  Mandats: "Mandates",
+  Sièges: "Seats",
+  Créer: "Create",
+  Réactiver: "Reactivate",
+  "Modifier les participants": "Edit participants",
+  "Mettre à jour les présences": "Update attendance",
+  Proposer: "Propose",
+  Réordonner: "Reorder",
+  "Ouvrir le scrutin": "Open ballot",
+  "Modifier les seuils": "Edit thresholds",
+  Déplacer: "Move",
+  "Changer le statut": "Change status",
+  "Nouvelle version": "New version",
+  "Import historique": "Historical import",
+  "À signer": "Awaiting signature",
+  Signé: "Signed",
+  Titre: "Title",
+  "Compte actif": "Active account",
+  "Identifiant du membre": "Member ID",
+  "Identifiant du siège": "Seat ID",
+  Libellé: "Label",
+  "Date de début": "Start date",
+  "Date de fin": "End date",
+  "Identifiant de la réunion": "Meeting ID",
+  "Date de la réunion": "Meeting date",
+  "Heure de début": "Start time",
+  "Heure de fin": "End time",
+  Lieu: "Location",
+  Destinataires: "Recipients",
+  Renvoi: "Resend",
+  "Présences mises à jour": "Attendance records updated",
+  "Votes invalidés": "Invalidated votes",
+  "Destinataires notifiés": "Recipients notified",
+  "Début effectif": "Actual start",
+  "Clôture effective": "Actual close",
+  Propositions: "Proposals",
+  "Identifiant de la proposition": "Proposal ID",
+  "Identifiant de la décision": "Decision ID",
+  "Ancien responsable": "Previous assignee",
+  "Ancienne échéance": "Previous due date",
+  Rang: "Position",
+  "Rang précédent": "Previous position",
+  Visibilité: "Visibility",
+  "Identifiant du fichier": "File ID",
+  "Identifiant de la version": "Version ID",
+  Source: "Source",
+  "Champs modifiés": "Changed fields",
+})
+
+Object.assign(translations.ar, {
+  "Les événements sont consultables en lecture seule. Les noms et les rôles sont ceux des comptes actuels.":
+    "سجل التدقيق للقراءة فقط. الأسماء والأدوار المعروضة تخص الحسابات الحالية.",
+  "Choisissez une période valide.": "اختر فترة زمنية صالحة.",
+  "Système ou acteur inconnu": "النظام أو مستخدم غير معروف",
+  Mandats: "العضويات",
+  Sièges: "المقاعد",
+  Créer: "إنشاء",
+  Réactiver: "إعادة التفعيل",
+  "Modifier les participants": "تعديل المشاركين",
+  "Mettre à jour les présences": "تحديث الحضور",
+  Proposer: "اقتراح",
+  Réordonner: "إعادة الترتيب",
+  "Ouvrir le scrutin": "فتح الاقتراع",
+  "Modifier les seuils": "تعديل العتبات",
+  Déplacer: "نقل",
+  "Changer le statut": "تغيير الحالة",
+  "Nouvelle version": "إصدار جديد",
+  "Import historique": "استيراد السجل السابق",
+  "À signer": "بانتظار التوقيع",
+  Signé: "موقّع",
+  Titre: "العنوان",
+  "Compte actif": "حساب نشط",
+  "Identifiant du membre": "معرّف العضو",
+  "Identifiant du siège": "معرّف المقعد",
+  Libellé: "التسمية",
+  "Date de début": "تاريخ البدء",
+  "Date de fin": "تاريخ الانتهاء",
+  "Identifiant de la réunion": "معرّف الاجتماع",
+  "Date de la réunion": "تاريخ الاجتماع",
+  "Heure de début": "وقت البدء",
+  "Heure de fin": "وقت الانتهاء",
+  Lieu: "المكان",
+  Destinataires: "المستلمون",
+  Renvoi: "إعادة الإرسال",
+  "Présences mises à jour": "سجلات الحضور المحدّثة",
+  "Votes invalidés": "الأصوات الملغاة",
+  "Destinataires notifiés": "المستلمون الذين تم إشعارهم",
+  "Début effectif": "البدء الفعلي",
+  "Clôture effective": "الإغلاق الفعلي",
+  Propositions: "الاقتراحات",
+  "Identifiant de la proposition": "معرّف الاقتراح",
+  "Identifiant de la décision": "معرّف القرار",
+  "Ancien responsable": "المسؤول السابق",
+  "Ancienne échéance": "الموعد السابق",
+  Rang: "الترتيب",
+  "Rang précédent": "الترتيب السابق",
+  Visibilité: "نطاق الاطلاع",
+  "Identifiant du fichier": "معرّف الملف",
+  "Identifiant de la version": "معرّف الإصدار",
+  Source: "المصدر",
+  "Champs modifiés": "الحقول المعدّلة",
+})
+
+export function hasUiText(key: string) {
+  return (
+    Object.hasOwn(translations.en, key) || Object.hasOwn(translations.ar, key)
+  )
+}
+
 export function useUiText() {
   const params = useParams<{ lang?: string }>()
   const locale = params.lang ?? "fr"

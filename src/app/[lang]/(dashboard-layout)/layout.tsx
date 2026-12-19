@@ -1,6 +1,6 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
-import { NotificationReminderScheduler } from "@/features/notifications/notification-reminder-scheduler"
+import { NotificationProvider } from "@/features/notifications/notification-provider"
 
 import type { LocaleType } from "@/types"
 import type { ReactNode } from "react"
@@ -33,8 +33,9 @@ export default async function DashboardLayout(props: {
 
   return (
     <AuthGuard initialUser={session.user}>
-      <NotificationReminderScheduler />
-      <Layout dictionary={dictionary}>{children}</Layout>
+      <NotificationProvider key={session.user.id}>
+        <Layout dictionary={dictionary}>{children}</Layout>
+      </NotificationProvider>
     </AuthGuard>
   )
 }

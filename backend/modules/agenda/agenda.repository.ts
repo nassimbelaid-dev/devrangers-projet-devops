@@ -5,7 +5,7 @@ import type {
 } from "@/generated/prisma/client"
 import type { DbClient, Tx } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
-import type { AgendaNoticeDto, AgendaProposalDto } from "./agenda.dto"
+import type { AgendaProposalDto } from "./agenda.dto"
 
 import { hasCapability } from "../auth/permissions"
 import { fileMetadataSelect, toFileMetadataDto } from "../files/files.dto"
@@ -149,43 +149,6 @@ export async function findVisibleAgendaProposals(
         : {}),
     })),
   }
-}
-
-export async function findAgendaNotices(
-  db: DbClient,
-  accountId: string,
-  page: number
-) {
-  const size = 25
-  const where: Prisma.NotificationWhereInput = {
-    recipientAccountId: accountId,
-    targetType: "AGENDA",
-    kind: { in: ["PROPOSITION_AGENDA", "REVUE_AGENDA"] },
-    archivedAt: null,
-    deletedAt: null,
-  }
-  const total = await db.notification.count({ where })
-  const rows =
-    page > Math.ceil(total / size)
-      ? []
-      : await db.notification.findMany({
-          where,
-          select: {
-            id: true,
-            targetId: true,
-            title: true,
-            detail: true,
-            createdAt: true,
-          },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          skip: (page - 1) * size,
-          take: size,
-        })
-  const data: AgendaNoticeDto[] = rows.map((row) => ({
-    ...row,
-    createdAt: row.createdAt.toISOString(),
-  }))
-  return { data, page: { number: page, size, total } }
 }
 
 export async function findVisibleAgendaProposalById(
