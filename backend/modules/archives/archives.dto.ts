@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import type { DocumentType } from "@/generated/prisma/client"
+
 const uuidSchema = z.string().uuid("Identifiant UUID invalide")
 
 const civilDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date_invalide")
@@ -28,4 +30,7 @@ export type ArchiveEntryDto = {
   title: string
   reference: string
   archivedAt: string
+  archivedByName: string | null
+  meetingTitle: string | null
+  documentType?: DocumentType
 }

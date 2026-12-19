@@ -5,6 +5,7 @@ import type { NotificationTarget } from "./notifications.dto"
 import { findVisibleAction } from "../actions/actions.repository"
 import { buildAgendaProposalVisibilityWhere } from "../agenda/agenda.repository"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
+import { buildMinutesVisibilityWhere } from "../minutes/minutes.repository"
 
 export async function canReadNotificationTarget(
   db: DbClient,
@@ -36,15 +37,8 @@ export async function canReadNotificationTarget(
     case "ACTION":
       return !!(await findVisibleAction(db, actor, id))
     case "MINUTES":
-      // Politique de la fiche PV en attendant le module propriétaire.
       return !!(await db.meetingMinutes.findFirst({
-        where: {
-          id,
-          meeting,
-          ...(actor.role === "PRESIDENT" || actor.role === "SECRETARY"
-            ? {}
-            : { status: { in: ["SIGNED", "ARCHIVED"] } }),
-        },
+        where: { AND: [{ id }, buildMinutesVisibilityWhere(actor)] },
         select,
       }))
   }

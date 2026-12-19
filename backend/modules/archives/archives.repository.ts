@@ -3,7 +3,12 @@ import type { DbClient } from "../../db/transaction"
 import type { Actor } from "../auth/auth.dto"
 import type { ArchiveEntryDto, ArchiveEntryType } from "./archives.dto"
 
+import { buildDocumentVisibilityWhere } from "../documents/documents.access"
 import { buildVisibilityWhere } from "../meetings/meetings.repository"
+import {
+  buildMinutesVisibilityWhere,
+  readMinutesMeetingTitle,
+} from "../minutes/minutes.repository"
 
 /**
  * Normalisation casse, accents et ponctuation pour la recherche d'archives.
@@ -58,6 +63,9 @@ export async function findVisibleArchives(
         reference: true,
         title: true,
         archivedAt: true,
+        description: true,
+        archivedByName: true,
+        meeting: { select: { title: true } },
       },
     })
 
@@ -70,8 +78,12 @@ export async function findVisibleArchives(
         title: d.title,
         reference: d.reference,
         archivedAt: d.archivedAt.toISOString(),
+        archivedByName: d.archivedByName,
+        meetingTitle: d.meeting.title,
         archivedAtMs: d.archivedAt.getTime(),
-        searchableText: normalizeArchiveText(`${d.reference} ${d.title}`),
+        searchableText: normalizeArchiveText(
+          `${d.reference} ${d.title} ${d.description} ${d.meeting.title}`
+        ),
       })
     }
   }
@@ -83,22 +95,24 @@ export async function findVisibleArchives(
         status: "ARCHIVED",
         archivedAt: archivedAtFilter,
         ...(params.meetingId ? { meetingId: params.meetingId } : {}),
-        meeting: meetingVisibility,
+        AND: [buildMinutesVisibilityWhere(actor)],
       },
       select: {
         id: true,
         meetingId: true,
         reference: true,
         summary: true,
+        nextSteps: true,
         archivedAt: true,
-        meeting: { select: { title: true } },
+        archivedByName: true,
         officialSnapshot: true,
       },
     })
 
     for (const m of minutesRows) {
       if (!m.archivedAt) continue
-      const title = `PV — ${m.meeting.title}`
+      const meetingTitle = readMinutesMeetingTitle(m.officialSnapshot)
+      const title = meetingTitle ? `PV — ${meetingTitle}` : m.reference
       const snapshotStr = m.officialSnapshot
         ? JSON.stringify(m.officialSnapshot)
         : ""
@@ -109,9 +123,11 @@ export async function findVisibleArchives(
         title,
         reference: m.reference,
         archivedAt: m.archivedAt.toISOString(),
+        archivedByName: m.archivedByName,
+        meetingTitle,
         archivedAtMs: m.archivedAt.getTime(),
         searchableText: normalizeArchiveText(
-          `${m.reference} ${title} ${m.summary} ${snapshotStr}`
+          `${m.reference} ${title} ${m.summary} ${m.nextSteps} ${snapshotStr}`
         ),
       })
     }
@@ -121,6 +137,7 @@ export async function findVisibleArchives(
   if (!params.type || params.type === "DOCUMENT" || params.type === "MINUTES") {
     const docs = await db.document.findMany({
       where: {
+        AND: [buildDocumentVisibilityWhere(actor)],
         status: "ARCHIVED",
         archivedAt: archivedAtFilter,
         ...(params.meetingId ? { meetingId: params.meetingId } : {}),
@@ -131,7 +148,11 @@ export async function findVisibleArchives(
         meetingId: true,
         reference: true,
         title: true,
+        type: true,
+        description: true,
         archivedAt: true,
+        archivedByName: true,
+        meeting: { select: { title: true } },
       },
     })
 
@@ -142,10 +163,15 @@ export async function findVisibleArchives(
         id: doc.id,
         meetingId: doc.meetingId,
         title: doc.title,
+        documentType: doc.type,
         reference: doc.reference,
         archivedAt: doc.archivedAt.toISOString(),
+        archivedByName: doc.archivedByName,
+        meetingTitle: doc.meeting?.title ?? null,
         archivedAtMs: doc.archivedAt.getTime(),
-        searchableText: normalizeArchiveText(`${doc.reference} ${doc.title}`),
+        searchableText: normalizeArchiveText(
+          `${doc.reference} ${doc.title} ${doc.description} ${doc.meeting?.title ?? ""}`
+        ),
       })
     }
   }
@@ -171,14 +197,7 @@ export async function findVisibleArchives(
   const start = (params.page - 1) * params.pageSize
   const pageRows = filtered
     .slice(start, start + params.pageSize)
-    .map(({ type, id, meetingId, title, reference, archivedAt }) => ({
-      type,
-      id,
-      meetingId,
-      title,
-      reference,
-      archivedAt,
-    }))
+    .map(({ searchableText: _text, archivedAtMs: _ms, ...entry }) => entry)
 
   return { total, rows: pageRows }
 }

@@ -1,10 +1,3 @@
-import { listMembers } from "@/lib/api/committee"
-
-export async function loadDashboardMemberCount(signal: AbortSignal) {
-  const response = await listMembers({ status: "active", pageSize: 1 }, signal)
-  return response.page.total
-}
-
 export function frenchDate(
   isoDate: string,
   options?: Intl.DateTimeFormatOptions

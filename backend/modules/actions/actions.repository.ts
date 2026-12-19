@@ -32,7 +32,9 @@ const kanbanOrder = [
   { id: "asc" },
 ] satisfies Prisma.CommitteeActionOrderByWithRelationInput[]
 
-function visibilityWhere(actor: Actor): Prisma.CommitteeActionWhereInput {
+export function buildActionVisibilityWhere(
+  actor: Actor
+): Prisma.CommitteeActionWhereInput {
   if (hasCapability(actor.role, "actions.manage")) return {}
   if (actor.role === "MEMBER" && actor.member) {
     return { assigneeMemberId: actor.member.id }
@@ -47,7 +49,7 @@ export async function findActionPage(
 ) {
   const where: Prisma.CommitteeActionWhereInput = {
     AND: [
-      visibilityWhere(actor),
+      buildActionVisibilityWhere(actor),
       {
         status: query.status,
         assigneeMemberId: query.assigneeMemberId,
@@ -83,7 +85,7 @@ export async function findActionPage(
 
 export function findVisibleAction(db: DbClient, actor: Actor, id: string) {
   return db.committeeAction.findFirst({
-    where: { AND: [{ id }, visibilityWhere(actor)] },
+    where: { AND: [{ id }, buildActionVisibilityWhere(actor)] },
     select: actionSelect,
   })
 }
@@ -95,7 +97,7 @@ export function findVisibleColumn(
   take: number
 ) {
   return db.committeeAction.findMany({
-    where: { AND: [{ status }, visibilityWhere(actor)] },
+    where: { AND: [{ status }, buildActionVisibilityWhere(actor)] },
     select: actionSelect,
     orderBy: kanbanOrder,
     take,

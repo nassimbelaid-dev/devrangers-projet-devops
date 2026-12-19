@@ -1,10 +1,9 @@
 import type {
+  ActionPriority,
   ActionStatus,
   DecisionStatus,
-  NotificationCategory,
-  NotificationKind,
-  NotificationPriority,
 } from "@/generated/prisma/client"
+import type { NotificationDetailDto } from "../notifications/notifications.dto"
 
 export type DashboardMeetingItemDto = {
   id: string
@@ -20,22 +19,27 @@ export type DashboardActionDeadlineDto = {
   title: string
   dueDate: string // YYYY-MM-DD
   status: ActionStatus
+  priority: ActionPriority
   assigneeMemberId: string
   assigneeName: string
   overdue: boolean
 }
 
-export type DashboardNotificationItemDto = {
-  id: string
-  kind: NotificationKind
-  category: NotificationCategory
-  priority: NotificationPriority
-  title: string
-  preview: string
-  context: string
-  createdAt: string
-  readAt: string | null
-}
+export type DashboardNotificationItemDto = Pick<
+  NotificationDetailDto,
+  | "id"
+  | "kind"
+  | "category"
+  | "priority"
+  | "title"
+  | "preview"
+  | "context"
+  | "createdAt"
+  | "readAt"
+  | "titleKey"
+  | "messageKey"
+  | "templateValues"
+>
 
 export type DashboardOverviewDto = {
   meetings: {

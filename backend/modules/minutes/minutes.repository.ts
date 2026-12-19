@@ -4,14 +4,17 @@ import type {
   Prisma,
 } from "@/generated/prisma/client"
 import type { DbClient, Tx } from "../../db/transaction"
+import type { AuditOperation } from "../audit/audit.catalog"
 import type { Actor } from "../auth/auth.dto"
 import type { MinutesDetailDto, MinutesSummaryDto } from "./minutes.dto"
 
+import { record } from "../audit/audit.service"
 import {
   buildVisibilityWhere,
   toCivilDate,
   toLocalTime,
 } from "../meetings/meetings.repository"
+import { emit } from "../notifications/notifications.emission"
 
 export const MINUTES_SNAPSHOT_VERSION = 1
 
@@ -79,6 +82,17 @@ function toIsoOrNull(val: Date | null): string | null {
   return val ? val.toISOString() : null
 }
 
+export function readMinutesMeetingTitle(
+  snapshot: Prisma.JsonValue
+): string | null {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot))
+    return null
+  const meeting = snapshot.meeting
+  if (!meeting || typeof meeting !== "object" || Array.isArray(meeting))
+    return null
+  return typeof meeting.title === "string" ? meeting.title : null
+}
+
 function toSummaryDto(row: MinutesRow): MinutesSummaryDto {
   return {
     id: row.id,
@@ -101,7 +115,10 @@ function toSummaryDto(row: MinutesRow): MinutesSummaryDto {
     snapshotVersion: row.snapshotVersion,
     meeting: {
       id: row.meeting.id,
-      title: row.meeting.title,
+      title:
+        row.status === "DRAFT"
+          ? row.meeting.title
+          : (readMinutesMeetingTitle(row.officialSnapshot) ?? row.reference),
       meetingDate: toCivilDate(row.meeting.meetingDate),
       startTime: toLocalTime(row.meeting.startTime),
       endTime: toLocalTime(row.meeting.endTime),
@@ -139,7 +156,7 @@ export async function allocateNextMinutesReference(
 /* -------------------------------- Capture officielle ------------------------ */
 
 export async function buildOfficialMinutesSnapshot(
-  tx: Tx,
+  tx: DbClient,
   meetingId: string
 ): Promise<Prisma.InputJsonValue> {
   const meeting = await tx.meeting.findUniqueOrThrow({
@@ -152,6 +169,9 @@ export async function buildOfficialMinutesSnapshot(
       endTime: true,
       location: true,
       description: true,
+      status: true,
+      startedAt: true,
+      closedAt: true,
       participants: {
         select: {
           id: true,
@@ -241,6 +261,9 @@ export async function buildOfficialMinutesSnapshot(
       endTime: toLocalTime(meeting.endTime),
       location: meeting.location,
       description: meeting.description,
+      status: meeting.status,
+      startedAt: toIsoOrNull(meeting.startedAt),
+      closedAt: toIsoOrNull(meeting.closedAt),
     },
     participants: meeting.participants.map((p) => ({
       id: p.id,
@@ -310,6 +333,7 @@ export async function findVisibleMinutesList(
   params: {
     status?: MinutesStatus
     meetingId?: string
+    q?: string
     page: number
     pageSize: number
   }
@@ -321,13 +345,50 @@ export async function findVisibleMinutesList(
   if (params.meetingId) filters.push({ meetingId: params.meetingId })
 
   const where: Prisma.MeetingMinutesWhereInput = { AND: filters }
+  const orderBy = [{ updatedAt: "desc" }, { id: "asc" }] as const
+
+  if (params.q) {
+    const query = params.q.toLowerCase()
+    const rows = await db.meetingMinutes.findMany({
+      where,
+      select: minutesSelect,
+      orderBy: [...orderBy],
+    })
+    const matches = []
+    for (const row of rows) {
+      const snapshot =
+        row.status === "DRAFT"
+          ? await buildOfficialMinutesSnapshot(db, row.meetingId)
+          : row.officialSnapshot
+      if (
+        [
+          row.reference,
+          row.summary,
+          row.nextSteps,
+          row.secretaryName,
+          row.presidentName,
+          row.signedByName,
+          JSON.stringify(snapshot),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(query)
+      )
+        matches.push(row)
+    }
+    const offset = (params.page - 1) * params.pageSize
+    return {
+      total: matches.length,
+      rows: matches.slice(offset, offset + params.pageSize).map(toSummaryDto),
+    }
+  }
 
   const [total, rows] = await Promise.all([
     db.meetingMinutes.count({ where }),
     db.meetingMinutes.findMany({
       where,
       select: minutesSelect,
-      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      orderBy: [...orderBy],
       skip: (params.page - 1) * params.pageSize,
       take: params.pageSize,
     }),
@@ -354,6 +415,10 @@ export async function findVisibleMinutesById(
   return {
     ...toSummaryDto(row),
     officialSnapshot: row.status === "DRAFT" ? null : row.officialSnapshot,
+    draftPreview:
+      row.status === "DRAFT"
+        ? await buildOfficialMinutesSnapshot(db, row.meetingId)
+        : null,
   }
 }
 
@@ -409,8 +474,9 @@ export async function insertMinutesNotifications(
   })
   if (recipients.length === 0) return
 
-  await tx.notification.createMany({
-    data: recipients.map((r) => ({
+  await emit(
+    tx,
+    recipients.map((r) => ({
       recipientAccountId: r.id,
       senderAccountId: params.senderAccountId,
       senderName: params.senderName,
@@ -424,27 +490,18 @@ export async function insertMinutesNotifications(
       dedupeKey: `${params.dedupePrefix}:${r.id}`,
       targetType: "MINUTES",
       targetId: params.minutesId,
-    })),
-    skipDuplicates: true,
-  })
+    }))
+  )
 }
 
 export function insertMinutesAuditEvent(
   tx: Tx,
   params: {
     actorAccountId: string
-    operation: string
+    operation: AuditOperation
     entityId: string
     details?: Prisma.InputJsonValue
   }
 ) {
-  return tx.auditEvent.create({
-    data: {
-      actorAccountId: params.actorAccountId,
-      operation: params.operation,
-      entityType: "MINUTES",
-      entityId: params.entityId,
-      details: params.details,
-    },
-  })
+  return record(tx, { ...params, entityType: "MINUTES" })
 }

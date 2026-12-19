@@ -171,7 +171,7 @@ export async function createMinutes(
       actorAccountId: freshActor.accountId,
       operation: "MINUTES_CREATED",
       entityId: created.id,
-      details: { meetingId, reference },
+      details: { status: "DRAFT", version: 1 },
     })
 
     return created.id
@@ -215,6 +215,7 @@ export async function updateMinutes(
       actorAccountId: freshActor.accountId,
       operation: "MINUTES_UPDATED",
       entityId: id,
+      details: { status: "DRAFT", version: minutes.version },
     })
   })
 
@@ -301,7 +302,7 @@ export async function submitMinutes(
       actorAccountId: freshActor.accountId,
       operation: "MINUTES_SUBMITTED",
       entityId: id,
-      details: { version: nextVersion },
+      details: { status: "TO_SIGN", version: nextVersion },
     })
   })
 
@@ -365,7 +366,7 @@ export async function returnMinutes(
       actorAccountId: freshActor.accountId,
       operation: "MINUTES_RETURNED",
       entityId: id,
-      details: { correctionNote: input.correctionNote },
+      details: { status: "DRAFT", version: minutes.version },
     })
   })
 
@@ -456,7 +457,7 @@ export async function signMinutes(
       entityId: id,
       details: {
         version: minutes.version,
-        meetingId: minutes.meetingId,
+        status: "SIGNED",
       },
     })
   })
@@ -501,6 +502,7 @@ export async function archiveMinutes(
       actorAccountId: freshActor.accountId,
       operation: "MINUTES_ARCHIVED",
       entityId: id,
+      details: { status: "ARCHIVED", version: minutes.version },
     })
   })
 
