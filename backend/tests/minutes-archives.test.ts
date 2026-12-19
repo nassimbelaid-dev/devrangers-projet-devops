@@ -389,7 +389,7 @@ describe("procès-verbaux : droits, création, édition et unicité", () => {
     assert.equal((await dupRes.json()).error.code, "MINUTES_ALREADY_EXISTS")
   })
 
-  it("3. masque les PV DRAFT et TO_SIGN aux rôles MEMBER, ARCHIVIST et ADMIN (404)", async () => {
+  it("3. ouvre la lecture des PV DRAFT et TO_SIGN à ADMIN sans autoriser leur modification", async () => {
     const secretary = await signInAs("secretaire@comite.test")
     const president = await signInAs("president@comite.test")
     const member = await signInAs("membre@comite.test")
@@ -411,7 +411,7 @@ describe("procès-verbaux : droits, création, édition et unicité", () => {
       president,
       [accSec.member_id, accPres.member_id, accMem.member_id],
       "2026-10-08",
-      { start: true }
+      { close: true, markPresent: true }
     )
 
     const pv = (
@@ -446,18 +446,64 @@ describe("procès-verbaux : droits, création, édition et unicité", () => {
       200
     )
 
-    // MEMBER, ARCHIVIST et ADMIN ne voient pas le DRAFT
-    for (const cookie of [member, archivist, admin]) {
+    const path = `${MINUTES}/${pv.id}`
+    for (const status of ["DRAFT", "TO_SIGN"]) {
+      const read = await b.getMinutesRoute(
+        request(path, { cookie: admin }),
+        routeParams(pv.id)
+      )
+      assert.equal(read.status, 200)
+      assert.equal((await read.json()).data.status, status)
       assert.equal(
         (
-          await b.getMinutesRoute(
-            request(`${MINUTES}/${pv.id}`, { cookie }),
+          await b.updateMinutesRoute(
+            request(path, {
+              ...jsonReq("PATCH", { summary: "Interdit" }),
+              cookie: admin,
+            }),
             routeParams(pv.id)
           )
         ).status,
-        404
+        403
       )
+      for (const cookie of [member, archivist]) {
+        assert.equal(
+          (
+            await b.getMinutesRoute(
+              request(path, { cookie }),
+              routeParams(pv.id)
+            )
+          ).status,
+          404
+        )
+      }
+      if (status === "DRAFT") {
+        assert.equal(
+          (
+            await b.submitMinutesRoute(
+              request(`${path}/submit`, {
+                method: "POST",
+                cookie: secretary,
+              }),
+              routeParams(pv.id)
+            )
+          ).status,
+          200
+        )
+      }
     }
+    assert.equal(
+      (
+        await b.signMinutesRoute(
+          request(`${path}/sign`, {
+            ...jsonReq("POST", { expectedVersion: pv.version + 1 }),
+            cookie: admin,
+          }),
+          routeParams(pv.id)
+        )
+      ).status,
+      403
+    )
   })
 })
 
@@ -1230,5 +1276,15 @@ describe("archivage (PV, décisions, documents) et recherche unifiée", () => {
     )
     assert.equal(privateSearch.status, 200)
     assert.equal((await privateSearch.json()).page.total, 0)
+    const admin = await signInAs("admin@comite.test")
+    const adminArchives = await b.listArchivesRoute(
+      request(`${ARCHIVES}?meetingId=${meetingId}`, { cookie: admin })
+    )
+    assert.equal(adminArchives.status, 200)
+    assert.ok(
+      (await adminArchives.json()).data.some(
+        ({ id }: { id: string }) => id === decId
+      )
+    )
   })
 })

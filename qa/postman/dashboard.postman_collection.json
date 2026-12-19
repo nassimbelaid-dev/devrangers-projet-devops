@@ -101,7 +101,7 @@
       ]
     },
     {
-      "name": "3 — Vue ADMIN (périmètre vide)",
+      "name": "3 — Vue ADMIN (supervision globale)",
       "item": [
         {
           "name": "3.1 Connexion ADMIN (200)",
@@ -132,9 +132,9 @@
                 "exec": [
                   "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
                   "const data = pm.response.json().data;",
-                  "pm.expect(data.meetings.upcomingTotal).to.eql(0);",
-                  "pm.expect(data.actions.total).to.eql(0);",
-                  "pm.expect(data.decisions.total).to.eql(0);"
+                  "pm.expect(data.meetings.upcoming.length).to.eql(Math.min(data.meetings.upcomingTotal, 3));",
+                  "pm.expect(data.actions.total).to.eql(Object.values(data.actions.byStatus).reduce((total, count) => total + count, 0));",
+                  "pm.expect(data.decisions.total).to.eql(Object.values(data.decisions.byStatus).reduce((total, count) => total + count, 0));"
                 ]
               }
             }

@@ -51,7 +51,7 @@ const ROLES_BY_CAPABILITY: Record<Capability, readonly AccountRole[]> = {
   "meetings.run": ["PRESIDENT"],
   "attendance.manage": ["PRESIDENT", "SECRETARY"],
   "agenda.readValidated": ALL_ROLES,
-  "agenda.readProposals": ["PRESIDENT", "SECRETARY", "MEMBER"],
+  "agenda.readProposals": ["ADMIN", "PRESIDENT", "SECRETARY", "MEMBER"],
   "agenda.propose": ["PRESIDENT", "SECRETARY", "MEMBER"],
   "agenda.review": ["PRESIDENT"],
   // À CONFIRMER : ROLES_ET_PERMISSIONS.md prévoit aussi le secrétaire ; la matrice

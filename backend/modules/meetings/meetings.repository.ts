@@ -36,7 +36,11 @@ function toIsoOrNull(value: Date | null): string | null {
 /* -------------------------------- Périmètre de lecture ---------------------- */
 
 export function buildVisibilityWhere(actor: Actor): Prisma.MeetingWhereInput {
-  if (actor.role === "PRESIDENT" || actor.role === "SECRETARY") {
+  if (
+    actor.role === "ADMIN" ||
+    actor.role === "PRESIDENT" ||
+    actor.role === "SECRETARY"
+  ) {
     return {}
   }
 

@@ -451,6 +451,11 @@ it("hérite de la visibilité de la réunion et valide les filtres", async () =>
   )
   await error(await getDocument(linked.id, "yanis"), 404, "NOT_FOUND")
   await error(await download(fileId, "yanis"), 404, "NOT_FOUND")
+  assert.equal(
+    (await data<Document>(await getDocument(linked.id, "admin"))).id,
+    linked.id
+  )
+  assert.equal((await download(fileId, "admin")).status, 200)
   const query = `?meetingId=${meeting.id}`
   const list = await data<(Document & { latestVersion: number | null })[]>(
     await backend.docs.GET(request(DOCUMENTS + query, "membre"))
@@ -460,6 +465,13 @@ it("hérite de la visibilité de la réunion et valide les filtres", async () =>
     [linked.id]
   )
   assert.equal(list[0]?.latestVersion, 1)
+  const adminList = await data<Document[]>(
+    await backend.docs.GET(request(DOCUMENTS + query, "admin"))
+  )
+  assert.deepEqual(
+    adminList.map(({ id }) => id),
+    [linked.id]
+  )
   const byMeetingTitle = await data<Document[]>(
     await backend.docs.GET(
       request(

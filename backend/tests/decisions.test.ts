@@ -549,6 +549,13 @@ describe("consultation, issues de scrutin, historique et contrat Actions", () =>
     const listBody = await listRes.json()
     assert.equal(listBody.page.total, 3)
 
+    const admin = await signInAs("admin@comite.test")
+    const adminList = await b.listDecisionsRoute(
+      request(`${DECISIONS}?meetingId=${meetingId}`, { cookie: admin })
+    )
+    assert.equal(adminList.status, 200)
+    assert.deepEqual((await adminList.json()).data, listBody.data)
+
     const noQuorumDetailRes = await b.getDecisionRoute(
       request(`${DECISIONS}/${dNoQuorumId}`, { cookie: secretary }),
       routeParams(dNoQuorumId)

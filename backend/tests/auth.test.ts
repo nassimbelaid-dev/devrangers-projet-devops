@@ -541,6 +541,7 @@ describe("rôles et permissions", () => {
   const expected = {
     ADMIN: [
       "accounts.administer",
+      "agenda.readProposals",
       "agenda.readValidated",
       "audit.read",
       "notifications.self",

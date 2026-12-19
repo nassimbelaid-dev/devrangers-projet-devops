@@ -35,7 +35,8 @@ const kanbanOrder = [
 export function buildActionVisibilityWhere(
   actor: Actor
 ): Prisma.CommitteeActionWhereInput {
-  if (hasCapability(actor.role, "actions.manage")) return {}
+  if (actor.role === "ADMIN" || hasCapability(actor.role, "actions.manage"))
+    return {}
   if (actor.role === "MEMBER" && actor.member) {
     return { assigneeMemberId: actor.member.id }
   }
