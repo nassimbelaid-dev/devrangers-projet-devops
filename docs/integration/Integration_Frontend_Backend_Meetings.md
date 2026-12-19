@@ -75,7 +75,7 @@ La liste utilise des bornes de dates inclusives et une recherche par titre, lieu
 
 | Rôle             | Réunions visibles                      | Planifier, modifier, convoquer, annuler | Démarrer, clôturer | Présences en cours | Agenda                                                                    |
 | ---------------- | -------------------------------------- | --------------------------------------- | ------------------ | ------------------ | ------------------------------------------------------------------------- |
-| Administrateur   | Invité, si rattaché                    | —                                       | —                  | —                  | Validé uniquement sur les réunions visibles                               |
+| Administrateur   | Toutes les réunions                    | —                                       | —                  | —                  | Tous les états des propositions                                           |
 | Président        | Toutes                                 | —                                       | Oui                | Oui                | Toutes les propositions, proposer si rattaché, valider, rejeter, ordonner |
 | Secrétaire       | Toutes                                 | Oui                                     | —                  | Oui                | Toutes les propositions, proposer si rattaché                             |
 | Archiviste       | Invité, ou réunion clôturée / PV signé | —                                       | —                  | —                  | Validé sur les réunions visibles                                          |

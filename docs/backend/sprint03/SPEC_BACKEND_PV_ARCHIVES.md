@@ -12,7 +12,7 @@
 | Signer                    | Le président signe la version soumise attendue d’un `TO_SIGN` de réunion `CLOSED`. La signature métier authentifiée réutilise la capture et fait passer la réunion à `MINUTES_SIGNED`.          |
 | Archiver                  | L’archiviste (`archives.archive`) archive un PV `SIGNED`, une décision `ADOPTED` ou `REJECTED` de réunion `CLOSED`/`MINUTES_SIGNED`, ou un document éligible selon MET-25.                      |
 
-- Seuls le président et la secrétaire lisent `DRAFT` et `TO_SIGN`. Les cinq rôles peuvent lire `SIGNED` et `ARCHIVED` dans leur périmètre d’objet. Les archives de décisions et de documents conservent leurs politiques d’origine. La liste, le détail, la recherche et l’impression utilisent les mêmes droits.
+- Le président, la secrétaire et l’administrateur lisent `DRAFT` et `TO_SIGN`. Les cinq rôles peuvent lire `SIGNED` et `ARCHIVED` dans leur périmètre d’objet, global pour l’administrateur. Les archives de décisions et de documents conservent leurs politiques d’origine.
 - Renseigner l’identité et l’instant d’archivage côté serveur. Préserver le contenu, les versions et les résultats. Aucun désarchivage ni suppression ordinaire des objets archivés. Un document doit être visible et éligible. Exclure les documents de séance `IN_PROGRESS` et confirmer les cas ouverts, dont le rattachement à une réunion `PLANNED`, avant de les exposer.
 
 ## Routes et données

@@ -208,9 +208,9 @@ Toutes les opérations requièrent une session valide, un compte actif, les perm
 
 ## 5. Accès et ciblage
 
-Les réunions restent consultables dans le périmètre d’invitation et des accès métier existants. Appliquer ce périmètre aux listes, au calendrier, aux détails et aux liens directs. Le président, le secrétaire, les titulaires et les suppléants peuvent consulter les propositions d’autrui, quel que soit leur état, dans les réunions auxquelles ils ont accès. Les droits d’écriture restent soumis à leurs propres conditions. Pour les propositions d’autrui, le frontend expose les points validés à l’admin et à l’archiviste dans leurs réunions accessibles. L’extension éventuelle aux autres propositions pour ces deux rôles reste à arbitrer.
+Les listes, le calendrier, le détail et les liens directs réutilisent le périmètre des réunions. L’administrateur dispose d’une lecture globale de supervision. Le président, le secrétaire, les titulaires et les suppléants consultent les propositions d’autrui dans les réunions auxquelles ils ont accès. L’archiviste consulte les points validés de ses réunions accessibles. Les droits d’écriture suivent leurs conditions métier.
 
-La consultation des scrutins expose le vote propre et les résultats agrégés autorisés. Aucun rôle ne peut consulter les choix nominatifs des autres votants, y compris via l’audit ou l’export.
+La consultation des scrutins expose les résultats agrégés après clôture et, pour les votants autorisés, le vote propre. Le compte administrateur reçoit uniquement les résultats agrégés publiés et les métadonnées du scrutin, même si un bulletin est rattaché à son membre. Aucun rôle ne peut consulter les choix nominatifs des autres votants, y compris via l’audit ou l’export.
 
 ### 5.1. Lecture documentaire
 
@@ -219,7 +219,7 @@ La consultation des scrutins expose le vote propre et les résultats agrégés a
 | Document COMMITTEE   |  Oui  |    Oui    |    Oui    |    Oui    |  Oui   |
 | Document PRESIDENCY  |  Oui  |    Oui    |    Oui    |    Oui    |  Non   |
 | Document ARCHIVES    |  Oui  |    Oui    |    Non    |    Oui    |  Non   |
-| PV DRAFT / TO_SIGN   |  Non  |    Oui    |    Oui    |    Non    |  Non   |
+| PV DRAFT / TO_SIGN   |  Oui  |    Oui    |    Oui    |    Non    |  Non   |
 | PV SIGNED / ARCHIVED |  Oui  |    Oui    |    Oui    |    Oui    |  Oui   |
 
 Sous réserve du compte actif et du périmètre autorisé. Les archives conservent les droits d'origine ; ne pas confondre visibilité ARCHIVES et statut ARCHIVED. L'admin n'acquiert pas les droits d'écriture métier du président/secrétaire/archiviste.

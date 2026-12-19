@@ -47,7 +47,7 @@ Exemple de réponse proposé pour un compte dont toutes les vues sont vides.
 
 ## Recette à livrer
 
-- Comparer l’aperçu aux listes sources pour les cinq rôles, notamment un membre titulaire, un suppléant, un compte sans invitation et un administrateur sans périmètre métier global.
+- Comparer l’aperçu aux listes sources pour les cinq rôles, notamment les membres titulaires et suppléants, un membre sans invitation et l’administrateur en supervision globale.
 - Tester plus de trois réunions accessibles et plusieurs inaccessibles, mandats à leurs bornes, actions d’un autre membre, échéances à la limite du jour et décisions sans quorum. Vérifier l’accord entre cloche et tableau de bord après lecture, archivage et retrait d’une notification.
 - Exécuter `pnpm test:backend` sur la base isolée. Remettre DTO, exemple avec des données, droits par collection et codes d’erreur. [Base de test](../../database/TESTS_BDD.md)
 
