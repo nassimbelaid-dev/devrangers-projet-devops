@@ -36,7 +36,7 @@ Le système actuel est un prototype frontend : les sessions, les comptes et les 
 - `archivist` représente l'administration chargée des archives au sens du sujet du professeur. Il ne s'agit pas du rôle `admin`.
 - Le suppléant n'est pas un sixième rôle technique. Il partage le rôle `member` et est distingué par son type de membre et son siège.
 - Le président et le secrétaire ne disposent pas d'un vote supplémentaire en raison de leur fonction : ils restent soumis aux règles de mandat, de siège et de présence.
-- L'administrateur technique ne valide pas l'ordre du jour, ne conduit pas les réunions, ne vote pas, ne signe pas les PV et n'archive pas en lieu et place des acteurs métier.
+- L’administrateur supervise les activités du comité en lecture seule, avec ou sans membre rattaché. Il conserve l’administration des comptes, de l’annuaire, des mandats et des sièges ainsi que la lecture du journal d’audit.
 
 ## 3. Matrice des droits
 
@@ -61,7 +61,7 @@ Les colonnes **Tit.** et **Sup.** représentent deux catégories du même rôle 
 | Envoyer / renvoyer les convocations internes                                                                   |     —     |     C      |  —   |  —   |    —     |   —   |
 | Proposer un point en son nom dans une réunion planifiée et accessible                                          |     C     |     C      |  C   |  C   |    —     |   —   |
 | Consulter les points validés d’une réunion accessible                                                          |     C     |     C      |  C   |  C   |    C     |   C   |
-| Consulter les propositions proposées ou rejetées d’autrui dans une réunion accessible                          |     C     |     C      |  C   |  C   |    —     |   —   |
+| Consulter les propositions proposées ou rejetées d’autrui dans une réunion accessible                          |     C     |     C      |  C   |  C   |    —     |   O   |
 | Retirer sa propre proposition proposée ou rejetée, sans référence métier, dans une réunion planifiée           |     C     |     C      |  C   |  C   |    —     |   —   |
 | Valider ou rejeter une proposition, y compris celle du secrétaire (motif non vide obligatoire pour tout rejet) |     C     |     —      |  —   |  —   |    —     |   —   |
 | Réordonner les points validés de l’ordre du jour tant que la réunion est planifiée                             |     C     |     —      |  —   |  —   |    —     |   —   |
@@ -125,6 +125,18 @@ Les droits de création de décision et de gestion des actions ci-dessous sont c
 
 La clôture du scrutin détermine l’issue et déclenche l’avis de décision finale. Une commande de publication distincte, si elle est requise, reste à arbitrer. Les lectures documentaires suivent la [matrice de visibilité](database/REGLES_INTEGRITE.md#51-lecture-documentaire). Tous les rôles accèdent à leur propre profil. Le formulaire du prototype permet de modifier le prénom, le nom, l’adresse e-mail de contact, le téléphone, la fonction affichée, le département et la présentation. L’adresse de connexion, le rôle et le mandat sont gérés séparément.
 
+### 3.5. Périmètre de supervision de l’Administrateur
+
+| Domaine                   | Lecture d’un compte `ADMIN` actif                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Réunions et ordre du jour | Toutes les réunions, tous les statuts, tous les points et propositions avec leurs pièces jointes.                                                                   |
+| Décisions et scrutins     | Toutes les décisions et tous les scrutins. Résultats agrégés uniquement à la clôture. Aucun vote individuel, même si le compte est lié à un membre ayant déjà voté. |
+| Actions                   | Toutes les actions, quel que soit leur état ou leur responsable.                                                                                                    |
+| Documents, PV et archives | Tous les documents, leurs versions et fichiers, tous les PV y compris `DRAFT` et `TO_SIGN`, et les archives de ces ressources.                                      |
+| Tableau de bord           | Agrégats des listes métier accessibles. La cloche et le centre affichent la boîte du compte connecté.                                                               |
+
+Les commandes de séance, de proposition, de vote, de suivi, de validation, de signature et d’archivage restent réservées aux rôles déjà habilités dans les matrices ci-dessus.
+
 ## 4. Logique métier par domaine
 
 ### 4.1. Comptes, membres, mandats et sièges
@@ -154,7 +166,7 @@ Règles à conserver :
 - Aucun saut d'étape ni retour arbitraire vers un état antérieur.
 - Pendant la planification, le secrétaire peut préparer la réunion et envoyer ses convocations. Le président peut valider ou rejeter les propositions et réordonner les points validés de l’ordre du jour.
 - L’annulation passe par une commande dédiée, sans nouvel attribut d’annulation. Elle reste possible avant toute convocation et ne produit alors aucun avis.
-- Le prototype donne au président et au secrétaire accès aux réunions, et aux autres comptes accès aux réunions où leur membre figure parmi les participants. L’archiviste accède aussi aux réunions clôturées ou avec PV signé. Les listes, le calendrier, le détail et les liens directs suivent ce périmètre.
+- Le président, le secrétaire et l’administrateur consultent toutes les réunions. Les autres comptes voient les réunions où leur membre figure parmi les participants. L’archiviste accède aussi aux réunions clôturées ou avec PV signé. Les listes, le calendrier, le détail et les liens directs suivent ce périmètre.
 - Pendant la séance, le président et le secrétaire peuvent renseigner les présences. Les membres éligibles votent. L'ordre du jour officiel et les informations initiales ne doivent plus être librement modifiables.
 - Après clôture, aucun nouveau scrutin ne peut être lancé ; les présences, résultats et éléments de séance doivent être préservés.
 - La signature du PV ne met pas fin au suivi des actions issues de la réunion.
@@ -162,7 +174,7 @@ Règles à conserver :
 
 ### 4.3. Ordre du jour collaboratif
 
-- Le président, le secrétaire, les titulaires et les suppléants peuvent proposer en leur nom pendant la planification. Ils peuvent aussi consulter les propositions des autres membres dans chaque réunion accessible, y compris celles qui sont proposées ou rejetées. Les droits de modification, de retrait, de revue et de réordonnancement suivent leurs règles propres. Dans les réunions accessibles, l’admin et l’archiviste voient les propositions d’autrui qui ont été validées. Toute extension de cette lecture à leurs rôles reste à arbitrer.
+- Le président, le secrétaire, les titulaires et les suppléants peuvent proposer en leur nom pendant la planification et consulter les propositions des autres membres dans leurs réunions accessibles. L’administrateur peut lire les propositions dans les trois états pour toutes les réunions. L’archiviste voit les points validés dans son périmètre. Les droits de modification, de retrait, de revue et de réordonnancement suivent leurs règles propres.
 - Chaque proposition identifie son auteur, son contenu et sa réunion.
 - Seul le président peut valider ou rejeter une proposition, y compris une proposition créée par le secrétaire. Tout rejet exige un motif non vide après retrait des espaces en début et en fin.
 - Seules les propositions validées figurent à l’ordre du jour officiel. Seul le président peut les réordonner, et uniquement tant que la réunion est planifiée.
@@ -399,7 +411,7 @@ Le rôle, le signataire, le votant, l'archiveur et le destinataire ne doivent pa
 
 ## 8. Points à arbitrer avant de figer les API
 
-1. Préciser le périmètre serveur des champs de l’annuaire, des accès aux réunions hors invitation et des pièces d’agenda. Toute extension aux propositions proposées ou rejetées pour l’admin ou l’archiviste reste à décider.
+1. Préciser le périmètre des champs de l’annuaire et les éventuelles extensions de consultation pour l’archiviste.
 2. Définir les opérations de resoumission ou de remise en attente d’une proposition et l’éventuelle obligation d’un motif de retour du PV. Le prototype propose ces transitions d’agenda et retourne le PV au brouillon sans exiger de motif.
 3. Préciser la conservation des membres, mandats, pièces et actions, notamment le cas d’une action retirée entre soumission et signature du PV.
 4. Confirmer les règles de séance encore ouvertes, le périmètre des résultats agrégés pendant un scrutin ouvert et l’éventuel avis de publication distinct d’une décision.

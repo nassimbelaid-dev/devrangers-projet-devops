@@ -205,16 +205,30 @@ describe("sécurité HTTP et en-têtes", () => {
     assert.ok(body.data.notifications)
   })
 
-  it("5. retourne des zéros et listes vides pour un ADMIN sans périmètre métier global", async () => {
+  it("5. ADMIN sans membre lié reçoit les agrégats globaux et sa boîte personnelle", async () => {
+    const [{ id }] = await sql<{ id: string }>(
+      `INSERT INTO meetings (id, title, meeting_date, start_time, end_time, location, status)
+       VALUES (gen_random_uuid(), 'Supervision', '2099-12-19', '09:00', '11:00', 'Conseil', 'PLANNED') RETURNING id`
+    )
+    await sql(
+      `INSERT INTO decisions (id, meeting_id, reference, title, decision_date)
+       VALUES (gen_random_uuid(), $1, 'DEC-SUP', 'Délibération', '2099-12-19')`,
+      [id]
+    )
+    await sql(
+      `INSERT INTO actions (id, assignee_member_id, title, due_date, status, sort_order)
+       SELECT gen_random_uuid(), member_id, 'Suivi', '2099-12-20', 'TODO', 1 FROM accounts WHERE email = 'membre@comite.test'`
+    )
     const admin = await signInAs("admin@comite.test")
     const res = await b.overviewRoute(request(OVERVIEW, { cookie: admin }))
     assert.equal(res.status, 200)
     const data = (await res.json()).data
-    assert.equal(data.meetings.upcomingTotal, 0)
-    assert.deepEqual(data.meetings.upcoming, [])
-    assert.equal(data.actions.total, 0)
-    assert.deepEqual(data.actions.upcomingDeadlines, [])
-    assert.equal(data.decisions.total, 0)
+    assert.equal(data.meetings.upcomingTotal, 1)
+    assert.equal(data.meetings.upcoming[0].id, id)
+    assert.equal(data.actions.total, 1)
+    assert.equal(data.actions.upcomingDeadlines[0].title, "Suivi")
+    assert.equal(data.decisions.total, 1)
+    assert.equal(data.decisions.byStatus.PENDING, 1)
     assert.equal(data.notifications.unreadCount, 0)
     assert.deepEqual(data.notifications.recent, [])
   })

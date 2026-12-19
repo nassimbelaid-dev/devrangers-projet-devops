@@ -154,7 +154,7 @@ after(async () => {
 /* ---------------------------------- Tests ----------------------------------- */
 
 describe("périmètre de visibilité et droits de lecture par rôle", () => {
-  it("autorise titulaire et suppléant invités à voir toutes les propositions (y compris rejetées), refuse un non-invité, et limite admin/archiviste aux points approuvés", async () => {
+  it("autorise ADMIN et les membres invités à lire toutes les propositions et limite ARCHIVIST", async () => {
     const secretary = await signInAs("secretaire@comite.test")
     const president = await signInAs("president@comite.test")
 
@@ -417,39 +417,37 @@ describe("périmètre de visibilité et droits de lecture par rôle", () => {
     assert.equal(archivistList.page.total, 1)
     assert.equal(archivistList.data[0].id, propApprovedId)
 
-    const unlinkedAdmin = await signInAs("admin@comite.test")
-    assert.equal(
-      (
-        await b.listProposalsRoute(
-          request(`${PROPOSALS}?meetingId=${meetingId}`, {
-            cookie: unlinkedAdmin,
-          })
-        )
-      ).status,
-      404
+    const admin = await signInAs("admin@comite.test")
+    const adminList = await b.listProposalsRoute(
+      request(`${PROPOSALS}?meetingId=${meetingId}`, { cookie: admin })
     )
-
-    // Exercer la règle ADMIN avec un membre déjà participant à cette réunion de test.
-    await sql(
-      "UPDATE accounts SET role = 'ADMIN' WHERE email = 'sub.agenda@comite.test'"
-    )
-    const linkedAdmin = await signInAs("sub.agenda@comite.test")
-    const linkedAdminList = await b.listProposalsRoute(
-      request(`${PROPOSALS}?meetingId=${meetingId}`, { cookie: linkedAdmin })
-    )
-    assert.equal(linkedAdminList.status, 200)
+    assert.equal(adminList.status, 200)
     assert.deepEqual(
-      (await linkedAdminList.json()).data.map(({ id }: { id: string }) => id),
-      [propApprovedId]
+      new Set(
+        (await adminList.json()).data.map(({ id }: { id: string }) => id)
+      ),
+      new Set([propApprovedId, propProposedId, propRejectedId])
     )
     assert.equal(
       (
         await b.getProposalRoute(
-          request(`${PROPOSALS}/${propRejectedId}`, { cookie: linkedAdmin }),
+          request(`${PROPOSALS}/${propRejectedId}`, { cookie: admin }),
           routeParams(propRejectedId)
         )
       ).status,
-      404
+      200
+    )
+    assert.equal(
+      (
+        await b.reviewProposalRoute(
+          request(`${PROPOSALS}/${propProposedId}/review`, {
+            ...jsonReq("POST", { decision: "APPROVED" }),
+            cookie: admin,
+          }),
+          routeParams(propProposedId)
+        )
+      ).status,
+      403
     )
 
     // L'archiviste ne peut pas lire un point PROPOSED ou REJECTED (404)

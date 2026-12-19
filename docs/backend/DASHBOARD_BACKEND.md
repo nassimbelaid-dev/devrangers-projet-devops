@@ -12,7 +12,7 @@
 ## 2. Ce que ça fait concrètement
 
 - Une seule route (`GET /api/v1/dashboard/overview`) renvoie tout l'aperçu du compte connecté, sans table dédiée en base de données.
-- Chaque rôle ne voit que ce qui est autorisé dans son périmètre métier (le filtrage est appliqué avant de compter et de limiter). Un compte `ADMIN` sans membre rattaché obtient donc des zéros et des listes vides.
+- Les filtres métier sont appliqués avant de compter et de limiter. Les agrégats Réunions, Actions et Décisions de `ADMIN` sont globaux, même si son compte n’est pas rattaché à un membre. Les notifications restent personnelles.
 - **Réunions** : compte toutes les réunions `PLANNED` accessibles à partir de la date du jour à Alger (`Africa/Algiers`) et retourne les 3 premières (triées par date, heure puis UUID).
 - **Membres actifs** : compte les membres distincts ayant un mandat dont les bornes (`startDate` / `endDate`) incluent la date du jour.
 - **Actions** : compte les actions par statut (`TODO`, `IN_PROGRESS`, `DONE`) — limitées à la propre affectation pour un `MEMBER` — et renvoie les 4 prochaines échéances hors `DONE` avec le booléen `overdue` calculé selon la date civile d'Alger.

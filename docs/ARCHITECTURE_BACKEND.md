@@ -349,7 +349,7 @@ stateDiagram-v2
 
 Archiviste seul archive les PV signés, décisions définitives de réunions clôturées ou avec PV signé, documents éligibles conformément à MET-25 (pas d'archivage qui interfère avec une séance en cours ; cas précis des documents de réunion planifiée à confirmer). Renseigner acteur/date ; pas de désarchivage ou mutation ordinaire des objets métier archivés. Les permissions de lecture d'origine demeurent. Les archives agrègent trois sources sans nouvelle table, avec type stable, date, réunion, titre/référence et recherche normalisée casse/accents/ponctuation. Le filtre « Procès-verbal » inclut les entrées PV métier. Rechercher le contenu officiel figé, jamais la version vivante d'un PV signé. Filtrer l'accès avant recherche, extraits, agrégation et pagination. Pour la faible volumétrie d'un comité, une recherche normalisée en TypeScript sur les seules projections autorisées et bornées est acceptable ; ne pas paginer avant filtrage textuel, ni tronquer silencieusement les résultats. Pas de plein texte indexé ni recherche binaire en V1.
 
-Le dashboard renvoie une projection unique, avec compteurs indépendants des extraits : total de prochaines réunions autorisées et trois prochaines, membres avec mandat actif selon périmètre, actions par statut et échéances, décisions par résultat, notifications récentes et compteur non lu. Pour le rôle MEMBER, les actions sont personnelles. Tous les compteurs utilisent les droits des listes correspondantes, même pour l'admin ; aucun accès global implicite. Ne pas utiliser la longueur de l'extrait de trois réunions pour le total.
+Le dashboard renvoie une projection unique avec des compteurs indépendants des extraits. Les mêmes filtres gouvernent les listes et le dashboard. Les agrégats métier sont globaux pour `ADMIN` et les actions de `MEMBER` sont filtrées par affectation. Les notifications restent personnelles. Le total des réunions planifiées est calculé avant la limite de trois.
 
 ### 3.7 Notifications internes et audit
 
@@ -384,7 +384,7 @@ Protection des écritures : origine exacte configurée sur POST/PUT/PATCH/DELETE
 
 ### 4.2 Matrice des opérations confirmées
 
-C = autorisé si conditions métier remplies ; — = pas de droit sur cette opération. Membre titulaire/suppléant = même rôle MEMBER, éligibilité au vote différente. La lecture des propositions par ADMIN et ARCHIVIST suit le périmètre constaté dans le frontend. Une éventuelle extension aux propositions proposées ou rejetées reste à arbitrer.
+C indique une autorisation soumise aux conditions métier, et — indique une opération interdite. Titulaire et suppléant partagent le rôle `MEMBER` avec des conditions d’éligibilité au vote distinctes. La supervision en lecture seule donne à `ADMIN` le périmètre global des réunions, propositions, décisions, scrutins, actions et archives. Les scrutins publient les résultats agrégés à la clôture et masquent tout bulletin à l’administrateur.
 
 | Opération                                                                             | ADMIN | PRESIDENT | SECRETARY | MEMBER | ARCHIVIST |
 | ------------------------------------------------------------------------------------- | :---: | :-------: | :-------: | :----: | :-------: |
@@ -393,7 +393,7 @@ C = autorisé si conditions métier remplies ; — = pas de droit sur cette opé
 | Démarrer/clôturer réunion                                                             |   —   |     C     |     —     |   —    |     —     |
 | Renseigner présences en cours                                                         |   —   |     C     |     C     |   —    |     —     |
 | Consulter les points validés d’une réunion accessible                                 |   C   |     C     |     C     |   C    |     C     |
-| Consulter les propositions proposées ou rejetées d’autrui dans une réunion accessible |   —   |     C     |     C     |   C    |     —     |
+| Consulter les propositions proposées ou rejetées d’autrui dans une réunion accessible |   C   |     C     |     C     |   C    |     —     |
 | Proposer, éditer/retirer sa propre proposition admissible                             |   —   |     C     |     C     |   C    |     —     |
 | Approuver/rejeter/réordonner agenda officiel                                          |   —   |     C     |     —     |   —    |     —     |
 | Créer décision / ouvrir, paramétrer, clôturer scrutin                                 |   —   |     C     |     —     |   —    |     —     |
@@ -417,7 +417,7 @@ C = autorisé si conditions métier remplies ; — = pas de droit sur cette opé
 | Document COMMITTEE   |  Oui  |    Oui    |    Oui    |  Oui   |    Oui    |
 | Document PRESIDENCY  |  Oui  |    Oui    |    Oui    |  Non   |    Oui    |
 | Document ARCHIVES    |  Oui  |    Oui    |    Non    |  Non   |    Oui    |
-| PV DRAFT / TO_SIGN   |  Non  |    Oui    |    Oui    |  Non   |    Non    |
+| PV DRAFT / TO_SIGN   |  Oui  |    Oui    |    Oui    |  Non   |    Non    |
 | PV SIGNED / ARCHIVED |  Oui  |    Oui    |    Oui    |  Oui   |    Oui    |
 
 Sous réserve du compte actif et du périmètre d'objet autorisé. `ARCHIVES` est une visibilité, `ARCHIVED` un état, indépendants. Pas de permission de lecture implicite dérivée d'un rôle d'écriture. Les listes de comptes sont administratives ; les surcharges privées de profil restent personnelles. Les réunions conservent leurs invitations et accès métier existants. Les actions d'un membre sont filtrées par son affectation. Les décisions, scrutins, pièces et archives appliquent leurs scopes confirmés ; ne pas ouvrir un périmètre en attente de validation. Le téléchargement réutilise la politique du document ou de la proposition parent. Le frontend peut utiliser capacités et indicateurs `can*` renvoyés par le serveur, sans que ceux-ci remplacent un contrôle métier serveur.
@@ -592,7 +592,7 @@ Le [référentiel des permissions](ROLES_ET_PERMISSIONS.md) décrit les lectures
 
 | Sujet                                   | À confirmer précisément, sans ajouter de fonctionnalité                                                                                                                                                                                                                   |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Annuaire, profil, réunions, agenda      | champs d'annuaire visibles par rôle, périmètre exact des accès de réunion hors invitation, lecture des pièces et propositions non validées pour ADMIN/ARCHIVIST ; la nouvelle lecture PRESIDENT/SECRETARY/MEMBER est déjà actée                                           |
+| Annuaire, profil, réunions, agenda      | Champs d’annuaire visibles par rôle et éventuelles extensions de lecture pour `ARCHIVIST`. La supervision globale de `ADMIN` est actée.                                                                                                                                   |
 | Décisions, résultats, actions, archives | périmètre des lectures liées ou hors affectation, résultats agrégés pendant un scrutin ouvert, champs d’avis après perte d’accès                                                                                                                                          |
 | Conservation et transitions             | retrait d'un membre/mandat/pièce non référencé, resoumission ou remise en attente d'un point, motif obligatoire ou facultatif du retour PV, conditions d'archivage des documents de réunion planifiée, action d'un PV soumis mais non signé et autres cas de conservation |
 | Séance                                  | condition éventuelle de liaison à un point validé pour une décision, modification des seuils pendant ouverture, traitement des décisions en attente à la clôture dans les limites du modèle existant                                                                      |

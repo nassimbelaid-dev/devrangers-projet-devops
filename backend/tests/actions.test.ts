@@ -249,14 +249,40 @@ it("applique les droits par objet, l’origine, la session et les schémas stric
     404,
     "NOT_FOUND"
   )
-  for (const user of ["admin", "archives"] as const) {
-    assert.deepEqual(await data<ActionDto[]>(await list(user)), [])
-    assert.ok(
-      (await kanban(user)).columns.every(({ cards }) => cards.length === 0)
+  assert.deepEqual(await data<ActionDto[]>(await list("archives")), [])
+  assert.ok(
+    (await kanban("archives")).columns.every(({ cards }) => cards.length === 0)
+  )
+  await error(await post("archives", bodyFor()), 403, "FORBIDDEN")
+  await error(await read("archives", card.id), 404, "NOT_FOUND")
+
+  assert.equal(
+    (await data<ActionDto>(await read("admin", card.id))).status,
+    "DONE"
+  )
+  assert.ok(
+    (await data<ActionDto[]>(await list("admin", "?status=DONE"))).some(
+      ({ id }) => id === card.id
     )
-    await error(await post(user, bodyFor()), 403, "FORBIDDEN")
-    await error(await read(user, card.id), 404, "NOT_FOUND")
-  }
+  )
+  assert.ok(
+    (await kanban("admin")).columns
+      .find(({ status }) => status === "DONE")
+      ?.cards.some(({ id }) => id === card.id)
+  )
+  await error(await post("admin", bodyFor()), 403, "FORBIDDEN")
+  await error(await patch("admin", card.id, { dueDate: DUE }), 403, "FORBIDDEN")
+  await error(
+    await status("admin", card.id, { status: "TODO" }),
+    403,
+    "FORBIDDEN"
+  )
+  await error(
+    await move("admin", card.id, { status: "TODO", position: 0 }),
+    403,
+    "FORBIDDEN"
+  )
+  await error(await remove("admin", card.id), 403, "FORBIDDEN")
   await error(
     await backend.root.GET(request(ACTIONS, "GET")),
     401,

@@ -147,6 +147,8 @@ const translations: Record<string, Record<string, string>> = {
       "Change the filters, view another tab, or simulate a new event.",
     "Créer une notification": "Create a notification",
     "Gestion des réunions": "Meeting management",
+    "Consultez les réunions, leurs participants et leurs ordres du jour.":
+      "View meetings, their participants and their agendas.",
     "Planifiez les réunions du comité, sélectionnez les participants et préparez les ordres du jour.":
       "Schedule committee meetings, select participants, and prepare agendas.",
     "Nouvelle réunion": "New meeting",
@@ -827,6 +829,7 @@ const translations: Record<string, Record<string, string>> = {
     "Consultez les réunions à venir, suivez les décisions et gardez un œil sur les actions prioritaires.":
       "See upcoming meetings, track decisions, and keep an eye on priority actions.",
     "Gérer les réunions": "Manage meetings",
+    "Consulter les réunions": "View meetings",
     "Indicateurs principaux": "Key metrics",
     "membres avec mandat en cours · Données fictives au 12 novembre 2026":
       "members with current mandates · Sample data as of November 12, 2026",
@@ -1062,6 +1065,8 @@ const translations: Record<string, Record<string, string>> = {
       "غيّر عوامل التصفية أو اعرض تبويبًا آخر أو حاكِ حدثًا جديدًا.",
     "Créer une notification": "إنشاء إشعار",
     "Gestion des réunions": "إدارة الاجتماعات",
+    "Consultez les réunions, leurs participants et leurs ordres du jour.":
+      "اطّلع على الاجتماعات والمشاركين فيها وجداول أعمالها.",
     "Planifiez les réunions du comité, sélectionnez les participants et préparez les ordres du jour.":
       "خطط لاجتماعات اللجنة، واختر المشاركين، وأعد جداول الأعمال.",
     "Nouvelle réunion": "اجتماع جديد",
@@ -1692,6 +1697,7 @@ const translations: Record<string, Record<string, string>> = {
     "Consultez les réunions à venir, suivez les décisions et gardez un œil sur les actions prioritaires.":
       "اطلع على الاجتماعات القادمة، وتابع القرارات، وراقب الإجراءات ذات الأولوية.",
     "Gérer les réunions": "إدارة الاجتماعات",
+    "Consulter les réunions": "عرض الاجتماعات",
     "Indicateurs principaux": "المؤشرات الرئيسية",
     "membres avec mandat en cours · Données fictives au 12 novembre 2026":
       "أعضاء بعضويات سارية · بيانات تجريبية حتى 12 نوفمبر 2026",

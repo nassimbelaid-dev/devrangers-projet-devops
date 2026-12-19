@@ -2,7 +2,7 @@ import { protectedHandler } from "@backend/http/handler"
 
 import { getDashboardOverview } from "@backend/modules/dashboard/dashboard.service"
 
-export const GET = protectedHandler({}, async ({ actor }) => {
+const getOverview = protectedHandler({}, async ({ actor }) => {
   const data = await getDashboardOverview(actor)
   return {
     status: 200,
@@ -12,3 +12,7 @@ export const GET = protectedHandler({}, async ({ actor }) => {
     },
   }
 })
+
+export function GET(request: Request) {
+  return getOverview(request)
+}

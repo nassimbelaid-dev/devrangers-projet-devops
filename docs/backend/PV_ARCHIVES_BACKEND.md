@@ -24,7 +24,7 @@
 ## 2. Ce que ça fait concrètement
 
 - Seule la Secrétaire peut créer un seul PV par réunion (en cours ou clôturée) et le modifier tant qu'il est en `DRAFT`.
-- Seuls le Président et la Secrétaire voient les PV `DRAFT` et `TO_SIGN`. Les autres rôles voient seulement `SIGNED` et `ARCHIVED`.
+- Le Président, la Secrétaire et l’Administrateur voient les PV `DRAFT` et `TO_SIGN`. Les PV `SIGNED` et `ARCHIVED` sont visibles dans le périmètre des réunions, global pour l’Administrateur.
 - Pour soumettre un PV (`TO_SIGN`), la réunion doit être clôturée (`CLOSED`), le résumé ne doit pas être vide et au moins un participant doit être présent. À ce moment, une capture officielle de la séance est figée (participants, ordre du jour, décisions, résultats agrégés et actions liées) et le Président reçoit une notification `PV_SIGNATURE`.
 - Le Président peut retourner le PV en `DRAFT` avec une note de correction obligatoire (notification `PV_CORRECTION` envoyée à la Secrétaire).
 - Le Président signe la version exacte attendue (`expectedVersion`) : le PV passe à `SIGNED`, la réunion passe à `MINUTES_SIGNED` dans la même transaction, et les notifications `PV_SIGNE` (secrétaires) et `PV_ARCHIVES` (archivistes) sont envoyées.

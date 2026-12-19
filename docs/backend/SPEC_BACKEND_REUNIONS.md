@@ -15,7 +15,7 @@
 
 Après la sortie de `PLANNED`, les informations de planification, la composition des participants et l’agenda restent figés. Les présences se figent à la clôture. La future signature du PV pilote le passage de `CLOSED` à `MINUTES_SIGNED`. Le rôle `ADMIN` ne donne aucun droit de mutation sur une séance.
 
-Pour les lectures, la base proposée reprend le périmètre observé dans le prototype. Le président et la secrétaire voient les réunions métier. Les autres comptes voient les réunions où leur membre lié figure parmi les participants. L’archiviste voit aussi les réunions `CLOSED` ou `MINUTES_SIGNED`. Un `ADMIN` sans membre lié n’obtient aucun accès global implicite. Faire confirmer ce périmètre hors invitation avant d’élargir l’accès. Appliquer une politique commune à la liste, au calendrier, au détail et aux routes d’agenda.
+La liste, le calendrier, le détail et les routes d’agenda appliquent une politique commune. Le président, la secrétaire et l’administrateur consultent toutes les réunions. Les autres comptes voient les réunions où leur membre lié figure parmi les participants. L’archiviste voit aussi les réunions `CLOSED` ou `MINUTES_SIGNED`.
 
 ## Routes à livrer
 

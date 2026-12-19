@@ -23,7 +23,10 @@ export const MINUTES_SNAPSHOT_VERSION = 1
 export function buildMinutesVisibilityWhere(
   actor: Actor
 ): Prisma.MeetingMinutesWhereInput {
-  const canReadDraft = actor.role === "PRESIDENT" || actor.role === "SECRETARY"
+  const canReadDraft =
+    actor.role === "ADMIN" ||
+    actor.role === "PRESIDENT" ||
+    actor.role === "SECRETARY"
 
   const meetingVisibility = buildVisibilityWhere(actor)
 

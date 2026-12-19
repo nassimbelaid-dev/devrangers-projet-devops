@@ -428,6 +428,7 @@ export async function findVisibleBallots(
   }
 ): Promise<{ total: number; rows: BallotSummaryDto[] }> {
   const visibilityWhere = buildVisibilityWhere(actor)
+  const ownMemberId = actor.role === "ADMIN" ? undefined : actor.member?.id
   const filters: Prisma.BallotWhereInput[] = [
     { decision: { meeting: visibilityWhere } },
   ]
@@ -465,10 +466,10 @@ export async function findVisibleBallots(
     select: {
       ...ballotSelect,
       result: { select: { outcome: true } },
-      ...(actor.member?.id
+      ...(ownMemberId
         ? {
             votes: {
-              where: { participation: { memberId: actor.member.id } },
+              where: { participation: { memberId: ownMemberId } },
               select: { choice: true, votedAt: true },
               take: 1,
             },
@@ -548,7 +549,10 @@ export async function findVisibleBallotDetail(
   const result = row.state === "CLOSED" ? row.result : null
   if (row.state === "CLOSED" && !result) return null
 
-  const myVote = await findMyVoteForBallot(db, row.id, actor.member?.id)
+  const myVote =
+    actor.role === "ADMIN"
+      ? null
+      : await findMyVoteForBallot(db, row.id, actor.member?.id)
 
   let representatives: BallotRepresentativeDto[]
   let seats: BallotSeatDto[]

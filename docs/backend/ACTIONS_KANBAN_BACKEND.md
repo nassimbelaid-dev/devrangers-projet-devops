@@ -17,7 +17,7 @@ Les routes sont préfixées par `/api/v1/actions`. Chaque requête utilise la se
 | `POST /{id}/move`    | `200`, carte            | Autorisé                                            | `403` sur sa carte                           |
 | `DELETE /{id}`       | `204`, réponse vide     | Sous réserve de conservation                        | `403` sur sa carte                           |
 
-Une action hors périmètre donne `404` sur toutes les routes ciblant son UUID. Les lectures d’`ADMIN`, d’`ARCHIVIST` et de `MEMBER` sans membre lié renvoient une liste ou des colonnes vides et `404` au détail. Ce périmètre conservateur s’applique dans l’attente de l’arbitrage sur les lectures supplémentaires. Les rôles de séance voient aussi les actions autonomes. Un membre voit ses actions autonomes et celles qui lui sont affectées avec un lien de décision.
+Une action hors périmètre donne `404` sur les routes ciblant son UUID. L’administrateur supervise toutes les actions, y compris les actions autonomes. Ses commandes de mutation sont refusées avec `403`. Les lectures d’`ARCHIVIST` et de `MEMBER` sans membre lié renvoient une liste ou des colonnes vides et `404` au détail. Les rôles de séance voient aussi les actions autonomes. Un membre voit les actions qui lui sont affectées, avec ou sans lien de décision.
 
 ## DTO et filtres
 

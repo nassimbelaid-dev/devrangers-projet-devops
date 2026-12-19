@@ -32,6 +32,7 @@ import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { getDashboardOverview } from "@/lib/api/dashboard"
+import { useAuth } from "@/lib/auth/session"
 
 import { useApiQuery } from "@/hooks/use-api-query"
 import { ApiFeedback } from "@/components/auth/api-feedback"
@@ -645,6 +646,9 @@ function QuickAccess({ lang }: DashboardProps) {
 
 export function DashboardOverview({ lang }: DashboardProps) {
   const t = useUiText()
+  const { user } = useAuth()
+  const admin = user?.role === "admin"
+  const MeetingIcon = admin ? CalendarDays : Plus
   const { revision } = useNotifications()
   const overview = useApiQuery(getDashboardOverview, revision, true)
   const data = overview.status === "ready" ? overview.data : undefined
@@ -749,8 +753,8 @@ export function DashboardOverview({ lang }: DashboardProps) {
             href={`/${lang}/meetings`}
             className="inline-flex h-10 w-fit shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-100 dark:bg-slate-700 dark:text-indigo-200 dark:hover:bg-slate-600"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t("Gérer les réunions")}
+            <MeetingIcon className="h-4 w-4" aria-hidden="true" />
+            {t(admin ? "Consulter les réunions" : "Gérer les réunions")}
           </Link>
         </div>
       </div>

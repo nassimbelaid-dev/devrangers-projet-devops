@@ -63,7 +63,9 @@ export function MeetingAgenda({
   const { lang } = useParams<{ lang: string }>()
   const { user } = useAuth()
   const readAll = hasCapability(user, "agenda.readProposals")
-  const [tab, setTab] = useState<Tab>("PROPOSED")
+  const [tab, setTab] = useState<Tab>(
+    user?.role === "admin" ? "all" : "PROPOSED"
+  )
   const view = readAll ? tab : "APPROVED"
   const [search, setSearch] = useState("")
   const q = useDeferredValue(search.trim())

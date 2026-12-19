@@ -324,7 +324,7 @@ describe("planification, validation et mandats aux bornes", () => {
 })
 
 describe("périmètre de visibilité par rôle (liste, détail, membre, archiviste, admin)", () => {
-  it("restreint l'accès aux membres invités, ouvre les réunions clôturées à l'archiviste, et bloque un ADMIN sans membre lié", async () => {
+  it("étend la lecture des réunions à ADMIN et préserve les périmètres MEMBER et ARCHIVIST", async () => {
     const secretary = await signInAs("secretaire@comite.test")
 
     // Récupérer le membre lié au compte membre@comite.test
@@ -413,13 +413,36 @@ describe("périmètre de visibilité par rôle (liste, détail, membre, archivis
     )
     assert.equal(outsiderDetailRes.status, 404)
 
-    // 3. ADMIN sans membre lié -> aucun accès global implicite (404)
+    // 3. ADMIN sans membre lié : liste, détail et agenda accessibles.
     const adminCookie = await signInAs("admin@comite.test")
     const adminDetailRes = await b.getMeetingRoute(
       request(`${MEETINGS}/${meetingId}`, { cookie: adminCookie }),
       routeParams(meetingId)
     )
-    assert.equal(adminDetailRes.status, 404)
+    assert.equal(adminDetailRes.status, 200)
+    assert.equal(
+      (await adminDetailRes.json()).data.agenda[0].status,
+      "PROPOSED"
+    )
+    const adminList = await b.listMeetingsRoute(
+      request(`${MEETINGS}?status=PLANNED&q=Confidentielle`, {
+        cookie: adminCookie,
+      })
+    )
+    assert.equal(adminList.status, 200)
+    assert.equal((await adminList.json()).page.total, 1)
+    assert.equal(
+      (
+        await b.updateMeetingRoute(
+          request(`${MEETINGS}/${meetingId}`, {
+            ...jsonReq("PATCH", { title: "Interdit" }),
+            cookie: adminCookie,
+          }),
+          routeParams(meetingId)
+        )
+      ).status,
+      403
+    )
 
     // 4. ARCHIVIST -> ne voit pas la réunion tant qu'elle est PLANNED (404), mais la voit une fois CLOSED (200)
     const archivistCookie = await signInAs("archives@comite.test")

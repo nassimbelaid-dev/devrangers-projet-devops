@@ -509,16 +509,75 @@ describe("ouverture de scrutin, seuils, représentation et invalidation", () => 
     assert.equal(presView.myVote, null)
     assert.equal(JSON.stringify(presView).includes("FOR"), false)
 
-    // ADMIN non invité reçoit 404 (périmètre de lecture)
-    assert.equal(
-      (
-        await b.getBallotRoute(
-          request(`${BALLOTS}/${ballot1.id}`, { cookie: admin }),
-          routeParams(ballot1.id)
-        )
-      ).status,
-      404
+    const openId = ballot1.id
+    const openPath = `${BALLOTS}/${openId}`
+    const adminRead = await b.getBallotRoute(
+      request(openPath, { cookie: admin }),
+      routeParams(openId)
     )
+    assert.equal(adminRead.status, 200)
+    const adminOpen = (await adminRead.json()).data
+    assert.equal(adminOpen.result, null)
+    assert.equal(adminOpen.canVote, false)
+    assert.equal(adminOpen.myVote, null)
+    assert.equal(adminOpen.mySeatId, null)
+    assert.ok(!Object.hasOwn(adminOpen, "votes"))
+
+    // Le membre conserve son bulletin quand son compte passe temporairement en supervision.
+    await sql(
+      "UPDATE accounts SET role = 'ADMIN' WHERE email = 'tit.a@comite.test'"
+    )
+    try {
+      const linkedAdmin = await signInAs("tit.a@comite.test")
+      const linkedRead = await b.getBallotRoute(
+        request(openPath, { cookie: linkedAdmin }),
+        routeParams(openId)
+      )
+      assert.equal(linkedRead.status, 200)
+      assert.equal((await linkedRead.json()).data.myVote, null)
+      const adminList = await b.listBallotsRoute(
+        request(`${BALLOTS}?meetingId=${meetingId}&state=OPEN`, {
+          cookie: linkedAdmin,
+        })
+      )
+      assert.equal(adminList.status, 200)
+      const { data: openBallots } = await adminList.json()
+      assert.equal(openBallots.length, 2)
+      assert.ok(
+        openBallots.every(
+          ({ myVote, outcome }: { myVote: unknown; outcome: unknown }) =>
+            myVote === null && outcome === null
+        )
+      )
+      for (const response of await Promise.all([
+        b.castVoteRoute(
+          request(`${openPath}/my-vote`, {
+            ...jsonReq("PUT", { choice: "FOR" }),
+            cookie: linkedAdmin,
+          }),
+          routeParams(openId)
+        ),
+        b.retractVoteRoute(
+          request(`${openPath}/my-vote`, {
+            method: "DELETE",
+            cookie: linkedAdmin,
+          }),
+          routeParams(openId)
+        ),
+        b.closeBallotRoute(
+          request(`${openPath}/close`, {
+            method: "POST",
+            cookie: linkedAdmin,
+          }),
+          routeParams(openId)
+        ),
+      ]))
+        assert.equal(response.status, 403)
+    } finally {
+      await sql(
+        "UPDATE accounts SET role = 'MEMBER' WHERE email = 'tit.a@comite.test'"
+      )
+    }
 
     // Changement de présence : Titulaire A passe à null (présence inconnue)
     // -> ses votes sur ballot 1 ET ballot 2 doivent être supprimés automatiquement
@@ -798,6 +857,16 @@ describe("calcul exact des résultats, clôture atomique et blocage de réunion"
     assert.equal(closedAdopt.result.abstainCount, 1)
     assert.equal(closedAdopt.result.expressedCount, 1)
     assert.equal(closedAdopt.result.outcome, "ADOPTED")
+    const admin = await signInAs("admin@comite.test")
+    const published = await b.getBallotRoute(
+      request(`${BALLOTS}/${ballotAdopt.id}`, { cookie: admin }),
+      routeParams(ballotAdopt.id)
+    )
+    assert.equal(published.status, 200)
+    const publicDetail = (await published.json()).data
+    assert.deepEqual(publicDetail.result, closedAdopt.result)
+    assert.equal(publicDetail.myVote, null)
+    assert.ok(!JSON.stringify(publicDetail).includes('"choice"'))
 
     const [decAdoptRow] = await sql<{ status: string; final_source: string }>(
       "SELECT status, final_source FROM decisions WHERE id = $1",

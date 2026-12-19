@@ -79,6 +79,7 @@ export function MeetingsClient({
   const t = useUiText()
   const { lang } = useParams<{ lang: string }>()
   const { user } = useAuth()
+  const isAdmin = user?.role === "admin"
   const queryParams = useSearchParams()
   const requested = queryParams.get("meeting")
   const participantsTab = queryParams.get("tab") === "participants"
@@ -139,11 +140,13 @@ export function MeetingsClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            {t("Gestion des réunions")}
+            {t(isAdmin ? "Réunions" : "Gestion des réunions")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "Planifiez les réunions du comité, sélectionnez les participants et préparez les ordres du jour."
+              isAdmin
+                ? "Consultez les réunions, leurs participants et leurs ordres du jour."
+                : "Planifiez les réunions du comité, sélectionnez les participants et préparez les ordres du jour."
             )}
           </p>
         </div>
