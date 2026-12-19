@@ -1,0 +1,201 @@
+{
+  "info": {
+    "_postman_id": "9f32c8b1-4e7a-4b12-8c55-2a1d9e0f4b22",
+    "name": "Comité scientifique — Tableau de bord",
+    "description": "Tests fonctionnels de l'API Tableau de bord (GET /api/v1/dashboard/overview).\n\nPréparation : lancer `pnpm dev` (port 3000), renseigner `password` avec SEED_DEMO_PASSWORD.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "origin", "value": "http://localhost:3000" },
+    { "key": "password", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1 — Accès non authentifié (401)",
+      "item": [
+        {
+          "name": "1.1 GET /dashboard/overview sans session (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "dashboard", "overview"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Vue PRESIDENT",
+      "item": [
+        {
+          "name": "2.1 Connexion PRESIDENT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"president@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "2.2 GET /dashboard/overview (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Cache-Control private, no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.have.all.keys(\"meetings\", \"members\", \"actions\", \"decisions\", \"notifications\");",
+                  "pm.expect(data.meetings.upcoming.length).to.be.at.most(3);",
+                  "pm.expect(data.actions.upcomingDeadlines.length).to.be.at.most(4);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "dashboard", "overview"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Vue ADMIN (périmètre vide)",
+      "item": [
+        {
+          "name": "3.1 Connexion ADMIN (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"admin@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "3.2 GET /dashboard/overview ADMIN (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data.meetings.upcomingTotal).to.eql(0);",
+                  "pm.expect(data.actions.total).to.eql(0);",
+                  "pm.expect(data.decisions.total).to.eql(0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "dashboard", "overview"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 — Vue ARCHIVIST",
+      "item": [
+        {
+          "name": "4.1 Connexion ARCHIVIST (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"archives@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "4.2 GET /dashboard/overview ARCHIVIST (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.notifications).to.have.all.keys(\"unreadCount\", \"recent\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "dashboard", "overview"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
