@@ -175,14 +175,15 @@ export function ConnectedBallot({
               </Link>
             </Button>
           )}
-          {(ballot.state === "OPEN" || ballot.myVote) && (
-            <p className="text-sm">
-              {t("Mon vote")} ·{" "}
-              {ballot.myVote
-                ? t(voteLabels[ballot.myVote.choice])
-                : t("Aucun vote")}
-            </p>
-          )}
+          {user?.role !== "admin" &&
+            (ballot.state === "OPEN" || ballot.myVote) && (
+              <p className="text-sm">
+                {t("Mon vote")} ·{" "}
+                {ballot.myVote
+                  ? t(voteLabels[ballot.myVote.choice])
+                  : t("Aucun vote")}
+              </p>
+            )}
           {ballot.state === "OPEN" && (
             <>
               {ballot.canVote && hasCapability(user, "ballots.vote") && (
