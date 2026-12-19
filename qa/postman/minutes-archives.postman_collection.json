@@ -1,0 +1,660 @@
+{
+  "info": {
+    "_postman_id": "3e91f4a2-7b28-4c56-9a10-8d4e2f3b5c11",
+    "name": "Comité scientifique — Procès-verbaux et Archives",
+    "description": "Tests fonctionnels des modules procès-verbaux et archives (/api/v1/meetings/{id}/minutes, /api/v1/minutes, /submit, /return, /sign, /archive, /api/v1/decisions/{id}/archive, /api/v1/documents/{id}/archive, /api/v1/archives).\n\nPréparation : lancer `pnpm dev` (port 3000), renseigner `password` avec SEED_DEMO_PASSWORD. Exécuter les dossiers dans l'ordre via le Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "origin", "value": "http://localhost:3000" },
+    { "key": "password", "value": "" },
+    { "key": "secretaryMemberId", "value": "" },
+    { "key": "presidentMemberId", "value": "" },
+    { "key": "meetingId", "value": "" },
+    { "key": "presidentParticipantId", "value": "" },
+    { "key": "proposalId", "value": "" },
+    { "key": "minutesId", "value": "" },
+    { "key": "minutesVersion", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1 — Préparation de la séance (SECRETARY)",
+      "item": [
+        {
+          "name": "1.1 Connexion SECRETARY (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const user = pm.response.json().data.user;",
+                  "if (user.member) pm.collectionVariables.set(\"secretaryMemberId\", user.member.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"secretaire@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "1.2 Récupérer le membre PRESIDENT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json().data.data;",
+                  "if (rows.length > 0) pm.collectionVariables.set(\"presidentMemberId\", rows[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/members?function=PRESIDENT",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "members"],
+              "query": [{ "key": "function", "value": "PRESIDENT" }]
+            }
+          }
+        },
+        {
+          "name": "1.3 Créer la réunion support (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.set(\"meetingId\", data.id);",
+                  "const presP = data.participants.find(p => p.memberId === pm.collectionVariables.get(\"presidentMemberId\"));",
+                  "if (presP) pm.collectionVariables.set(\"presidentParticipantId\", presP.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Séance PV & Archives (Postman)\",\n  \"meetingDate\": \"2026-10-20\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"12:00\",\n  \"location\": \"Salle du Conseil\",\n  \"memberIds\": [\"{{secretaryMemberId}}\", \"{{presidentMemberId}}\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "1.4 Proposer un point d'ordre du jour (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"proposalId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/agenda-proposals",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "meetings",
+                "{{meetingId}}",
+                "agenda-proposals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Point officiel pour procès-verbal\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Démarrage et clôture de la séance (PRESIDENT)",
+      "item": [
+        {
+          "name": "2.1 Connexion PRESIDENT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"president@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "2.2 Approuver le point d'agenda (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/agenda-proposals/{{proposalId}}/review",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "agenda-proposals",
+                "{{proposalId}}",
+                "review"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"APPROVED\"}"
+            }
+          }
+        },
+        {
+          "name": "2.3 Démarrer la séance (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/start",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "start"]
+            }
+          }
+        },
+        {
+          "name": "2.4 Marquer la présence du Président (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/attendance",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "attendance"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"entries\": [{\"participantId\": \"{{presidentParticipantId}}\", \"attendance\": true}]}"
+            }
+          }
+        },
+        {
+          "name": "2.5 Clôturer la séance (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/close",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "close"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Rédaction et soumission du PV (SECRETARY)",
+      "item": [
+        {
+          "name": "3.1 Connexion SECRETARY (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"secretaire@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "3.2 Créer le PV DRAFT (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const pv = pm.response.json().data;",
+                  "pm.expect(pv.status).to.eql(\"DRAFT\");",
+                  "pm.collectionVariables.set(\"minutesId\", pv.id);",
+                  "pm.collectionVariables.set(\"minutesVersion\", pv.version);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/meetings/{{meetingId}}/minutes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meetings", "{{meetingId}}", "minutes"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"summary\": \"Brouillon initial du procès-verbal\", \"nextSteps\": \"Suivi des actions\"}"
+            }
+          }
+        },
+        {
+          "name": "3.3 Modifier le brouillon (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.summary).to.eql(\"Résumé validé avant soumission\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/minutes/{{minutesId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "minutes", "{{minutesId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"summary\": \"Résumé validé avant soumission\"}"
+            }
+          }
+        },
+        {
+          "name": "3.4 Soumettre le PV pour signature (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const pv = pm.response.json().data;",
+                  "pm.expect(pv.status).to.eql(\"TO_SIGN\");",
+                  "pm.expect(pv.officialSnapshot).to.not.be.null;",
+                  "pm.collectionVariables.set(\"minutesVersion\", pv.version);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/minutes/{{minutesId}}/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "minutes", "{{minutesId}}", "submit"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 — Retour, resoumission et signature (PRESIDENT / SECRETARY)",
+      "item": [
+        {
+          "name": "4.1 Connexion PRESIDENT (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"president@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "4.2 Retourner le PV pour correction (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.status).to.eql(\"DRAFT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/minutes/{{minutesId}}/return",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "minutes", "{{minutesId}}", "return"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"correctionNote\": \"Préciser les prochaines étapes\"}"
+            }
+          }
+        },
+        {
+          "name": "4.3 Connexion SECRETARY (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"secretaire@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "4.4 Resoumettre le PV corrigé (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const pv = pm.response.json().data;",
+                  "pm.expect(pv.status).to.eql(\"TO_SIGN\");",
+                  "pm.collectionVariables.set(\"minutesVersion\", pv.version);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/minutes/{{minutesId}}/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "minutes", "{{minutesId}}", "submit"]
+            }
+          }
+        },
+        {
+          "name": "4.5 Connexion PRESIDENT (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"president@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "4.6 Refuser signature avec version périmée (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.expect(pm.response.json().error.code).to.eql(\"MINUTES_VERSION_CONFLICT\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/minutes/{{minutesId}}/sign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "minutes", "{{minutesId}}", "sign"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"expectedVersion\": 99}"
+            }
+          }
+        },
+        {
+          "name": "4.7 Signer le PV avec la bonne version (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const pv = pm.response.json().data;",
+                  "pm.expect(pv.status).to.eql(\"SIGNED\");",
+                  "pm.expect(pv.meeting.status).to.eql(\"MINUTES_SIGNED\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/minutes/{{minutesId}}/sign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "minutes", "{{minutesId}}", "sign"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"expectedVersion\": {{minutesVersion}}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 — Archivage et consultation des archives (ARCHIVIST)",
+      "item": [
+        {
+          "name": "5.1 Connexion ARCHIVIST (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sign-in",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sign-in"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"archives@comite.test\", \"password\": \"{{password}}\"}"
+            }
+          }
+        },
+        {
+          "name": "5.2 Archiver le PV signé (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const pv = pm.response.json().data;",
+                  "pm.expect(pv.status).to.eql(\"ARCHIVED\");",
+                  "pm.expect(pv.archivedAt).to.not.be.null;"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/minutes/{{minutesId}}/archive",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "minutes", "{{minutesId}}", "archive"]
+            }
+          }
+        },
+        {
+          "name": "5.3 Lister toutes les archives (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().page.total).to.be.at.least(1);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/archives?type=MINUTES&meetingId={{meetingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "archives"],
+              "query": [
+                { "key": "type", "value": "MINUTES" },
+                { "key": "meetingId", "value": "{{meetingId}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.4 Rechercher dans les archives sans accents (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().data.length).to.be.at.least(1);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/archives?q=resume%20valide%20avant%20soumission",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "archives"],
+              "query": [
+                { "key": "q", "value": "resume valide avant soumission" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
