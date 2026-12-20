@@ -68,6 +68,7 @@ const operations = {
   MEETING_UPDATED: "Modifier",
   MEETING_PARTICIPANTS_REPLACED: "Modifier les participants",
   MEETING_INVITATIONS_SENT: "Convoquer",
+  MEETING_REMINDER_SENT: "Envoi d’un rappel de réunion",
   MEETING_ATTENDANCE_UPDATED: "Mettre à jour les présences",
   MEETING_CANCELLED: "Annuler",
   MEETING_STARTED: "Démarrer",

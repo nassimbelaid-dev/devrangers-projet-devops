@@ -98,6 +98,7 @@ const auditCatalog = {
     recipientCount: count,
     isResend: flag,
   }),
+  MEETING_REMINDER_SENT: event("MEETING", { recipientCount: count }),
   MEETING_ATTENDANCE_UPDATED: event("MEETING", {
     updatedCount: count,
     invalidatedVotesCount: count,

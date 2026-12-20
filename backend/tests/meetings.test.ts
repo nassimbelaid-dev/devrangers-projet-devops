@@ -33,6 +33,7 @@ async function loadBackend() {
     participantsModule,
     attendanceModule,
     invitationsModule,
+    remindersModule,
     cancelModule,
     startModule,
     closeModule,
@@ -47,6 +48,7 @@ async function loadBackend() {
     import("@/app/api/v1/meetings/[id]/participants/route"),
     import("@/app/api/v1/meetings/[id]/attendance/route"),
     import("@/app/api/v1/meetings/[id]/invitations/route"),
+    import("@/app/api/v1/meetings/[id]/reminders/route"),
     import("@/app/api/v1/meetings/[id]/cancel/route"),
     import("@/app/api/v1/meetings/[id]/start/route"),
     import("@/app/api/v1/meetings/[id]/close/route"),
@@ -65,6 +67,7 @@ async function loadBackend() {
     replaceParticipantsRoute: participantsModule.PUT,
     updateAttendanceRoute: attendanceModule.PATCH,
     sendInvitationsRoute: invitationsModule.POST,
+    sendReminderRoute: remindersModule.POST,
     cancelMeetingRoute: cancelModule.POST,
     startMeetingRoute: startModule.POST,
     closeMeetingRoute: closeModule.POST,
@@ -467,6 +470,68 @@ describe("périmètre de visibilité par rôle (liste, détail, membre, archivis
     )
     assert.equal(archivistClosedRes.status, 200)
     assert.deepEqual((await archivistClosedRes.json()).data.agenda, [])
+  })
+})
+
+describe("rappel manuel de réunion", () => {
+  it("notifie le participant actif sans convocation et refuse un membre ou une réunion annulée", async () => {
+    const secretary = await signInAs("secretaire@comite.test")
+    const member = await signInAs("membre@comite.test")
+    const [account] = await sql<{ id: string; member_id: string }>(
+      "SELECT id, member_id FROM accounts WHERE email = 'membre@comite.test'"
+    )
+    const created = await b.createMeetingRoute(
+      request(MEETINGS, {
+        ...jsonReq("POST", {
+          title: "Séance avec rappel manuel",
+          meetingDate: "2026-11-12",
+          startTime: "10:00",
+          endTime: "12:00",
+          location: "Salle R",
+          memberIds: [account.member_id],
+        }),
+        cookie: secretary,
+      })
+    )
+    assert.equal(created.status, 201)
+    const { id } = (await created.json()).data
+    const send = (cookie: string) =>
+      b.sendReminderRoute(
+        request(`${MEETINGS}/${id}/reminders`, { method: "POST", cookie }),
+        routeParams(id)
+      )
+
+    assert.equal((await send(member)).status, 403)
+    const sent = await send(secretary)
+    assert.equal(sent.status, 200)
+    assert.equal((await sent.json()).data.invitationsSentAt, null)
+
+    const cancelled = await b.cancelMeetingRoute(
+      request(`${MEETINGS}/${id}/cancel`, {
+        method: "POST",
+        cookie: secretary,
+      }),
+      routeParams(id)
+    )
+    assert.equal(cancelled.status, 200)
+    assert.equal((await send(secretary)).status, 409)
+
+    const notices = await sql<{ recipient_account_id: string; kind: string }>(
+      "SELECT recipient_account_id, kind FROM notifications WHERE target_id = $1",
+      [id]
+    )
+    assert.deepEqual(notices, [
+      { recipient_account_id: account.id, kind: "rappel-reunion" },
+    ])
+    assert.equal(
+      (
+        await sql(
+          "SELECT id FROM audit_events WHERE entity_id = $1 AND operation = 'MEETING_REMINDER_SENT'",
+          [id]
+        )
+      ).length,
+      1
+    )
   })
 })
 

@@ -86,7 +86,7 @@ export const updateMeetingAttendance = (
 
 export const runMeetingCommand = (
   id: string,
-  command: "invitations" | "start" | "close" | "cancel"
+  command: "invitations" | "reminders" | "start" | "close" | "cancel"
 ) => apiRequest<MeetingDetailDto>(`${path(id)}/${command}`, { method: "POST" })
 
 export const listMeetingNotices = (page: number, signal?: AbortSignal) =>

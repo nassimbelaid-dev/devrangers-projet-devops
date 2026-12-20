@@ -39,6 +39,13 @@ const MeetingErrors = {
       "Aucun participant ne dispose d'un compte utilisateur actif à convoquer."
     ),
 
+  noActiveReminderRecipients: () =>
+    new AppError(
+      409,
+      "NO_ACTIVE_REMINDER_RECIPIENTS",
+      "Aucun participant ne dispose d’un compte actif pour recevoir le rappel."
+    ),
+
   mandateNotApplicable: (memberNames: readonly string[]) =>
     new AppError(
       422,
@@ -430,7 +437,7 @@ export async function replaceParticipants(
   return getMeeting(actor, id)
 }
 
-/* -------------------------------- Convocations ------------------------------ */
+/* --------------------------- Convocations et rappels ------------------------ */
 
 export async function sendInvitations(
   actor: Actor,
@@ -491,6 +498,62 @@ export async function sendInvitations(
         recipientCount: activeAccounts.length,
         isResend: existing.invitationsSentAt !== null,
       },
+    })
+  })
+
+  return getMeeting(actor, id)
+}
+
+export async function sendMeetingReminder(
+  actor: Actor,
+  id: string
+): Promise<MeetingDetailDto> {
+  requireCapability(actor, "meetings.manage")
+  const occurrence = crypto.randomUUID()
+
+  await runInCommitteeTransaction(async (tx) => {
+    const freshActor = await revalidateActor(tx, actor)
+    requireCapability(freshActor, "meetings.manage")
+
+    const meeting = await repository.findMeetingForUpdate(tx, id)
+    if (!meeting) throw Errors.notFound()
+    if (meeting.status !== "PLANNED") {
+      throw MeetingErrors.stateConflict(
+        "Un rappel ne peut être envoyé que pour une réunion planifiée."
+      )
+    }
+
+    const recipients = await repository.findActiveAccountsByMemberIds(
+      tx,
+      meeting.participants.map(({ memberId }) => memberId)
+    )
+    if (recipients.length === 0) {
+      throw MeetingErrors.noActiveReminderRecipients()
+    }
+
+    const date = repository.toCivilDate(meeting.meetingDate)
+    const start = repository.toLocalTime(meeting.startTime)
+    const end = repository.toLocalTime(meeting.endTime)
+    const message = `La réunion est prévue le ${date} de ${start} à ${end} (heure d’Alger), lieu : ${meeting.location}.`
+    await repository.insertMeetingNotifications(tx, {
+      recipientAccountIds: recipients.map(({ id }) => id),
+      senderAccountId: freshActor.accountId,
+      senderName: senderDisplayName(freshActor),
+      kind: "RAPPEL_REUNION",
+      title: `Rappel de réunion : ${meeting.title}`,
+      preview: message,
+      detail: message,
+      context: `${date} · ${start}-${end}`,
+      dedupePrefix: `meeting:${id}:manual-reminder:${occurrence}`,
+      meetingId: id,
+    })
+
+    await record(tx, {
+      entityType: "MEETING",
+      actorAccountId: freshActor.accountId,
+      operation: "MEETING_REMINDER_SENT",
+      entityId: id,
+      details: { recipientCount: recipients.length },
     })
   })
 
