@@ -142,6 +142,10 @@ const auditCatalog = {
   }),
   ACTION_UPDATED: event("ACTION", actionChange),
   ACTION_REASSIGNED: event("ACTION", actionChange),
+  ACTION_REMINDER_SENT: event("ACTION", {
+    dueDate: day,
+    recipientCount: count,
+  }),
   ACTION_MOVED: event("ACTION", actionMove),
   ACTION_STATUS_CHANGED: event("ACTION", actionMove),
   ACTION_DELETED: event("ACTION", { status: actionStatus, sortOrder: count }),

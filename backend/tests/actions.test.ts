@@ -27,16 +27,18 @@ const cookies = new Map<User, string>()
 const accounts = new Map<User, { id: string; memberId: string | null }>()
 
 async function loadBackend() {
-  const [root, card, move, status, kanban, auth, db] = await Promise.all([
-    import("@/app/api/v1/actions/route"),
-    import("@/app/api/v1/actions/[id]/route"),
-    import("@/app/api/v1/actions/[id]/move/route"),
-    import("@/app/api/v1/actions/[id]/status/route"),
-    import("@/app/api/v1/actions/kanban/route"),
-    import("@/app/api/v1/auth/sign-in/route"),
-    import("@/lib/prisma"),
-  ])
-  return { root, card, move, status, kanban, auth, db: db.prisma }
+  const [root, card, move, status, reminders, kanban, auth, db] =
+    await Promise.all([
+      import("@/app/api/v1/actions/route"),
+      import("@/app/api/v1/actions/[id]/route"),
+      import("@/app/api/v1/actions/[id]/move/route"),
+      import("@/app/api/v1/actions/[id]/status/route"),
+      import("@/app/api/v1/actions/[id]/reminders/route"),
+      import("@/app/api/v1/actions/kanban/route"),
+      import("@/app/api/v1/auth/sign-in/route"),
+      import("@/lib/prisma"),
+    ])
+  return { root, card, move, status, reminders, kanban, auth, db: db.prisma }
 }
 
 function request(
@@ -697,6 +699,54 @@ it("dérive le retard à minuit à Alger, sauf pour DONE", () => {
   assert.equal(
     isActionOverdue("DONE", due, new Date("2026-11-04T23:00:00.000Z")),
     false
+  )
+})
+
+it("réserve le rappel manuel au suivi des actions avant retard et cible le responsable actuel", async () => {
+  const dueDate = new Date(Date.now() + 2 * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  const action = await create("secretaire", { dueDate })
+  await data<ActionDto>(
+    await patch("secretaire", action.id, { assigneeMemberId: member("yanis") })
+  )
+  const send = (user: User, id: string) =>
+    backend.reminders.POST(
+      request(`${cardPath(id)}/reminders`, "POST", undefined, user),
+      params(id)
+    )
+
+  assert.equal((await send("yanis", action.id)).status, 403)
+  assert.equal((await send("secretaire", action.id)).status, 204)
+  await data<ActionDto>(await status("yanis", action.id, { status: "DONE" }))
+  await error(
+    await send("president", action.id),
+    409,
+    "ACTION_REMINDER_NOT_ALLOWED"
+  )
+  const overdue = await create("president", { dueDate: "2020-01-01" })
+  await error(
+    await send("president", overdue.id),
+    409,
+    "ACTION_REMINDER_NOT_ALLOWED"
+  )
+
+  const reminders = await backend.db.notification.findMany({
+    where: { kind: "RAPPEL_ACTION", targetId: { in: [action.id, overdue.id] } },
+    select: { recipientAccountId: true, targetId: true, detail: true },
+  })
+  assert.deepEqual(reminders, [
+    {
+      recipientAccountId: accounts.get("yanis")?.id,
+      targetId: action.id,
+      detail: `Échéance : ${dueDate}.`,
+    },
+  ])
+  assert.equal(
+    await backend.db.auditEvent.count({
+      where: { entityId: action.id, operation: "ACTION_REMINDER_SENT" },
+    }),
+    1
   )
 })
 

@@ -89,6 +89,7 @@ const operations = {
   ACTION_CREATED: "Créer",
   ACTION_UPDATED: "Modifier",
   ACTION_REASSIGNED: "Réattribution",
+  ACTION_REMINDER_SENT: "Envoi d’un rappel d’action",
   ACTION_MOVED: "Déplacer",
   ACTION_STATUS_CHANGED: "Changer le statut",
   ACTION_DELETED: "Supprimer",

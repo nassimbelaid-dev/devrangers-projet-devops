@@ -5,8 +5,10 @@ import Link from "next/link"
 import { useParams, useSearchParams } from "next/navigation"
 import { civilDate, statusLabels } from "@/features/meetings/meeting-display"
 import { useUiText } from "@/features/ui-text"
+import { toast } from "sonner"
 import {
   Archive,
+  Bell,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
@@ -35,6 +37,7 @@ import {
   listActionDecisions,
   listAllActions,
   moveActionCard,
+  sendActionReminder,
   updateAction,
   updateActionStatus,
 } from "@/lib/api/actions"
@@ -331,6 +334,22 @@ function DecisionsActions({ user }: { user: AuthUser }) {
     void mutate(() => updateActionStatus(card.id, status)).catch(
       (cause: unknown) => setOperationIssue({ cause })
     )
+  }
+
+  async function remindAssignee(card: ActionDto) {
+    if (
+      pending.current ||
+      !window.confirm(
+        t("Envoyer un rappel à {name} ?", { name: card.assignee.fullName })
+      )
+    )
+      return
+    try {
+      await mutate(() => sendActionReminder(card.id))
+      toast.success(t("Le rappel a été envoyé au responsable de l’action."))
+    } catch (cause) {
+      setOperationIssue({ cause })
+    }
   }
 
   function moveCard(
@@ -893,6 +912,18 @@ function DecisionsActions({ user }: { user: AuthUser }) {
             <Button variant="outline" onClick={() => setLocation(view)}>
               {t("Fermer")}
             </Button>
+            {canManageActions &&
+              selectedAction &&
+              selectedAction.status !== "DONE" &&
+              !selectedAction.overdue && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void remindAssignee(selectedAction)}
+                >
+                  <Bell className="size-4" /> {t("Envoyer un rappel")}
+                </Button>
+              )}
             {canManageActions && selectedAction && (
               <Button onClick={() => openActionForm(selectedAction)}>
                 <Pencil className="mr-2 size-4" /> {t("Modifier")}

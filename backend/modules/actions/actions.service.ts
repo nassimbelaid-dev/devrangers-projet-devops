@@ -224,6 +224,66 @@ async function notifyAssignees(
   )
 }
 
+export function sendActionReminder(actor: Actor, id: string) {
+  const occurrence = randomUUID()
+  return runInCommitteeTransaction(async (tx) => {
+    const current = await revalidateActor(tx, actor)
+    requireCapability(current, "actions.manage")
+    const action = await requireVisibleAction(tx, current, id)
+    const dueDate = toCivilDate(action.dueDate)
+
+    if (
+      action.status === "DONE" ||
+      isActionOverdue(action.status, dueDate, new Date())
+    ) {
+      throw new AppError(
+        409,
+        "ACTION_REMINDER_NOT_ALLOWED",
+        "Le rappel est réservé aux actions non terminées dont l’échéance n’est pas dépassée."
+      )
+    }
+
+    const recipients = await findActiveAssigneeAccounts(tx, [
+      action.assignee.id,
+    ])
+    if (recipients.length === 0) {
+      throw new AppError(
+        409,
+        "NO_ACTIVE_ACTION_REMINDER_RECIPIENT",
+        "Le responsable de l’action ne dispose pas d’un compte actif pour recevoir le rappel."
+      )
+    }
+
+    const message = `Échéance : ${dueDate}.`
+    await emitActionNotices(
+      tx,
+      recipients.map(({ id: recipientAccountId }) => ({
+        recipientAccountId,
+        senderAccountId: current.accountId,
+        senderName:
+          `${current.firstName} ${current.lastName}`.trim() || current.email,
+        kind: "RAPPEL_ACTION",
+        category: "ACTIONS",
+        title: `Rappel d’action : ${action.title}`,
+        preview: message,
+        detail: message,
+        context: "Suivi des actions",
+        targetType: "ACTION",
+        targetId: id,
+        dedupeKey: `action:${id}:manual-reminder:${occurrence}`,
+      }))
+    )
+
+    await record(tx, {
+      actorAccountId: current.accountId,
+      operation: "ACTION_REMINDER_SENT",
+      entityType: "ACTION",
+      entityId: id,
+      details: { dueDate, recipientCount: recipients.length },
+    })
+  })
+}
+
 export function createAction(actor: Actor, input: CreateActionInput) {
   const occurrence = randomUUID()
   return runInCommitteeTransaction(async (tx) => {

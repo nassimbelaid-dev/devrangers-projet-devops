@@ -87,5 +87,8 @@ export const updateActionStatus = (id: string, status: ActionDto["status"]) =>
 export const moveActionCard = (id: string, json: MoveActionInput) =>
   apiRequest<ActionDto>(`${actionPath(id)}/move`, { method: "POST", json })
 
+export const sendActionReminder = (id: string) =>
+  apiRequest<void>(`${actionPath(id)}/reminders`, { method: "POST" })
+
 export const deleteAction = (id: string) =>
   apiRequest<void>(actionPath(id), { method: "DELETE" })
