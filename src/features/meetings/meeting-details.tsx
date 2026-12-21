@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useUiText } from "@/features/ui-text"
 import {
+  Bell,
   CalendarDays,
   Check,
   Circle,
@@ -62,6 +63,11 @@ const actions = {
     confirm: "Confirmer l'envoi des convocations à tous les participants ?",
     success:
       "Les convocations ont été envoyées aux participants disposant d'un compte.",
+  },
+  reminders: {
+    confirm: "Envoyer un rappel aux participants disposant d’un compte actif ?",
+    success:
+      "Le rappel a été envoyé aux participants disposant d’un compte actif.",
   },
 } as const
 
@@ -217,6 +223,14 @@ export function MeetingDetails({
                     ? "Renvoyer les convocations"
                     : "Envoyer les convocations"
                 )}
+              </Button>
+              <Button
+                disabled={busy}
+                variant="outline"
+                onClick={() => command("reminders")}
+              >
+                <Bell className="size-4" />
+                {t("Envoyer un rappel")}
               </Button>
             </div>
           </section>

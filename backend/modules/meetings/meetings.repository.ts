@@ -540,7 +540,7 @@ export async function insertMeetingNotifications(
     senderName: string
     kind: Extract<
       NotificationKind,
-      "CONVOCATION" | "REUNION_MODIFIEE" | "REUNION_ANNULEE"
+      "CONVOCATION" | "REUNION_MODIFIEE" | "REUNION_ANNULEE" | "RAPPEL_REUNION"
     >
     title: string
     preview: string

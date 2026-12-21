@@ -50,6 +50,14 @@ const translations: Record<string, Record<string, string>> = {
       "Send invitations to all participants?",
     "Les convocations ont été envoyées aux participants disposant d'un compte.":
       "Invitations were sent to participants with demo accounts.",
+    "Envoyer un rappel": "Send a reminder",
+    "Envoyer un rappel aux participants disposant d’un compte actif ?":
+      "Send a reminder to participants with an active account?",
+    "Le rappel a été envoyé aux participants disposant d’un compte actif.":
+      "The reminder was sent to participants with an active account.",
+    "Envoyer un rappel à {name} ?": "Send a reminder to {name}?",
+    "Le rappel a été envoyé au responsable de l’action.":
+      "The reminder was sent to the action’s assignee.",
     Absents: "Absent",
     "Non renseignés": "Not recorded",
     "Marquer tous présents": "Mark everyone present",
@@ -969,6 +977,14 @@ const translations: Record<string, Record<string, string>> = {
       "هل تريد إرسال الدعوات إلى جميع المشاركين؟",
     "Les convocations ont été envoyées aux participants disposant d'un compte.":
       "أُرسلت الدعوات إلى المشاركين الذين لديهم حسابات تجريبية.",
+    "Envoyer un rappel": "إرسال تذكير",
+    "Envoyer un rappel aux participants disposant d’un compte actif ?":
+      "هل تريد إرسال تذكير إلى المشاركين الذين لديهم حساب نشط؟",
+    "Le rappel a été envoyé aux participants disposant d’un compte actif.":
+      "أُرسل التذكير إلى المشاركين الذين لديهم حساب نشط.",
+    "Envoyer un rappel à {name} ?": "هل تريد إرسال تذكير إلى {name}؟",
+    "Le rappel a été envoyé au responsable de l’action.":
+      "أُرسل التذكير إلى المسؤول عن الإجراء.",
     Absents: "غائبون",
     "Non renseignés": "غير محدد",
     "Marquer tous présents": "تحديد حضور الجميع",
@@ -1898,6 +1914,8 @@ Object.assign(translations.en, {
   Suivant: "Next",
   Planifier: "Schedule",
   Convoquer: "Send invitations",
+  "Envoi d’un rappel de réunion": "Meeting reminder sent",
+  "Envoi d’un rappel d’action": "Action reminder sent",
   Démarrer: "Start",
   Clôturer: "Close",
   Soumettre: "Submit",
@@ -1981,6 +1999,8 @@ Object.assign(translations.ar, {
   Suivant: "التالي",
   Planifier: "جدولة",
   Convoquer: "إرسال الدعوات",
+  "Envoi d’un rappel de réunion": "إرسال تذكير بالاجتماع",
+  "Envoi d’un rappel d’action": "إرسال تذكير بالإجراء",
   Démarrer: "بدء",
   Clôturer: "إغلاق",
   Soumettre: "إرسال",
@@ -2375,6 +2395,14 @@ Object.assign(translations.en, {
     "This link points to a demo meeting with no matching database record.",
   "Aucun participant ne dispose d'un compte utilisateur actif à convoquer.":
     "None of the participants has an active account to invite.",
+  "Aucun participant ne dispose d’un compte actif pour recevoir le rappel.":
+    "None of the participants has an active account to receive the reminder.",
+  "Un rappel ne peut être envoyé que pour une réunion planifiée.":
+    "A reminder can be sent only for a scheduled meeting.",
+  "Le rappel est réservé aux actions non terminées dont l’échéance n’est pas dépassée.":
+    "Reminders can be sent only for unfinished actions that are not overdue.",
+  "Le responsable de l’action ne dispose pas d’un compte actif pour recevoir le rappel.":
+    "The action’s assignee does not have an active account to receive the reminder.",
   "Impossible de démarrer une réunion sans participant.":
     "A meeting cannot start without a participant.",
   "Impossible de démarrer une réunion sans au moins un point d'ordre du jour approuvé.":
@@ -2428,6 +2456,14 @@ Object.assign(translations.ar, {
     "يشير الرابط إلى اجتماع تجريبي لا سجل مطابق له في قاعدة البيانات.",
   "Aucun participant ne dispose d'un compte utilisateur actif à convoquer.":
     "لا يملك أي مشارك حسابًا نشطًا يمكن دعوته.",
+  "Aucun participant ne dispose d’un compte actif pour recevoir le rappel.":
+    "لا يملك أي مشارك حسابًا نشطًا لتلقي التذكير.",
+  "Un rappel ne peut être envoyé que pour une réunion planifiée.":
+    "يمكن إرسال تذكير فقط لاجتماع مجدول.",
+  "Le rappel est réservé aux actions non terminées dont l’échéance n’est pas dépassée.":
+    "يمكن إرسال التذكير فقط للإجراءات غير المكتملة التي لم يتجاوز موعدها.",
+  "Le responsable de l’action ne dispose pas d’un compte actif pour recevoir le rappel.":
+    "لا يملك المسؤول عن الإجراء حسابًا نشطًا لتلقي التذكير.",
   "Impossible de démarrer une réunion sans participant.":
     "لا يمكن بدء اجتماع دون مشاركين.",
   "Impossible de démarrer une réunion sans au moins un point d'ordre du jour approuvé.":
