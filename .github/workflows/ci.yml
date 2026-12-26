@@ -2,7 +2,7 @@ name: CI/CD
 
 on:
   push:
-    branches: [backend-cd-setup]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -110,11 +110,6 @@ jobs:
     name: Build, publish and deploy
     runs-on: ubuntu-latest
     needs: [quality, db-test]
-
-    # Deploy only from our full-stack implementation branch.
-    if: >-
-      github.event_name != 'pull_request' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/backend-cd-setup')
 
     # Prevent overlapping deployments to the full-stack service.
     concurrency:
