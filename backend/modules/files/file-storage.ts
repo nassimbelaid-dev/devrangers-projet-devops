@@ -13,11 +13,24 @@ import { validateUpload } from "./file-formats"
 const STORAGE_KEY =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
-export function storageUnavailable() {
+function storageUnavailable() {
   return new AppError(
     503,
     "FILE_STORAGE_UNAVAILABLE",
     "Le stockage privé est temporairement indisponible."
+  )
+}
+
+function logStorageFailure(
+  operation: "stage" | "promote" | "read",
+  error: unknown
+) {
+  const code =
+    error instanceof Error && "code" in error && typeof error.code === "string"
+      ? error.code
+      : undefined
+  console.error(
+    JSON.stringify({ event: "file_storage_failure", operation, code })
   )
 }
 
@@ -81,7 +94,8 @@ export async function stageUpload(file: File) {
       throw error
     }
     await handle.close()
-  } catch {
+  } catch (error) {
+    logStorageFailure("stage", error)
     throw storageUnavailable()
   }
 
@@ -110,7 +124,8 @@ export async function stageUpload(file: File) {
             await parent.close()
           }
         }
-      } catch {
+      } catch (error) {
+        logStorageFailure("promote", error)
         throw storageUnavailable()
       }
     },
@@ -141,8 +156,9 @@ export async function openPrivateFile(storageKey: string, sizeBytes: number) {
         size: (chunk: Uint8Array) => chunk.byteLength,
       },
     }) as ReadableStream<Uint8Array>
-  } catch {
+  } catch (error) {
     await handle?.close().catch(() => undefined)
+    logStorageFailure("read", error)
     throw storageUnavailable()
   }
 }

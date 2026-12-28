@@ -54,6 +54,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV BASE_URL=${BASE_URL}
 ENV PORT=10000
 ENV HOSTNAME="0.0.0.0"
+ENV FILE_STORAGE_DIR=/app/.private-files
 
 WORKDIR /app
 
@@ -70,6 +71,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules /opt/migrator/node_modules
 COPY --from=builder --chown=nextjs:nodejs /app/prisma /opt/migrator/prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts /opt/migrator/prisma.config.ts
+
+RUN install -d -m 0700 -o nextjs -g nodejs "$FILE_STORAGE_DIR"
 
 USER nextjs
 

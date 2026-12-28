@@ -94,7 +94,11 @@ Les erreurs utilisent `{"error":{"code":"…","message":"…","requestId":"…"}
 
 ## Exploitation et recette
 
-Configurer `FILE_STORAGE_DIR` sur l’application Node. En développement, le dossier local ignoré par Git est `.private-files`. En déploiement conteneurisé, monter un volume persistant dédié sur le conteneur web, par exemple `documents_data:/var/lib/comite/files`, et renseigner `FILE_STORAGE_DIR=/var/lib/comite/files`. Le Compose du dépôt fournit PostgreSQL. Le volume de fichiers relève du déploiement de l’application web. Le compte système du serveur doit pouvoir écrire sur ce volume, à l’extérieur de `public/`.
+En développement, le stockage utilise `.private-files` par défaut. L’image Docker prépare `/app/.private-files` pour le compte `nextjs` (UID et GID `1001`). Le Compose du dépôt fournit PostgreSQL. Le volume de fichiers relève du déploiement de l’application web.
+
+Sur Render, attacher un disque persistant au service web payant et monter le disque sur `/app/.private-files`. Si le service dispose déjà d’un disque de fichiers, conserver son point de montage. Dans **Environment**, régler `FILE_STORAGE_DIR` sur le chemin absolu du montage. Le dossier doit être en dehors de `public/` et accessible en lecture et en écriture au compte `nextjs`. Sauvegarder les fichiers existants avant de modifier un montage. [Disques persistants sur Render](https://render.com/docs/disks)
+
+Après le déploiement, téléverser un document de test depuis « Documents et PV », puis télécharger la version déposée. En cas de `503 FILE_STORAGE_UNAVAILABLE`, consulter l’événement serveur `file_storage_failure`. Le champ `operation` indique l’étape et `code` donne le code système lorsqu’il est disponible, par exemple `EACCES` pour les droits ou `ENOSPC` pour l’espace disque.
 
 L’application écrit et synchronise un fichier temporaire sur le volume, puis prend le verrou transactionnel du comité pour revalider l’acteur, l’état, le parent et le quota. Elle renomme le fichier temporaire sur le même volume et enregistre la version, son fichier et les événements d’audit au même commit. En cas de rollback ou de commit incertain, elle vérifie sous verrou l’absence de référence en PostgreSQL avant de supprimer le binaire. En cas de doute persistant, elle conserve le fichier et journalise le nettoyage différé.
 
