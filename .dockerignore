@@ -22,6 +22,9 @@ src/generated
 .env
 .env.*
 
+# Private uploads
+.private-files
+
 # Editor configuration
 .vscode
 .idea
