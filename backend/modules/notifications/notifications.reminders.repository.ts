@@ -12,8 +12,6 @@ type Reminder = {
   dedupeKey: string
 }
 
-type ActionReminder = Reminder & { kind: "RAPPEL_ACTION" | "ACTION_EN_RETARD" }
-
 export function findMeetingReminders(
   db: DbClient,
   now: Date,
@@ -47,36 +45,28 @@ export function findMeetingReminders(
   `
 }
 
-export function findActionReminders(
+export function findOverdueActionNotices(
   db: DbClient,
   now: Date,
   actionId?: string
 ) {
-  const until = new Date(now.getTime() + 48 * HOUR)
-  return db.$queryRaw<ActionReminder[]>`
-    WITH deadlines AS (
+  return db.$queryRaw<Reminder[]>`
+    WITH candidates AS (
       SELECT t.id, a.id AS "recipientAccountId", t.title,
              to_char(t.due_date, 'YYYY-MM-DD') AS schedule,
-             (t.due_date + 1)::timestamp AT TIME ZONE 'Africa/Algiers' AS deadline
+             'reminder:action:' || t.id || ':' ||
+               to_char(t.due_date, 'YYYY-MM-DD') || ':ACTION_EN_RETARD' AS "dedupeKey"
       FROM actions t
       JOIN accounts a ON a.member_id = t.assignee_member_id AND a.is_active
       WHERE t.status <> 'DONE'
-        AND t.due_date < (${until}::timestamptz AT TIME ZONE 'Africa/Algiers')::date
+        AND t.due_date < (${now}::timestamptz AT TIME ZONE 'Africa/Algiers')::date
         ${actionId ? Prisma.sql`AND t.id = ${actionId}::uuid` : Prisma.empty}
-    ), candidates AS (
-      SELECT *, CASE WHEN deadline <= ${now}::timestamptz
-        THEN 'ACTION_EN_RETARD' ELSE 'RAPPEL_ACTION' END AS kind
-      FROM deadlines
-      WHERE deadline <= ${until}::timestamptz
-    ), occurrences AS (
-      SELECT *, 'reminder:action:' || id || ':' || schedule || ':' || kind AS "dedupeKey"
-      FROM candidates
     )
-    SELECT id, "recipientAccountId", title, schedule, kind, "dedupeKey"
-    FROM occurrences o
+    SELECT id, "recipientAccountId", title, schedule, "dedupeKey"
+    FROM candidates c
     WHERE NOT EXISTS (
       SELECT 1 FROM notifications n
-      WHERE n.recipient_account_id = o."recipientAccountId" AND n.dedupe_key = o."dedupeKey"
+      WHERE n.recipient_account_id = c."recipientAccountId" AND n.dedupe_key = c."dedupeKey"
     )
     ORDER BY id
   `

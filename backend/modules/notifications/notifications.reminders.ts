@@ -1,14 +1,14 @@
 import { readDb, runInCommitteeTransaction } from "../../db/transaction"
 import { emit } from "./notifications.emission"
 import {
-  findActionReminders,
   findMeetingReminders,
+  findOverdueActionNotices,
 } from "./notifications.reminders.repository"
 
 export async function runNotificationReminders(now = new Date()) {
   const [meetings, actions] = await Promise.all([
     findMeetingReminders(readDb, now),
-    findActionReminders(readDb, now),
+    findOverdueActionNotices(readDb, now),
   ])
 
   let meetingRemindersCreated = 0
@@ -40,22 +40,17 @@ export async function runNotificationReminders(now = new Date()) {
   let actionNoticesCreated = 0
   for (const { id } of actions) {
     actionNoticesCreated += await runInCommitteeTransaction(async (tx) => {
-      const current = await findActionReminders(tx, now, id)
+      const current = await findOverdueActionNotices(tx, now, id)
       return emit(
         tx,
         current.map((row) => {
-          const overdue = row.kind === "ACTION_EN_RETARD"
-          const message = overdue
-            ? `Échéance dépassée le ${row.schedule}.`
-            : `Échéance le ${row.schedule}.`
+          const message = `Échéance dépassée le ${row.schedule}.`
           return {
             recipientAccountId: row.recipientAccountId,
-            kind: row.kind,
+            kind: "ACTION_EN_RETARD",
             category: "ACTIONS",
-            priority: overdue ? "IMPORTANTE" : "NORMALE",
-            title: overdue
-              ? `Action en retard : ${row.title}`
-              : `Rappel d’action : ${row.title}`,
+            priority: "IMPORTANTE",
+            title: `Action en retard : ${row.title}`,
             preview: message,
             detail: message,
             context: row.schedule,
