@@ -92,7 +92,7 @@ Les erreurs utilisent la forme `{ "error": { "code": "NOT_FOUND", "message": "Re
 | Décision                   | `AVIS_DECISION` aux participants actifs pour une décision adoptée ou rejetée, une fois par scrutin définitif.                                                                                                                               |
 | Actions                    | `ACTION_ATTRIBUEE` et `ACTION_ECHEANCE_MODIFIEE` au responsable actif d’une action non terminée. `ACTION_REATTRIBUEE` à l’ancien et au nouveau responsables actifs. L’ancien reçoit un texte minimal et une cible nulle.                    |
 | Procès-verbaux             | `PV_SIGNATURE` aux présidents, `PV_CORRECTION` aux secrétaires, puis `PV_SIGNE` aux secrétaires et `PV_ARCHIVES` aux archivistes.                                                                                                           |
-| Rappels                    | `RAPPEL_REUNION` aux participants actifs, `RAPPEL_ACTION` et `ACTION_EN_RETARD` au responsable actif.                                                                                                                                       |
+| Rappels et retards         | `RAPPEL_REUNION` aux participants actifs et `ACTION_EN_RETARD` au responsable actif. `RAPPEL_ACTION` reste lisible dans l’historique.                                                                                                       |
 
 Le futur service PV appelle `emitMinutesNotifications(tx, { event, minutesId, occurrence, senderAccountId, senderName })` dans la transaction du PV. Les événements sont `submitted`, `returned` et `signed`. Les champs émetteur sont facultatifs. Utiliser une occurrence stable et distincte pour chaque transition réelle, par exemple la version soumise du PV. La politique des cibles PV reprend la fiche Sprint 03 et devra être partagée avec le service propriétaire lors de son intégration.
 
@@ -101,8 +101,8 @@ Le futur service PV appelle `emitMinutesNotifications(tx, { event, minutesId, oc
 `pnpm jobs:maintenance` lance un passage. L’ordonnanceur de déploiement doit l’appeler chaque minute. Le programme renvoie l’instant d’exécution, la quantité de sessions expirées purgées, `meetingRemindersCreated` et `actionNoticesCreated`. `runMaintenance(now)` et `runNotificationReminders(now)` acceptent une date pour les tests.
 
 - Une réunion `PLANNED` est éligible pour un début strictement futur et au plus distant de 24 heures. PostgreSQL interprète la date et l’heure civiles dans `Africa/Algiers`. La clé de rappel utilise la réunion et son horaire de début local.
-- Une action hors `DONE` devient éligible au rappel à 48 heures du début du lendemain local. Dès ce minuit, elle est en retard. Le retard peut être rattrapé à un passage ultérieur. Le rappel et le retard ont chacun une clé dérivée de l’action, de la date civile d’échéance et du type.
-- Le verrou transactionnel du comité protège la relecture des statuts et des destinataires juste avant l’insertion. Les clés sont évaluées par destinataire. Revenir au même horaire ou à la même date pour le même destinataire réutilise la même occurrence de rappel.
+- Une action hors `DONE` devient éligible à l’avis de retard à minuit le lendemain de son échéance, heure d’Alger. L’avis peut être rattrapé à un passage ultérieur. Sa clé est dérivée de l’action, de la date civile d’échéance et du type.
+- Le verrou transactionnel du comité protège la relecture des statuts et des destinataires avant l’insertion. La déduplication s’applique par destinataire et par horaire de réunion ou date d’échéance d’action.
 
 ## Recette Postman
 

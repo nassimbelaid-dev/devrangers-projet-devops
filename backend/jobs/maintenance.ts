@@ -5,7 +5,7 @@ import { runNotificationReminders } from "../modules/notifications/notifications
 
 /**
  * Tâche de maintenance périodique (cron ou boucle Compose, une fois par minute).
- * Purge les sessions expirées et émet les rappels internes arrivés à échéance.
+ * Purge les sessions expirées, émet les rappels de réunion et les avis d’action en retard.
  */
 export async function runMaintenance(now = new Date()) {
   const expiredSessionsDeleted = await purgeExpiredSessions(now)

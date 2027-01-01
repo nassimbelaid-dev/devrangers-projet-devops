@@ -659,7 +659,7 @@ it("cible les rôles des événements PV avec déduplication par occurrence", as
   )
 })
 
-it("respecte les bornes de 24 h et 48 h, puis bascule à minuit à Alger", async () => {
+it("rappelle les réunions dans les 24 h et signale les actions ouvertes à partir du retard à Alger", async () => {
   const upcoming = await meeting("2037-06-11", "00:00:00")
   const later = await meeting("2037-06-11", "00:01:00")
   const started = await meeting("2037-06-09", "23:00:00")
@@ -670,6 +670,7 @@ it("respecte les bornes de 24 h et 48 h, puis bascule à minuit à Alger", async
   const due = await action("membre", "2037-06-11")
   const laterDue = await action("membre", "2037-06-12")
   const done = await action("membre", "2037-06-11", "DONE")
+  const inactiveAssignee = await action("yanis", "2037-06-11")
   await app.db.account.update({
     where: { id: account("yanis") },
     data: { isActive: false },
@@ -682,6 +683,7 @@ it("respecte les bornes de 24 h et 48 h, puis bascule à minuit à Alger", async
     due.id,
     laterDue.id,
     done.id,
+    inactiveAssignee.id,
   ]
   const read = () =>
     app.db.notification.findMany({
@@ -695,7 +697,7 @@ it("respecte les bornes de 24 h et 48 h, puis bascule à minuit à Alger", async
     const first = await read()
     assert.deepEqual(
       first.map(({ kind }) => kind),
-      ["RAPPEL_REUNION", "RAPPEL_ACTION"]
+      ["RAPPEL_REUNION"]
     )
     assert.ok(
       first.every(
@@ -710,16 +712,31 @@ it("respecte les bornes de 24 h et 48 h, puis bascule à minuit à Alger", async
     assert.equal(retry.actionNoticesCreated, 0)
     await app.runNotificationReminders(new Date("2037-06-11T22:59:59.999Z"))
     assert.equal(
-      (await read()).some(({ kind }) => kind === "ACTION_EN_RETARD"),
+      (await read()).some(({ category }) => category === "ACTIONS"),
       false
     )
-    await app.runNotificationReminders(new Date("2037-06-11T23:00:00.000Z"))
-    const overdue = (await read()).filter(
-      ({ kind }) => kind === "ACTION_EN_RETARD"
+    const afterDeadline = new Date("2037-06-11T23:00:00.000Z")
+    await app.runNotificationReminders(afterDeadline)
+    assert.equal(
+      (await app.runNotificationReminders(afterDeadline)).actionNoticesCreated,
+      0
+    )
+    const actionNotices = (await read()).filter(
+      ({ category }) => category === "ACTIONS"
     )
     assert.deepEqual(
-      overdue.map(({ targetId }) => targetId),
-      [due.id]
+      actionNotices.map(({ kind, targetId, recipientAccountId }) => ({
+        kind,
+        targetId,
+        recipientAccountId,
+      })),
+      [
+        {
+          kind: "ACTION_EN_RETARD",
+          targetId: due.id,
+          recipientAccountId: account("membre"),
+        },
+      ]
     )
     assert.equal(
       (await read()).filter(({ targetId }) => targetId === upcoming.id).length,
@@ -736,8 +753,8 @@ it("respecte les bornes de 24 h et 48 h, puis bascule à minuit à Alger", async
 it("revalide les candidats après annulation, achèvement et réattribution concurrents", async () => {
   const session = await meeting("2038-06-10")
   await addParticipant(session.id, "membre")
-  const completed = await action("membre", "2038-06-10")
-  const reassigned = await action("membre", "2038-06-10")
+  const completed = await action("membre", "2038-06-09")
+  const reassigned = await action("membre", "2038-06-09")
   const now = new Date("2038-06-10T10:30:00Z")
   let job: ReturnType<typeof app.runNotificationReminders> | undefined
   await app.transaction(async (tx) => {
@@ -782,7 +799,7 @@ it("revalide les candidats après annulation, achèvement et réattribution conc
     {
       recipientAccountId: account("yanis"),
       targetId: reassigned.id,
-      kind: "RAPPEL_ACTION",
+      kind: "ACTION_EN_RETARD",
     },
   ])
 })
